@@ -34,6 +34,7 @@ export interface ComplaintFilters {
   status?: ComplaintStatus
   category?: string
   q?: string
+  branch?: string
 }
 
 function fromOperation(row: any): Complaint {
@@ -55,6 +56,7 @@ function fromOperation(row: any): Complaint {
     secondSubCategory: row.secondSubCategory ?? null,
     priority: row.priority as ComplaintPriority,
     status: row.status as ComplaintStatus,
+    branch: row.branch ?? null,
     channel: row.channel,
     citizenName: row.applicantName,
     citizenEmail: row.citizenEmail ?? null,
@@ -87,6 +89,7 @@ export async function listComplaints(
     where: {
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.category ? { primaryCategory: filters.category } : {}),
+      ...(filters.branch ? { branch: filters.branch } : {}),
       ...(filters.q
         ? {
             OR: [
@@ -103,11 +106,11 @@ export async function listComplaints(
   return rows.map(fromOperation)
 }
 
-export async function getComplaint(id: string): Promise<Complaint | null> {
-  if (useMemoryStore()) return memoryStore.getComplaint(id)
+export async function getComplaint(id: string, branch?: string): Promise<Complaint | null> {
+  if (useMemoryStore()) return memoryStore.getComplaint(id, branch)
   const prisma = await db()
   const row = await prisma.complaintOperation.findFirst({
-    where: { OR: [{ id }, { operationNumber: id }] },
+    where: { OR: [{ id }, { operationNumber: id }], ...(branch ? { branch } : {}) },
     include: complaintInclude,
   })
   return row ? fromOperation(row) : null
@@ -134,6 +137,7 @@ export interface CreateComplaintInput {
   directorate?: string | null
   subDistrict?: string | null
   villageOrNeighborhood?: string | null
+  branch?: string
 }
 
 export async function createComplaint(
@@ -162,6 +166,7 @@ export async function createComplaint(
       villageOrNeighborhood: input.villageOrNeighborhood ?? null,
       projectNumber: input.projectNumber ?? null,
       projectName: input.projectName ?? null,
+      branch: input.branch ?? "الإدارة العامة",
       subject: input.title,
       description: input.description,
       primaryCategory: input.primaryCategory ?? input.category,
@@ -183,12 +188,13 @@ export interface UpdateComplaintInput {
 export async function updateComplaint(
   id: string,
   input: UpdateComplaintInput,
+  branch?: string,
 ): Promise<Complaint | null> {
-  if (useMemoryStore()) return memoryStore.updateComplaint(id, input)
+  if (useMemoryStore()) return memoryStore.updateComplaint(id, input, branch)
 
   const prisma = await db()
   const existing = await prisma.complaintOperation.findFirst({
-    where: { OR: [{ id }, { operationNumber: id }] },
+    where: { OR: [{ id }, { operationNumber: id }], ...(branch ? { branch } : {}) },
     select: { id: true },
   })
   if (!existing) return null
@@ -241,8 +247,8 @@ export async function listUsers(): Promise<User[]> {
 }
 
 // ==== حساب ملخص التقارير من العمليات المخزنة ====
-export async function buildReportSummary(): Promise<ReportSummary> {
-  const rows = await listComplaints()
+export async function buildReportSummary(branch?: string): Promise<ReportSummary> {
+  const rows = await listComplaints({ branch })
   const total = rows.length
 
   const byStatus = Object.fromEntries(
