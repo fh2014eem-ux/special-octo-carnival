@@ -18,6 +18,7 @@ export interface Complaint {
   secondSubCategory?: string | null
   priority: ComplaintPriority
   status: ComplaintStatus
+  branch?: string | null
   channel?: ComplaintChannel
   citizenName?: string
   citizen?: string
