@@ -17,6 +17,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "يرجى تسجيل الدخول أولاً." }, { status: 401 })
   }
 
+  const isAdmin = session.user.role === "مدير النظام" && session.user.branch === "الإدارة العامة"
+  const userBranch = typeof session.user.branch === "string" ? session.user.branch.trim() : ""
+  if (!isAdmin && !userBranch) {
+    return NextResponse.json({ error: "لا يوجد فرع محدد للحساب." }, { status: 403 })
+  }
+
   const { searchParams } = new URL(request.url)
   const status = searchParams.get("status") ?? undefined
   const category = searchParams.get("category") ?? undefined
@@ -29,6 +35,7 @@ export async function GET(request: Request) {
         : undefined,
     category: category || undefined,
     q: q || undefined,
+    branch: isAdmin ? undefined : userBranch,
   })
 
   return NextResponse.json({ complaints })
