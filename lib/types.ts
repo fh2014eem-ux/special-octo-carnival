@@ -40,7 +40,7 @@ export interface Complaint {
 }
 
 export const STATUS_ORDER: ComplaintStatus[] = ["NEW", "IN_PROGRESS", "RESOLVED", "CLOSED", "REJECTED"]
-export const PRIORITY_ORDER: ComplaintPriority[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+export const PRIORITY_ORDER: ComplaintPriority[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL", "URGENT"]
 export const CATEGORIES = ["COMPLAINT", "REPORT", "REQUEST", "PROPOSAL"] as const
 
 export const statusLabels: Record<ComplaintStatus, string> = {
