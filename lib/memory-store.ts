@@ -7,7 +7,8 @@ const users: User[] = [
   { username: "Taiz", name: "Taiz", email: "taiz@sfd.local", branch: "فرع تعز", role: "مدخل بيانات", active: true },
 ]
 
-function match(c: Complaint, filters: { status?: ComplaintStatus; category?: string; q?: string }) {
+function match(c: Complaint, filters: { status?: ComplaintStatus; category?: string; q?: string; branch?: string }) {
+  if (filters.branch && c.branch !== filters.branch) return false
   if (filters.status && c.status !== filters.status) return false
   if (filters.category && c.category !== filters.category) return false
   const q = filters.q?.trim().toLowerCase()
@@ -16,13 +17,13 @@ function match(c: Complaint, filters: { status?: ComplaintStatus; category?: str
 }
 
 export const memoryStore = {
-  listComplaints(filters: { status?: ComplaintStatus; category?: string; q?: string } = {}) {
+  listComplaints(filters: { status?: ComplaintStatus; category?: string; q?: string; branch?: string } = {}) {
     return complaints.filter(c => match(c, filters))
   },
-  getComplaint(id: string) {
-    return complaints.find(c => c.id === id || c.referenceNo === id) ?? null
+  getComplaint(id: string, branch?: string) {
+    return complaints.find(c => (c.id === id || c.referenceNo === id) && (!branch || c.branch === branch)) ?? null
   },
-  createComplaint(input: { title: string; description: string; category: string; priority: ComplaintPriority; location?: string | null; citizenName: string; citizenEmail?: string | null; citizenPhone?: string | null; channel?: string }) {
+  createComplaint(input: { title: string; description: string; category: string; priority: ComplaintPriority; location?: string | null; citizenName: string; citizenEmail?: string | null; citizenPhone?: string | null; channel?: string; branch?: string }) {
     const createdAt = now()
     const complaint: Complaint = {
       id: `mem-${Date.now()}`,
@@ -32,6 +33,7 @@ export const memoryStore = {
       category: input.category,
       priority: input.priority,
       status: "NEW",
+      branch: input.branch ?? "الإدارة العامة",
       channel: input.channel ?? "WEB",
       citizenName: input.citizenName,
       citizenEmail: input.citizenEmail ?? null,
@@ -43,8 +45,8 @@ export const memoryStore = {
     complaints.unshift(complaint)
     return complaint
   },
-  updateComplaint(id: string, input: { status?: ComplaintStatus; priority?: ComplaintPriority; assignedToId?: string | null }) {
-    const c = complaints.find(x => x.id === id || x.referenceNo === id)
+  updateComplaint(id: string, input: { status?: ComplaintStatus; priority?: ComplaintPriority; assignedToId?: string | null }, branch?: string) {
+    const c = complaints.find(x => (x.id === id || x.referenceNo === id) && (!branch || x.branch === branch))
     if (!c) return null
     if (input.status) c.status = input.status
     if (input.priority) c.priority = input.priority
