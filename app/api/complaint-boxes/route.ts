@@ -119,6 +119,8 @@ export async function POST(request: Request) {
     })))
     return NextResponse.json({ boxes: createdBoxes, box: createdBoxes[0] }, { status: 201 })
   } catch (error) {
+    const retry = await prisma.fieldBox.findMany({ where: { manualRequestKey, branch: scope.branch }, orderBy: { sourceBoxIndex: "asc" }, include: { attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true } } } }).catch(() => [])
+    if (retry.length) return NextResponse.json({ boxes: retry, box: retry[0], duplicate: true }, { status: 200 })
     console.error("CHM_BOX_CREATE_FAILED", error)
     return NextResponse.json({ error: "تعذر حفظ الصندوق. تحقق من عدم تكرار رقم الصندوق." }, { status: 503 })
   }
