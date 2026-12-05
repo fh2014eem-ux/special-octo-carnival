@@ -45,6 +45,7 @@ export async function POST(request: Request) {
 
   const form = await request.formData()
   const requestedBoxNumber = String(form.get("boxNumber") ?? "").trim()
+  const manualRequestKey = String(form.get("requestKey") ?? "").trim()
   const projectNumber = String(form.get("projectNumber") ?? "").trim()
   const projectName = String(form.get("projectName") ?? "").trim()
   const rawBoxes = String(form.get("boxes") ?? "")
@@ -64,15 +65,21 @@ export async function POST(request: Request) {
   const deliveryResponsiblePhone = String(form.get("deliveryResponsiblePhone") ?? "").trim()
   const deliveryResponsibleNotes = String(form.get("deliveryResponsibleNotes") ?? "").trim()
   const boxCount = Number(form.get("boxCount") ?? 1)
-  if (!projectNumber || !projectName || !openingResponsibleName || !deliveryResponsibleName || !Number.isInteger(boxCount) || boxCount < 1 || boxEntries.length !== boxCount || boxEntries.some(item => !String(item.installLocation ?? "").trim() || !String(item.installDate ?? "").trim() || !String(item.reasonForPlace ?? "").trim() || !String(item.chosenBy ?? "").trim())) {
+  if (!manualRequestKey || !projectNumber || !projectName || !openingResponsibleName || !deliveryResponsibleName || !Number.isInteger(boxCount) || boxCount < 1 || boxEntries.length !== boxCount || boxEntries.some(item => !String(item.installLocation ?? "").trim() || !String(item.installDate ?? "").trim() || !String(item.reasonForPlace ?? "").trim() || !String(item.chosenBy ?? "").trim())) {
     return NextResponse.json({ error: "يرجى استكمال بيانات كل صندوق على حدة والتأكد من تطابق عدد الصناديق." }, { status: 422 })
   }
+  const duplicateRequest = await prisma.fieldBox.findMany({ where: { manualRequestKey, branch: scope.branch }, orderBy: { sourceBoxIndex: "asc" }, include: { attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true } } } })
+  if (duplicateRequest.length) return NextResponse.json({ boxes: duplicateRequest, box: duplicateRequest[0], duplicate: true }, { status: 200 })
+
   const project = await prisma.$queryRaw<Array<{ projectName: string; branch: string | null; data: unknown }>>`
     SELECT project_name AS "projectName", branch, data FROM public.chm_reference_projects
     WHERE active = true AND project_number = ${projectNumber} LIMIT 1
   `
   const referenceBranch = scope.branch === "فرع المكلا" ? "فرع حضرموت" : scope.branch
   if (!project[0] || project[0].projectName !== projectName || (!scope.isAdmin && project[0].branch && project[0].branch !== referenceBranch)) return NextResponse.json({ error: "المشروع غير موجود في قاعدة المشاريع المرجعية أو لا يتبع الفرع الحالي." }, { status: 422 })
+
+  const existingProjectBox = await prisma.fieldBox.findFirst({ where: { projectNumber, ...(scope.isAdmin ? {} : { branch: scope.branch }) }, select: { id: true, boxNumber: true } })
+  if (existingProjectBox) return NextResponse.json({ error: "هذا المشروع لديه صندوق مسجل بالفعل. أضف الصناديق الإضافية من تقرير التوعية، واستخدم الإضافة اليدوية فقط عندما لا يوجد أي صندوق مسجل للمشروع." }, { status: 409 })
 
   const files = form.getAll("images").filter((value): value is File => value instanceof File && value.size > 0)
   const totalBytes = files.reduce((sum, file) => sum + file.size, 0)
@@ -104,6 +111,7 @@ export async function POST(request: Request) {
           projectUnit: String(projectData["الوحدة"] ?? "") || null,
           funder: String(projectData["الممول"] ?? "") || null,
           branch: scope.branch, boxCount: 1, status: "يعمل",
+          sourceType: "MANUAL", manualRequestKey, sourceBoxIndex: boxEntries.indexOf(entry) + 1,
           attachments: entryFiles.length ? { create: entryFiles } : undefined,
         },
         include: { attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true } } },
