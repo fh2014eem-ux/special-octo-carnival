@@ -404,7 +404,7 @@ export default function ComplaintBoxesPage({ initialTab = "boxes" }: { initialTa
                   <div><label className="block font-semibold mb-1">رقم المشروع</label><Input value={minutesProjectNo} onChange={e => { setMinutesProjectNo(e.target.value); setSelectedBoxId("") }} placeholder="أدخل رقم المشروع" className="bg-white font-mono" /></div>
                   <div><label className="block font-semibold mb-1">اسم المشروع</label><Input value={minutesProjectName} onChange={e => { setMinutesProjectName(e.target.value); setSelectedBoxId("") }} placeholder="ابحث باسم المشروع" className="bg-white" /></div>
                 </div>
-                <label className="block font-semibold mb-1">الصندوق المرتبط بالمشروع</label>
+                <div className="flex items-center justify-between gap-2"><label className="block font-semibold mb-1">الصندوق المرتبط بالمشروع</label><span className="text-[11px] font-bold text-blue-900">عدد الصناديق المسجلة لهذا البحث: {filteredBoxesForMinutes.length}</span></div>
                 <select value={selectedBoxId} onChange={e => { setSelectedBoxId(e.target.value); setSelectedMinute(null); resetMinuteForm() }} className="w-full p-2 border rounded-lg bg-white font-bold text-slate-800">
                   <option value="">-- اختر رقم الصندوق --</option>
                   {filteredBoxesForMinutes.map(box => <option key={box.id} value={box.boxNumber}>{box.boxNumber} | {box.projectNumber} — {box.projectName}</option>)}
