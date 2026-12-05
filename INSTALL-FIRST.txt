@@ -5,17 +5,23 @@
 2) افتح Terminal داخل مجلد المشروع ونفّذ: corepack enable
 3) ثبّت مدير الحزم المحدد في package.json: corepack prepare pnpm@12.3.4 --activate
 4) ثبّت الحزم: pnpm install --frozen-lockfile
-5) انسخ .env.example إلى .env.local، ثم أدخل بيانات قاعدة اختبار منفصلة وقيمة BETTER_AUTH_SECRET عشوائية قوية.
+5) انسخ .env.example إلى .env.local، ثم أدخل بيانات قاعدة PostgreSQL محلية أو فرع Neon مخصص للاختبار فقط، وقيمة BETTER_AUTH_SECRET عشوائية قوية.
 6) أنشئ Prisma Client: pnpm run db:generate
-7) افحص TypeScript: pnpm run typecheck
-8) شغّل محلياً: pnpm run dev
-9) افتح http://localhost:3000
+7) افحص حالة migrations: pnpm run db:status
+8) على قاعدة الاختبار المحلية/المعزولة فقط، طبّق migrations المعتمدة: pnpm run db:deploy
+9) افحص TypeScript: pnpm run typecheck
+10) شغّل محلياً: pnpm run dev
+11) افتح http://localhost:3000
+
+نتيجة التحقق:
+- نجح GitHub Actions على قاعدة PostgreSQL مؤقتة ونظيفة: تثبيت الحزم، توليد Prisma Client، تطبيق جميع migrations، الفحص الثابت، TypeScript، وبناء Next.js.
+- هذا النجاح لا يثبت تطابق قاعدة Neon الموجودة ولا يجيز تطبيق migrations على الإنتاج.
 
 تنبيه قاعدة البيانات:
 - لا توصل هذه النسخة بقاعدة الإنتاج.
-- لا تنفّذ pnpm run db:deploy أو db:push أو db:migrate على قاعدة حقيقية حالياً؛ حالة سجل Prisma migrations تحتاج إلى تسوية والتحقق أولاً.
-- استخدم قاعدة محلية أو فرع Neon مخصصاً للاختبار فقط.
-- قد تظهر واجهة النظام، لكن بعض مسارات البيانات والمصادقة لم تجتز بعد الاختبار التشغيلي الكامل.
+- لا تستخدم pnpm run db:push أو pnpm run db:migrate؛ استخدم migrations المعتمدة عبر db:deploy على قاعدة اختبار محلية/معزولة فقط.
+- لا تطبق migrations على فرع Neon الحالي أو الإنتاج قبل مراجعة مخططه ونسخة احتياطية وموافقة مستقلة.
+- قد تظهر واجهة النظام، لكن لا تعتبر نجاح البناء اختباراً تشغيلياً كاملاً للمصادقة وجميع الوحدات.
 
 الأمان:
 - لا تضع كلمات المرور أو مفاتيح Google أو روابط قواعد البيانات الحقيقية في ملفات تُرفع إلى GitHub.
