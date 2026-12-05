@@ -6,6 +6,7 @@ on:
     branches:
       - chm-source-extracted
       - chm-final-ui-requirements-2026-11-26
+      - chm-boxes-awareness-link-preview-2026-12-05
     paths:
       - "app/**"
       - "components/**"
