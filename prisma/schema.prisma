@@ -213,9 +213,11 @@ model FieldBox {
   sourceAwarenessId String?
   sourceBoxIndex    Int?
   sourceBoxKey      String?         @unique
+  manualRequestKey  String?
   awareness         FieldAwareness? @relation(fields: [sourceAwarenessId], references: [id], onDelete: SetNull)
 
   @@unique([sourceAwarenessId, sourceBoxIndex])
+  @@unique([manualRequestKey, sourceBoxIndex])
   @@index([sourceAwarenessId])
 }
 
