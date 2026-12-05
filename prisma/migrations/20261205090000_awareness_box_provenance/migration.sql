@@ -8,13 +8,17 @@ ALTER TABLE "FieldBox"
   ADD COLUMN "sourceType" TEXT NOT NULL DEFAULT 'MANUAL',
   ADD COLUMN "sourceAwarenessId" TEXT,
   ADD COLUMN "sourceBoxIndex" INTEGER,
-  ADD COLUMN "sourceBoxKey" TEXT;
+  ADD COLUMN "sourceBoxKey" TEXT,
+  ADD COLUMN "manualRequestKey" TEXT;
 
 CREATE UNIQUE INDEX "FieldBox_sourceBoxKey_key"
   ON "FieldBox"("sourceBoxKey");
 
 CREATE UNIQUE INDEX "FieldBox_sourceAwarenessId_sourceBoxIndex_key"
   ON "FieldBox"("sourceAwarenessId", "sourceBoxIndex");
+
+CREATE UNIQUE INDEX "FieldBox_manualRequestKey_sourceBoxIndex_key"
+  ON "FieldBox"("manualRequestKey", "sourceBoxIndex");
 
 CREATE INDEX "FieldBox_sourceAwarenessId_idx"
   ON "FieldBox"("sourceAwarenessId");
