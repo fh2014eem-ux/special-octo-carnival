@@ -137,8 +137,10 @@ model FieldAwareness {
   details           Json?
   hasBox            Boolean  @default(false)
   boxCount          Int      @default(0)
+  requestKey        String?  @unique
   branch            String
   createdAt         DateTime @default(now())
+  boxes             FieldBox[]
 }
 
 // سجل المتابعة الميدانية والرقابة
@@ -205,8 +207,16 @@ model FieldBox {
   boxCount        Int      @default(1)
   status          String   @default("يعمل")
   createdAt       DateTime @default(now())
-  attachments     FieldBoxAttachment[]
-  minutes         BoxOpeningMinute[]
+  attachments       FieldBoxAttachment[]
+  minutes           BoxOpeningMinute[]
+  sourceType        String          @default("MANUAL")
+  sourceAwarenessId String?
+  sourceBoxIndex    Int?
+  sourceBoxKey      String?         @unique
+  awareness         FieldAwareness? @relation(fields: [sourceAwarenessId], references: [id], onDelete: SetNull)
+
+  @@unique([sourceAwarenessId, sourceBoxIndex])
+  @@index([sourceAwarenessId])
 }
 
 model FieldBoxAttachment {
