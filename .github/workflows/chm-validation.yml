@@ -87,7 +87,7 @@ jobs:
       - name: Package clean local-testing source ZIP
         run: |
           mkdir -p dist/chm-sfd-local
-          git archive HEAD | tar --exclude='CHM-working-checkpoint-2026-11-14-repair-pass1.zip' -x -C dist/chm-sfd-local
+          git archive HEAD | tar --exclude='CHM-working-checkpoint-2026-11-14-repair-pass1.zip' --exclude='source-extracted' -x -C dist/chm-sfd-local
           cd dist
           zip -qr ../CHM-SFD-local-testing.zip chm-sfd-local
 
