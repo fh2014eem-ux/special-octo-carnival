@@ -85,9 +85,9 @@ export default function FieldManagementPage() {
     return () => { cancelled = true }
   }, [])
 
-  const [awarenessExecuter, setAwarenessExecuter] = useState("فريق الشكاوى والامتثال")
-  const [awarenessDate, setAwarenessDate] = useState("2026-10-30")
-  const [awarenessPlace, setAwarenessPlace] = useState("موقع المشروع")
+  const [awarenessExecuter, setAwarenessExecuter] = useState("")
+  const [awarenessDate, setAwarenessDate] = useState("")
+  const [awarenessPlace, setAwarenessPlace] = useState("")
   const [awarenessDescription, setAwarenessDescription] = useState("")
   const [activitySubject, setActivitySubject] = useState("")
   const [activityObjective, setActivityObjective] = useState("")
@@ -220,6 +220,10 @@ export default function FieldManagementPage() {
     }
     if (projectType === "ميداني" && hasBox === "") {
       toast.error("يرجى تحديد ما إذا تم تعليق صندوق الشكاوى.")
+      return
+    }
+    if (projectType === "ميداني" && hasBox === "لا" && !noBoxReason.trim()) {
+      toast.error("يرجى توضيح سبب عدم تعليق صندوق الشكاوى.")
       return
     }
     if (projectType === "ميداني" && hasBox === "نعم" && (awarenessBoxes.length < 1 || awarenessBoxes.some(box => !box.installLocation.trim() || !box.installDate || !box.reasonForPlace.trim() || !box.chosenBy.trim()))) {
