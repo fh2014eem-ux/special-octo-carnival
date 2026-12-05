@@ -20,19 +20,27 @@
 6. ثبّت الحزم من ملف القفل:
    `pnpm install --frozen-lockfile`
 7. انسخ `.env.example` إلى `.env.local`.
-8. أدخل بيانات قاعدة اختبار منفصلة وقيمة عشوائية قوية لـ `BETTER_AUTH_SECRET`.
+8. أدخل بيانات PostgreSQL محلية أو فرع Neon معزول للاختبار فقط، وقيمة عشوائية قوية لـ `BETTER_AUTH_SECRET`.
 9. أنشئ Prisma Client:
    `pnpm run db:generate`
-10. نفّذ فحص TypeScript:
+10. افحص حالة migrations:
+    `pnpm run db:status`
+11. على قاعدة الاختبار المحلية/المعزولة فقط، طبّق migrations المعتمدة:
+    `pnpm run db:deploy`
+12. نفّذ فحص TypeScript:
     `pnpm run typecheck`
-11. شغّل الخادم:
+13. شغّل الخادم:
     `pnpm run dev`
-12. افتح `http://localhost:3000`.
+14. افتح `http://localhost:3000`.
+
+## نتيجة التحقق الآلي
+نجح GitHub Actions على قاعدة PostgreSQL مؤقتة ونظيفة في تثبيت الحزم وتوليد Prisma Client وتطبيق جميع migrations والفحص الثابت وTypeScript وبناء Next.js. لا يثبت ذلك أن قاعدة Neon الموجودة مطابقة للمخطط.
 
 ## تحذير مهم بشأن قاعدة البيانات
 - لا تستخدم قاعدة Neon الإنتاجية في هذا الاختبار.
-- لا تنفّذ `pnpm run db:deploy` أو `pnpm run db:push` أو `pnpm run db:migrate` على قاعدة حقيقية حالياً.
-- سجل Prisma migrations في فرع التحقق لم تتم تسويته بعد مع التغييرات المنفذة؛ يلزم تدقيقه قبل تطبيق migrations آلياً.
+- لا تستخدم `pnpm run db:push` أو `pnpm run db:migrate`.
+- استخدم `pnpm run db:deploy` فقط على قاعدة اختبار محلية/معزولة بعد التأكد من أن `.env.local` يشير إليها.
+- لا تطبق migrations على فرع Neon الحالي أو الإنتاج قبل مراجعة مخططه وأخذ نسخة احتياطية وموافقة مستقلة.
 - لا تعتبر نجاح البناء دليلاً على نجاح تسجيل الدخول أو حفظ البيانات.
 
 ## حماية الأسرار
