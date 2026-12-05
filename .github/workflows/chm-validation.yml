@@ -19,6 +19,7 @@ on:
       - "scripts/**"
       - "INSTALL-FIRST.txt"
       - "RUN_ON_WINDOWS.md"
+      - "README-LOCAL-WINDOWS.md"
       - ".env.example"
       - ".github/workflows/chm-validation.yml"
 
