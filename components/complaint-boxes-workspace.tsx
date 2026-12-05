@@ -14,7 +14,7 @@ type Attachment = { id: string; fileName: string; mimeType: string; fileSize: nu
 type ComplaintBoxItem = {
   id: string; boxNumber: string; projectNumber: string; projectName: string
   installLocation: string; installDate: string; chosenBy: string; reasonForPlace: string
-  boxCount: number; status: string; notInstalledReason?: string | null; projectSector?: string | null; projectUnit?: string | null; funder?: string | null; openingResponsibleName?: string | null; deliveryResponsibleName?: string | null; attachments: Attachment[]
+  boxCount: number; status: string; sourceType?: string; sourceAwarenessId?: string | null; notInstalledReason?: string | null; projectSector?: string | null; projectUnit?: string | null; funder?: string | null; openingResponsibleName?: string | null; deliveryResponsibleName?: string | null; attachments: Attachment[]
 }
 type OpeningMinutesItem = {
   id: string; minuteNumber: string; boxNumber: string; projectNumber: string; projectName: string
@@ -51,6 +51,7 @@ export default function ComplaintBoxesPage({ initialTab = "boxes" }: { initialTa
   const [registeredMinutes, setRegisteredMinutes] = useState<OpeningMinutesItem[]>([])
   const [loading, setLoading] = useState(true)
   const [savingBox, setSavingBox] = useState(false)
+  const [manualRequestKey, setManualRequestKey] = useState("")
   const [savingMinute, setSavingMinute] = useState(false)
 
   const [searchProjectNo, setSearchProjectNo] = useState("")
@@ -179,6 +180,9 @@ export default function ComplaintBoxesPage({ initialTab = "boxes" }: { initialTa
       return
     }
     const form = new FormData()
+    const activeRequestKey = manualRequestKey || crypto.randomUUID()
+    setManualRequestKey(activeRequestKey)
+    form.set("requestKey", activeRequestKey)
     form.set("projectNumber", selectedProject.projectNumber)
     form.set("projectName", selectedProject.projectName)
     form.set("boxes", JSON.stringify(boxEntries))
@@ -202,7 +206,7 @@ export default function ComplaintBoxesPage({ initialTab = "boxes" }: { initialTa
       const body = await response.json()
       if (!response.ok) throw new Error(body.error || "تعذر حفظ الصندوق")
       setRegisteredBoxes(current => [...(Array.isArray(body.boxes) ? body.boxes : [body.box]) as ComplaintBoxItem[], ...current])
-      setBoxNumber(""); setBoxLocation(""); setBoxReason(""); setBoxChosenBy(""); setBoxEntries([{ installLocation: "", installDate: yemenToday(), reasonForPlace: "", chosenBy: "" }]); setBoxesCount(1); setOpeningResponsibleName(""); setOpeningResponsibleRole(""); setOpeningResponsiblePhone(""); setOpeningResponsibleNotes(""); setDeliveryResponsibleName(""); setDeliveryResponsibleRole(""); setDeliveryResponsiblePhone(""); setDeliveryResponsibleNotes(""); setBoxFiles([]); setSelectedProject(null)
+      setManualRequestKey(""); setBoxNumber(""); setBoxLocation(""); setBoxReason(""); setBoxChosenBy(""); setBoxEntries([{ installLocation: "", installDate: yemenToday(), reasonForPlace: "", chosenBy: "" }]); setBoxesCount(1); setOpeningResponsibleName(""); setOpeningResponsibleRole(""); setOpeningResponsiblePhone(""); setOpeningResponsibleNotes(""); setDeliveryResponsibleName(""); setDeliveryResponsibleRole(""); setDeliveryResponsiblePhone(""); setDeliveryResponsibleNotes(""); setBoxFiles([]); setSelectedProject(null)
       toast.success("تم حفظ الصندوق ومرفقاته في قاعدة البيانات.")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر حفظ الصندوق")
@@ -378,7 +382,7 @@ export default function ComplaintBoxesPage({ initialTab = "boxes" }: { initialTa
               <table className="w-full text-right">
                 <thead className="bg-slate-100 border-b"><tr><th className="p-2 border-l">رقم الصندوق</th><th className="p-2 border-l">رقم المشروع</th><th className="p-2 border-l">اسم المشروع</th><th className="p-2 border-l">مكان التعليق</th><th className="p-2 border-l">تاريخ التركيب</th><th className="p-2 border-l">عدد الصناديق</th><th className="p-2">الحالة</th></tr></thead>
                 <tbody>
-                  {filteredBoxesList.map(box => <tr key={box.id} className="border-b hover:bg-slate-50"><td className="p-2 border-l font-bold font-mono text-blue-900">{box.boxNumber}</td><td className="p-2 border-l font-mono">{box.projectNumber}</td><td className="p-2 border-l">{box.projectName}<div className="text-[10px] text-slate-500">{box.projectSector || "—"} / {box.projectUnit || "—"} / {box.funder || "—"}</div></td><td className="p-2 border-l">{box.installLocation}<div className="text-[10px] text-slate-500">مسؤول الفتح: {box.openingResponsibleName || box.chosenBy}</div></td><td className="p-2 border-l">{box.installDate.slice(0, 10)}</td><td className="p-2 border-l">{box.boxCount}</td><td className="p-2 min-w-40"><select value={box.status} onChange={e => void updateBoxStatus(box, e.target.value)} className="w-full rounded border bg-white p-1"><option>يعمل</option><option>متوقف مؤقتاً</option><option>إعادة تفعيل</option><option>إزالة التركيب</option><option>لم يتم تركيب</option></select>{box.notInstalledReason && <p className="mt-1 text-rose-700">{box.notInstalledReason}</p>}</td></tr>)}
+                  {filteredBoxesList.map(box => <tr key={box.id} className="border-b hover:bg-slate-50"><td className="p-2 border-l font-bold font-mono text-blue-900">{box.boxNumber}</td><td className="p-2 border-l font-mono">{box.projectNumber}</td><td className="p-2 border-l">{box.projectName}<div className="text-[10px] text-slate-500">{box.projectSector || "—"} / {box.projectUnit || "—"} / {box.funder || "—"}</div><div className="mt-1 text-[10px] font-bold">{box.sourceType === "FIELD_AWARENESS" ? <span className="text-emerald-700">مصدر الصندوق: تقرير التوعية</span> : <span className="text-slate-600">مصدر الصندوق: إضافة يدوية</span>}</div></td><td className="p-2 border-l">{box.installLocation}<div className="text-[10px] text-slate-500">مسؤول الفتح: {box.openingResponsibleName || box.chosenBy}</div></td><td className="p-2 border-l">{box.installDate.slice(0, 10)}</td><td className="p-2 border-l">{box.boxCount}</td><td className="p-2 min-w-40"><select value={box.status} onChange={e => void updateBoxStatus(box, e.target.value)} className="w-full rounded border bg-white p-1"><option>يعمل</option><option>متوقف مؤقتاً</option><option>إعادة تفعيل</option><option>إزالة التركيب</option><option>لم يتم تركيب</option></select>{box.notInstalledReason && <p className="mt-1 text-rose-700">{box.notInstalledReason}</p>}</td></tr>)}
                   {!loading && filteredBoxesList.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة مطابقة للبحث.</td></tr>}
                   {loading && <tr><td colSpan={7} className="p-6 text-center text-slate-500">جارٍ تحميل الصناديق...</td></tr>}
                 </tbody>
@@ -409,7 +413,7 @@ export default function ComplaintBoxesPage({ initialTab = "boxes" }: { initialTa
                   <div>رقم الصندوق: <b>{selectedBoxObj.boxNumber}</b></div><div>رقم المشروع: <b>{selectedBoxObj.projectNumber}</b></div><div>اسم المشروع: <b>{selectedBoxObj.projectName}</b></div>
                   <div>القطاع الرئيسي: <b>{selectedBoxObj.projectSector || "—"}</b></div><div>الوحدة: <b>{selectedBoxObj.projectUnit || "—"}</b></div><div>الممول: <b>{selectedBoxObj.funder || "—"}</b></div>
                   <div>مكان التعليق: <b>{selectedBoxObj.installLocation}</b></div><div>تاريخ التعليق: <b>{selectedBoxObj.installDate.slice(0, 10)}</b></div><div>سبب اختيار المكان: <b>{selectedBoxObj.reasonForPlace}</b></div>
-                  <div>المسؤول عن فتح الصندوق: <b>{selectedBoxObj.openingResponsibleName || selectedBoxObj.chosenBy}</b></div><div>المسؤول عن إيصال المحضر: <b>{selectedBoxObj.deliveryResponsibleName || "—"}</b></div><div>حالة الصندوق: <b>{selectedBoxObj.status}</b></div>
+                  <div>المسؤول عن فتح الصندوق: <b>{selectedBoxObj.openingResponsibleName || selectedBoxObj.chosenBy}</b></div><div>المسؤول عن إيصال المحضر: <b>{selectedBoxObj.deliveryResponsibleName || "—"}</b></div><div>مصدر الصندوق: <b>{selectedBoxObj.sourceType === "FIELD_AWARENESS" ? "تقرير التوعية" : "إضافة يدوية"}</b></div><div>حالة الصندوق: <b>{selectedBoxObj.status}</b></div>
                 </div>}
               </div>
 
