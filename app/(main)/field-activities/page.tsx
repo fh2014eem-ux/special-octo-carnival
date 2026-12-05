@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -48,6 +48,7 @@ export default function FieldManagementPage() {
   const [currentView, setCurrentView] = useState<"dashboard" | "form">("dashboard")
   const [draftRestored, setDraftRestored] = useState(false)
   const [requestKey, setRequestKey] = useState("")
+  const requestKeyRef = useRef("")
   const [awarenessMode, setAwarenessMode] = useState<"أساسية" | "تكرار">("أساسية")
   const [projectType, setProjectType] = useState<"ميداني" | "تدريبي" | "أخرى">("ميداني")
 
@@ -222,7 +223,8 @@ export default function FieldManagementPage() {
       return
     }
     try {
-      const activeRequestKey = requestKey || crypto.randomUUID()
+      const activeRequestKey = requestKeyRef.current || requestKey || crypto.randomUUID()
+      requestKeyRef.current = activeRequestKey
       setRequestKey(activeRequestKey)
       const details = { ...buildFieldPayload(), requestKey: activeRequestKey }
       const response = await fetch("/api/field-awareness", {
@@ -252,6 +254,7 @@ export default function FieldManagementPage() {
       if (!response.ok) throw new Error(body.error || "تعذر حفظ تقرير التوعية مركزياً.")
       localStorage.removeItem("field-management-current-draft-v1")
       setRequestKey("")
+      requestKeyRef.current = ""
       toast.success("تم حفظ تقرير التوعية في قاعدة البيانات المركزية بنجاح.")
       setCurrentView("dashboard")
     } catch (error) {
@@ -266,7 +269,7 @@ export default function FieldManagementPage() {
       if (raw) {
         const draft = JSON.parse(raw)
         if (draft && typeof draft === "object") {
-          if (typeof draft.requestKey === "string") setRequestKey(draft.requestKey)
+          if (typeof draft.requestKey === "string") { setRequestKey(draft.requestKey); requestKeyRef.current = draft.requestKey }
           if (draft.awarenessMode) setAwarenessMode(draft.awarenessMode)
           if (draft.projectType) setProjectType(draft.projectType)
           if (typeof draft.searchNo === "string") setSearchNo(draft.searchNo)
