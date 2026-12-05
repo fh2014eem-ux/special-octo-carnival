@@ -183,7 +183,7 @@ export default function FieldManagementPage() {
   }
 
   const buildFieldPayload = () => ({
-    awarenessMode, projectType, searchNo, searchName, selectedProject, awarenessExecuter, awarenessDate, awarenessPlace,
+    requestKey, awarenessMode, projectType, searchNo, searchName, selectedProject, awarenessExecuter, awarenessDate, awarenessPlace,
     awarenessDescription, activitySubject, activityObjective, activityDuration, directBeneficiaries,
     indirectBeneficiaries, repeatedSessions, brochuresCount, postersCount, brochuresTarget, postersLocation,
     hasCommunityCommittee, committeeNoReason, isCommitteeTrained, committeeNotTrainedReason,
@@ -222,9 +222,9 @@ export default function FieldManagementPage() {
       return
     }
     try {
-      const details = buildFieldPayload()
       const activeRequestKey = requestKey || crypto.randomUUID()
       setRequestKey(activeRequestKey)
+      const details = { ...buildFieldPayload(), requestKey: activeRequestKey }
       const response = await fetch("/api/field-awareness", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -341,7 +341,7 @@ export default function FieldManagementPage() {
     }, 700)
     return () => window.clearTimeout(timer)
   }, [
-    draftRestored, awarenessMode, projectType, searchNo, searchName, selectedProject, awarenessExecuter, awarenessDate, awarenessPlace,
+    draftRestored, requestKey, awarenessMode, projectType, searchNo, searchName, selectedProject, awarenessExecuter, awarenessDate, awarenessPlace,
     awarenessDescription, activitySubject, activityObjective, activityDuration, directBeneficiaries,
     indirectBeneficiaries, repeatedSessions, brochuresCount, postersCount, brochuresTarget, postersLocation,
     hasCommunityCommittee, committeeNoReason, isCommitteeTrained, committeeNotTrainedReason,
