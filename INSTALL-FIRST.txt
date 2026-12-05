@@ -1,28 +1,28 @@
 نسخة مصدر CHM-SFD للاختبار المحلي — وليست اعتماداً نهائياً للتشغيل الإنتاجي.
 
 على Windows داخل Visual Studio Code:
-1) ثبّت Node.js 24 LTS وفعّل Corepack.
-2) افتح Terminal داخل مجلد المشروع ونفّذ: corepack enable
-3) ثبّت مدير الحزم المحدد في package.json: corepack prepare pnpm@12.3.4 --activate
-4) ثبّت الحزم: pnpm install --frozen-lockfile
-5) انسخ .env.example إلى .env.local، ثم أدخل بيانات قاعدة PostgreSQL محلية أو فرع Neon مخصص للاختبار فقط، وقيمة BETTER_AUTH_SECRET عشوائية قوية.
-6) أنشئ Prisma Client: pnpm run db:generate
-7) افحص حالة migrations: pnpm run db:status
-8) على قاعدة الاختبار المحلية/المعزولة فقط، طبّق migrations المعتمدة: pnpm run db:deploy
-9) افحص TypeScript: pnpm run typecheck
-10) شغّل محلياً: pnpm run dev
-11) افتح http://localhost:3000
+1) ثبّت Node.js 24 LTS وافتح PowerShell جديداً.
+2) فك الضغط وافتح مجلد chm-sfd-local في Visual Studio Code.
+3) انسخ .env.example إلى ملف باسم .env في جذر المشروع (قبل تثبيت الحزم).
+4) عدّل DATABASE_URL وPRISMA_DATABASE_URL ليشيرا إلى قاعدة PostgreSQL محلية فارغة ومخصصة للاختبار فقط. لا تستخدم أي رابط إنتاج.
+5) ضع قيمة عشوائية قوية وخاصة في BETTER_AUTH_SECRET. يمكنك توليدها بعد تثبيت Node بالأمر: node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+6) فعّل Corepack: corepack enable
+7) فعّل مدير الحزم المحدد: corepack prepare pnpm@12.3.4 --activate
+8) ثبّت الحزم: pnpm install --frozen-lockfile
+9) أنشئ Prisma Client: pnpm run db:generate
+10) افحص حالة migrations: pnpm run db:status
+11) على قاعدة الاختبار المحلية الفارغة فقط، طبّق migrations: pnpm run db:deploy
+12) افحص TypeScript: pnpm run typecheck
+13) شغّل الخادم: pnpm run dev
+14) افتح http://localhost:3000
 
-نتيجة التحقق:
-- نجح GitHub Actions على قاعدة PostgreSQL مؤقتة ونظيفة: تثبيت الحزم، توليد Prisma Client، تطبيق جميع migrations، الفحص الثابت، TypeScript، وبناء Next.js.
-- هذا النجاح لا يثبت تطابق قاعدة Neon الموجودة ولا يجيز تطبيق migrations على الإنتاج.
-
-تنبيه قاعدة البيانات:
-- لا توصل هذه النسخة بقاعدة الإنتاج.
-- لا تستخدم pnpm run db:push أو pnpm run db:migrate؛ استخدم migrations المعتمدة عبر db:deploy على قاعدة اختبار محلية/معزولة فقط.
-- لا تطبق migrations على فرع Neon الحالي أو الإنتاج قبل مراجعة مخططه ونسخة احتياطية وموافقة مستقلة.
-- قد تظهر واجهة النظام، لكن لا تعتبر نجاح البناء اختباراً تشغيلياً كاملاً للمصادقة وجميع الوحدات.
+مهم:
+- استخدم ملف .env (وليس .env.local فقط) لأن Prisma CLI يحتاج قراءة متغيرات الاتصال من ملف البيئة هذا. Next.js يقرأ .env أيضاً.
+- يجب أن تكون قاعدة البيانات PostgreSQL موجودة مسبقاً وأن تكون فارغة/مخصصة للاختبار.
+- لا تستخدم pnpm run db:push أو pnpm run db:migrate.
+- لا تستخدم قاعدة الإنتاج، ولا تطبق migrations على Neon الحالي أو مشروع CHM-SFD-TEST دون مراجعة مستقلة وموافقة صريحة.
+- لا تضع ملف .env في GitHub أو تشاركه. ملف .env مستثنى من Git.
+- نجاح CI السابق كان على PostgreSQL مؤقتة ونظيفة؛ ولا يثبت تطابق أي قاعدة Neon موجودة أو نجاح تسجيل الدخول وجميع الوحدات تشغيلياً.
 
 الأمان:
-- لا تضع كلمات المرور أو مفاتيح Google أو روابط قواعد البيانات الحقيقية في ملفات تُرفع إلى GitHub.
-- لا تشارك ملف .env.local.
+لا تضع كلمات المرور أو مفاتيح Google أو روابط قواعد البيانات الحقيقية في ملفات تُرفع إلى GitHub. لا تشارك ملف .env.
