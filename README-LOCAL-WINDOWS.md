@@ -1,65 +1,43 @@
-# تشغيل النظام على Windows باستخدام Visual Studio Code
+# تشغيل نظام CHM-SFD محلياً على Windows
 
-## 1. المتطلبات
+## المتطلبات
+- Windows 10/11
+- Node.js 24 LTS
+- Visual Studio Code
+- اتصال إنترنت لتثبيت الحزم
+- PostgreSQL محلي أو فرع Neon مخصص للاختبار فقط
 
-- Node.js 22 أو أحدث.
-- Visual Studio Code.
-- حساب Neon إذا أردت قاعدة بيانات حقيقية.
-
-## 2. فتح المشروع
-
-1. فك ضغط ملف المشروع.
-2. افتح المجلد في Visual Studio Code.
-3. افتح Terminal داخل VS Code.
-
-## 3. تثبيت الحزم
+## فتح المشروع وتثبيت الحزم
+1. فك ضغط ZIP إلى مجلد مستقل.
+2. افتح مجلد `chm-sfd-local` في Visual Studio Code.
+3. افتح Terminal ثم نفّذ:
 
 ```powershell
-npm install
+corepack enable
+corepack prepare pnpm@12.3.4 --activate
+pnpm install --frozen-lockfile
 ```
 
-سيتم تشغيل `prisma generate` تلقائياً بعد التثبيت.
+## إعداد البيئة
+انسخ `.env.example` إلى `.env.local`، ثم أدخل:
+- `DATABASE_URL` لاتصال قاعدة الاختبار.
+- `PRISMA_DATABASE_URL` لاتصال Prisma المباشر بقاعدة الاختبار.
+- `BETTER_AUTH_SECRET` قيمة عشوائية قوية وخاصة.
+- `BETTER_AUTH_URL=http://localhost:3000`.
 
-## 4. إعداد البيئة
+لا تستخدم بيانات اعتماد الإنتاج، ولا تشارك ملف `.env.local`.
 
-انسخ:
-
-`.env.example`
-
-إلى:
-
-`.env.local`
-
-ثم أدخل قيمك الحقيقية.
-
-للتشغيل المحلي:
-
-```text
-BETTER_AUTH_URL=http://localhost:3000
-```
-
-## 5. فحص الكود
+## تهيئة قاعدة الاختبار وتشغيل النظام
+تحقق أولاً من أن متغيرات الاتصال تشير إلى قاعدة محلية/معزولة، ثم نفّذ:
 
 ```powershell
-npm run typecheck
+pnpm run db:generate
+pnpm run db:status
+pnpm run db:deploy
+pnpm run typecheck
+pnpm run dev
 ```
 
-## 6. تشغيل النظام
+افتح `http://localhost:3000`.
 
-```powershell
-npm run dev
-```
-
-ثم افتح:
-
-`http://localhost:3000`
-
-## 7. قاعدة البيانات
-
-بعد ضبط `DATABASE_URL`:
-
-```powershell
-npm run db:push
-```
-
-ولا تستخدم `db:push` على قاعدة إنتاجية قبل التأكد من المخطط.
+**مهم:** نجح CI في تطبيق جميع migrations على PostgreSQL نظيف، وفحص TypeScript وبناء Next.js. لا يعني ذلك أن فرع Neon الموجود أو قاعدة الإنتاج مطابقان للمخطط. لا تستخدم `db:push` أو `db:migrate`، ولا تطبق migrations على Neon الحالي أو الإنتاج قبل مراجعة مستقلة ونسخة احتياطية وموافقة صريحة.
