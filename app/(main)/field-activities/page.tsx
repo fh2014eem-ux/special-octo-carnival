@@ -132,10 +132,10 @@ export default function FieldManagementPage() {
   const [boxCount, setBoxCount] = useState<number>(0)
   const [awarenessBoxes, setAwarenessBoxes] = useState<AwarenessBoxEntry[]>([])
   const [boxNumber, setBoxNumber] = useState("")
-  const [boxHangDate, setBoxHangDate] = useState("2026-10-25")
-  const [boxLocation, setBoxLocation] = useState("المدخل الرئيسي لموقع المشروع")
-  const [boxChoiceReason, setBoxChoiceReason] = useState("مكان بارز وآمن للجميع")
-  const [boxChooserName, setBoxChooserName] = useState("ضابط التوعية واللجنة المجتمعية")
+  const [boxHangDate, setBoxHangDate] = useState("")
+  const [boxLocation, setBoxLocation] = useState("")
+  const [boxChoiceReason, setBoxChoiceReason] = useState("")
+  const [boxChooserName, setBoxChooserName] = useState("")
 
   const [hasBoard, setHasBoard] = useState<"نعم" | "لا">("نعم")
   const [noBoardReason, setNoBoardReason] = useState("")
@@ -189,8 +189,8 @@ export default function FieldManagementPage() {
     indirectBeneficiaries, repeatedSessions, brochuresCount, postersCount, brochuresTarget, postersLocation,
     hasCommunityCommittee, committeeNoReason, isCommitteeTrained, committeeNotTrainedReason,
     committeeTrainer, committeeType, trainingDate, trainingPlace, trainingDescription,
-    presentMembers, absentMembers, projectTeam, hasBox, noBoxReason, boxCount, boxes: awarenessBoxes, boxNumber,
-    boxHangDate, boxLocation, boxChoiceReason, boxChooserName, hasBoard, noBoardReason,
+    presentMembers, absentMembers, projectTeam, hasBox, noBoxReason, boxCount, boxes: awarenessBoxes,
+    hasBoard, noBoardReason,
     boardCount, boardLocation, boardReason, hasMinutesBook, noMinutesBookReason,
     receiverName, receiverRole, receiverPhone, minutesBookNotes,
   })
@@ -212,6 +212,10 @@ export default function FieldManagementPage() {
   const handleFinalSave = async () => {
     if (!searchNo.trim() || !searchName.trim()) {
       toast.error("يرجى اختيار المشروع من المرجع قبل حفظ التقرير.")
+      return
+    }
+    if (!awarenessDate || !awarenessPlace.trim()) {
+      toast.error("يرجى إدخال تاريخ التوعية ومكان تنفيذها قبل الحفظ.")
       return
     }
     if (projectType === "ميداني" && hasBox === "") {
