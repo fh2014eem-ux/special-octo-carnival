@@ -37,9 +37,17 @@ interface AwarenessSession {
   females: number
 }
 
+interface AwarenessBoxEntry {
+  installLocation: string
+  installDate: string
+  reasonForPlace: string
+  chosenBy: string
+}
+
 export default function FieldManagementPage() {
   const [currentView, setCurrentView] = useState<"dashboard" | "form">("dashboard")
   const [draftRestored, setDraftRestored] = useState(false)
+  const [requestKey, setRequestKey] = useState("")
   const [awarenessMode, setAwarenessMode] = useState<"أساسية" | "تكرار">("أساسية")
   const [projectType, setProjectType] = useState<"ميداني" | "تدريبي" | "أخرى">("ميداني")
 
@@ -118,9 +126,10 @@ export default function FieldManagementPage() {
     { id: 1, name: "م. عبد الله الشرجبي", role: "فني مقيم", gender: "ذكر", phone: "770001122", attendance: "حاضر", notes: "" }
   ])
 
-  const [hasBox, setHasBox] = useState<"نعم" | "لا">("نعم")
+  const [hasBox, setHasBox] = useState<"" | "نعم" | "لا">("")
   const [noBoxReason, setNoBoxReason] = useState("")
-  const [boxCount, setBoxCount] = useState<number>(1)
+  const [boxCount, setBoxCount] = useState<number>(0)
+  const [awarenessBoxes, setAwarenessBoxes] = useState<AwarenessBoxEntry[]>([])
   const [boxNumber, setBoxNumber] = useState("")
   const [boxHangDate, setBoxHangDate] = useState("2026-10-25")
   const [boxLocation, setBoxLocation] = useState("المدخل الرئيسي لموقع المشروع")
@@ -179,7 +188,7 @@ export default function FieldManagementPage() {
     indirectBeneficiaries, repeatedSessions, brochuresCount, postersCount, brochuresTarget, postersLocation,
     hasCommunityCommittee, committeeNoReason, isCommitteeTrained, committeeNotTrainedReason,
     committeeTrainer, committeeType, trainingDate, trainingPlace, trainingDescription,
-    presentMembers, absentMembers, projectTeam, hasBox, noBoxReason, boxCount, boxNumber,
+    presentMembers, absentMembers, projectTeam, hasBox, noBoxReason, boxCount, boxes: awarenessBoxes, boxNumber,
     boxHangDate, boxLocation, boxChoiceReason, boxChooserName, hasBoard, noBoardReason,
     boardCount, boardLocation, boardReason, hasMinutesBook, noMinutesBookReason,
     receiverName, receiverRole, receiverPhone, minutesBookNotes,
@@ -204,12 +213,23 @@ export default function FieldManagementPage() {
       toast.error("يرجى اختيار المشروع من المرجع قبل حفظ التقرير.")
       return
     }
+    if (projectType === "ميداني" && hasBox === "") {
+      toast.error("يرجى تحديد ما إذا تم تعليق صندوق الشكاوى.")
+      return
+    }
+    if (projectType === "ميداني" && hasBox === "نعم" && (awarenessBoxes.length < 1 || awarenessBoxes.some(box => !box.installLocation.trim() || !box.installDate || !box.reasonForPlace.trim() || !box.chosenBy.trim()))) {
+      toast.error("يرجى إدخال بيانات مستقلة ومكتملة لكل صندوق قبل حفظ التقرير.")
+      return
+    }
     try {
       const details = buildFieldPayload()
+      const activeRequestKey = requestKey || crypto.randomUUID()
+      setRequestKey(activeRequestKey)
       const response = await fetch("/api/field-awareness", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          requestKey: activeRequestKey,
           projectNumber: searchNo.trim(),
           projectName: searchName.trim(),
           awarenessType: awarenessMode === "تكرار" ? "تكرار التوعية" : "توعية أساسية",
@@ -223,14 +243,15 @@ export default function FieldManagementPage() {
           directBeneficiaries,
           indirectBeneficiaries,
           description: awarenessDescription,
-          hasBox: hasBox === "نعم",
-          boxCount: hasBox === "نعم" ? boxCount : 0,
+          hasBox: projectType === "ميداني" && hasBox === "نعم",
+          boxCount: projectType === "ميداني" && hasBox === "نعم" ? awarenessBoxes.length : 0,
           details,
         }),
       })
       const body = await response.json()
       if (!response.ok) throw new Error(body.error || "تعذر حفظ تقرير التوعية مركزياً.")
       localStorage.removeItem("field-management-current-draft-v1")
+      setRequestKey("")
       toast.success("تم حفظ تقرير التوعية في قاعدة البيانات المركزية بنجاح.")
       setCurrentView("dashboard")
     } catch (error) {
@@ -245,6 +266,7 @@ export default function FieldManagementPage() {
       if (raw) {
         const draft = JSON.parse(raw)
         if (draft && typeof draft === "object") {
+          if (typeof draft.requestKey === "string") setRequestKey(draft.requestKey)
           if (draft.awarenessMode) setAwarenessMode(draft.awarenessMode)
           if (draft.projectType) setProjectType(draft.projectType)
           if (typeof draft.searchNo === "string") setSearchNo(draft.searchNo)
@@ -278,7 +300,7 @@ export default function FieldManagementPage() {
           if (Array.isArray(draft.projectTeam)) setProjectTeam(draft.projectTeam)
           if (draft.hasBox) setHasBox(draft.hasBox)
           if (typeof draft.noBoxReason === "string") setNoBoxReason(draft.noBoxReason)
-          if (typeof draft.boxCount === "number") setBoxCount(draft.boxCount)
+          if (Array.isArray(draft.boxes)) { setAwarenessBoxes(draft.boxes); setBoxCount(draft.boxes.length) }
           if (typeof draft.boxNumber === "string") setBoxNumber(draft.boxNumber)
           if (typeof draft.boxHangDate === "string") setBoxHangDate(draft.boxHangDate)
           if (typeof draft.boxLocation === "string") setBoxLocation(draft.boxLocation)
@@ -344,7 +366,7 @@ export default function FieldManagementPage() {
     trainingDate, setTrainingDate, trainingPlace, setTrainingPlace, trainingDescription, setTrainingDescription,
     presentMembers, setPresentMembers, absentMembers, setAbsentMembers, projectTeam, setProjectTeam,
     presentMales, presentFemales, absentMales, absentFemales,
-    hasBox, setHasBox, noBoxReason, setNoBoxReason, boxCount, setBoxCount, boxNumber, setBoxNumber,
+    hasBox, setHasBox, noBoxReason, setNoBoxReason, boxCount, setBoxCount, awarenessBoxes, setAwarenessBoxes, boxNumber, setBoxNumber,
     boxHangDate, setBoxHangDate, boxLocation, setBoxLocation, boxChoiceReason, setBoxChoiceReason,
     boxChooserName, setBoxChooserName, hasBoard, setHasBoard, noBoardReason, setNoBoardReason,
     boardCount, setBoardCount, boardLocation, setBoardLocation, boardReason, setBoardReason,
