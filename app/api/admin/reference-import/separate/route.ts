@@ -157,6 +157,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: "اختر ملف CSV أو XLSX صالحاً لا يتجاوز 15 ميجابايت." }, { status: 400 })
     const parsed = parse(Buffer.from(await file.arrayBuffer()), dataset, isCsv)
     if (parsed.rows.length === 0) return NextResponse.json({ success: false, message: "لم توجد سجلات صالحة؛ لم تتغير قاعدة البيانات." }, { status: 422 })
+    if (dataset === "categories" && (parsed.duplicates > 0 || parsed.rejected > 0))
+      return NextResponse.json({ success: false, message: "ملف التصنيفات يحتوي على مسارات مكررة أو صفوف غير مكتملة. صحح الملف ثم أعد المعاينة؛ لم تتغير قاعدة البيانات.", counts: { source: parsed.source, valid: parsed.rows.length, duplicates: parsed.duplicates, rejected: parsed.rejected } }, { status: 422 })
     if (mode === "preview") return NextResponse.json({ success: true, dataset, fileName: file.name, counts: { source: parsed.source, valid: parsed.rows.length, duplicates: parsed.duplicates, rejected: parsed.rejected }, sample: parsed.rows.slice(0, 5) })
     if (mode !== "commit" || form.get("confirm") !== "YES") return NextResponse.json({ success: false, message: "يلزم إجراء المعاينة ثم تأكيد الاستيراد." }, { status: 400 })
     const client = await pool.connect()
