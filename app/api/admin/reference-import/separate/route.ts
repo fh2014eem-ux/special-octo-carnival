@@ -44,7 +44,40 @@ function parseCsv(text: string): string[][] {
   return rows
 }
 
-function parse(file: Buffer, dataset: "projects" | "locations", isCsv: boolean) {
+function parseCategories(file: Buffer) {
+  const book = XLSX.read(file, { type: "buffer", cellDates: true })
+  const accepted = ["التصنيفات", "مرجع_التصنيفات"]
+  const sheetName = book.SheetNames.find(n => accepted.includes(n.trim()))
+  if (!sheetName) throw new Error("ورقة التصنيفات المطلوبة غير موجودة: " + accepted.join(" أو "))
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[sheetName], { header: 1, defval: "", raw: false })
+  const headers = (rows[0] ?? []).map(clean)
+  const required = ["التصنيف الرئيسي", "التصنيف الفرعي", "التصنيف الفرعي الثاني"]
+  const missing = required.filter(h => !headers.includes(h))
+  if (missing.length) throw new Error("أعمدة التصنيفات المفقودة: " + missing.join("، "))
+  const indexes = required.map(h => headers.indexOf(h))
+  const map = new Map<string, Row>()
+  let currentMain = "", currentSub = "", duplicates = 0, rejected = 0
+  const sourceRows = rows.slice(1)
+  for (const values of sourceRows) {
+    const rawMain = clean(values[indexes[0]])
+    const rawSub = clean(values[indexes[1]])
+    const second = clean(values[indexes[2]])
+    if (rawMain && rawMain !== currentMain) { currentMain = rawMain; currentSub = "" }
+    if (rawSub) currentSub = rawSub
+    if (!currentMain || !currentSub) { if (values.some(value => clean(value))) rejected++; continue }
+    const row: Row = { primary_category: currentMain, sub_category: currentSub, second_sub_category: second }
+    const categoryKey = key([currentMain, currentSub, second])
+    if (map.has(categoryKey)) duplicates++
+    map.set(categoryKey, row)
+  }
+  return { rows: [...map.values()], source: sourceRows.filter(values => values.some(value => clean(value))).length, duplicates, rejected }
+}
+
+function parse(file: Buffer, dataset: "projects" | "locations" | "categories", isCsv: boolean) {
+  if (dataset === "categories") {
+    if (isCsv) throw new Error("استيراد التصنيفات متاح بصيغة Excel XLSX فقط.")
+    return parseCategories(file)
+  }
   let headers: string[], data: Row[]
   if (isCsv) {
     const rows = parseCsv(file.toString("utf8"))
@@ -117,10 +150,10 @@ export async function POST(req: NextRequest) {
     const dataset = String(form.get("dataset") ?? "")
     const file = form.get("file")
     const mode = String(form.get("mode") ?? "preview")
-    if (dataset !== "projects" && dataset !== "locations") return NextResponse.json({ success: false, message: "حدد نوع ملف واحد: المشاريع أو المواقع." }, { status: 400 })
+    if (dataset !== "projects" && dataset !== "locations" && dataset !== "categories") return NextResponse.json({ success: false, message: "حدد نوع ملف واحد: المشاريع أو المواقع أو التصنيفات." }, { status: 400 })
     const isCsv = file instanceof File && file.name.toLowerCase().endsWith(".csv")
     const isXlsx = file instanceof File && file.name.toLowerCase().endsWith(".xlsx")
-    if (!(file instanceof File) || (!isCsv && !isXlsx) || file.size === 0 || file.size > MAX_FILE_SIZE)
+    if (!(file instanceof File) || (!isCsv && !isXlsx) || (dataset === "categories" && !isXlsx) || file.size === 0 || file.size > MAX_FILE_SIZE)
       return NextResponse.json({ success: false, message: "اختر ملف CSV أو XLSX صالحاً لا يتجاوز 15 ميجابايت." }, { status: 400 })
     const parsed = parse(Buffer.from(await file.arrayBuffer()), dataset, isCsv)
     if (parsed.rows.length === 0) return NextResponse.json({ success: false, message: "لم توجد سجلات صالحة؛ لم تتغير قاعدة البيانات." }, { status: 422 })
@@ -133,10 +166,15 @@ export async function POST(req: NextRequest) {
         await client.query('UPDATE "chm_reference_projects" SET active = FALSE')
         const rows = parsed.rows.map(r => [r["رقم المشروع"], r["اسم المشروع"], r["الفرع"] ?? "", r["__data"] || JSON.stringify(r), true, new Date()])
         await upsert(client, "chm_reference_projects", ["project_number","project_name","branch","data","active","updated_at"], rows, "project_number", ["project_name","branch","data","active","updated_at"])
-      } else {
+      } else if (dataset === "locations") {
         await client.query('UPDATE "chm_reference_locations" SET active = FALSE')
         const rows = parsed.rows.map(r => [r["__location_key"] || key([r["المحافظة"],r["المديرية"],r["العزلة"],r["القرية/الحي"]]), r["المحافظة"], r["المديرية"], r["العزلة"] ?? "", r["القرية/الحي"] ?? "", true, new Date()])
         await upsert(client, "chm_reference_locations", ["location_key","governorate","directorate","sub_district","village","active","updated_at"], rows, "location_key", ["governorate","directorate","sub_district","village","active","updated_at"])
+      } else {
+        // تحديث التصنيفات فقط دون تعطيل أو تعديل بيانات المواقع والمشاريع.
+        await client.query('UPDATE "chm_reference_categories" SET active = FALSE')
+        const rows = parsed.rows.map(r => [key([r.primary_category, r.sub_category, r.second_sub_category]), r.primary_category, r.sub_category, r.second_sub_category, true, new Date()])
+        await upsert(client, "chm_reference_categories", ["category_key","primary_category","sub_category","second_sub_category","active","updated_at"], rows, "category_key", ["primary_category","sub_category","second_sub_category","active","updated_at"])
       }
       await client.query('INSERT INTO "chm_reference_imports" ("file_name","imported_by","row_counts") VALUES ($1,$2,$3::jsonb)', [file.name, gate.actor, JSON.stringify({ dataset, source: parsed.source, valid: parsed.rows.length, duplicates: parsed.duplicates, rejected: parsed.rejected })])
       await client.query("COMMIT")
