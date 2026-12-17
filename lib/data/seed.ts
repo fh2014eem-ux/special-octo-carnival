@@ -10,11 +10,8 @@ import type {
   Responder,
 } from "@/lib/types"
 
-// كلمة المرور الافتراضية لجميع الحسابات (مطابقة لكود النظام الأصلي)
-export const DEFAULT_PASSWORD = "Sfd123456"
-
 export const SEED_USERS: User[] = [
-  { username: "Faheem", name: "Faheem", email: "faheem@sfd.local", branch: "الإدارة العامة", role: "مدير النظام", active: true, password: DEFAULT_PASSWORD },
+  { username: "Faheem", name: "Faheem", email: "faheem@sfd.local", branch: "الإدارة العامة", role: "مدير النظام", active: true },
   { username: "Taiz", name: "Taiz", email: "taiz@sfd.local", branch: "فرع تعز", role: "مدخل بيانات", active: true, password: DEFAULT_PASSWORD },
   { username: "Aden", name: "Aden", email: "aden@sfd.local", branch: "فرع عدن", role: "مدخل بيانات", active: true, password: DEFAULT_PASSWORD },
   { username: "Mukalla", name: "Mukalla", email: "mukalla@sfd.local", branch: "فرع المكلا", role: "مدخل بيانات", active: true, password: DEFAULT_PASSWORD },
