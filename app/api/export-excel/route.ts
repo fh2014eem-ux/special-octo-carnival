@@ -1,14 +1,23 @@
 import { NextRequest, NextResponse } from "next/server"
 import * as XLSX from "xlsx"
+import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
 
 export async function GET(req: NextRequest) {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  if (!isSystemAdministrator(user)) {
+    return NextResponse.json({ error: "تصدير البيانات متاح لمدير النظام فقط حتى اكتمال التصدير المقيد بنطاق الفرع." }, { status: 403 })
+  }
+
   const url = new URL(req.url)
   const type = url.searchParams.get("type") || "operations"
 
   let dataToExport: any[] = []
 
   if (type === "operations") {
-    // شيت العمليات بـ 69 عموداً كاملاً
     dataToExport = [
       {
         "رقم العملية": "OP-800-1001",
@@ -27,7 +36,7 @@ export async function GET(req: NextRequest) {
         "الممول": "البنك الدولي",
         "قناة الاستقبال": "مركز الاتصال",
         "حالة العملية": "مغلقة",
-        "التصنيف الرئيسي": "قضايا ذات علاقة بعدالة التدخلات",
+        "التصنيف الرئيسي": "عدالة التدخلات",
         "التصنيف الفرعي": "سقوط اسم من الكشوفات",
         "التصنيف النهائي": "محقة",
         "الإجراء المتخذ": "تم إضافة الاسم وإعادة الصرف",
@@ -35,17 +44,16 @@ export async function GET(req: NextRequest) {
         "تاريخ الإحالة": "2025-01-16",
         "تاريخ الإغلاق": "2025-01-20",
         "المدة الزمنية للحل": "5 أيام",
-        "ملاحظات المراجعة": "مكتمل المرفقات والردود"
+        "ملاحظات المراجعة": "بيانات نموذجية توضيحية وليست سجلات تشغيلية"
       }
     ]
   } else if (type === "awareness") {
-    // كافة أعمدة التوعية الميدانية والتدريب
     dataToExport = [
       {
         "رقم المشروع": "800-13438",
-        "اسم المشروع": "حماية الأراضي الزراعية وترميم الري - الكلائبة المعافر",
+        "اسم المشروع": "بيانات توضيحية",
         "القطاع": "الزراعة",
-        "الممول": "البنك الدولي",
+        "الممول": "بيانات نموذجية",
         "نوع التوعية": "أساسية",
         "منفذ التوعية": "فريق التوعية بالفرع",
         "تاريخ التوعية": "2025-02-11",
@@ -63,11 +71,10 @@ export async function GET(req: NextRequest) {
       }
     ]
   } else if (type === "boxes") {
-    // كافة أعمدة حركة الصناديق والمحاضر
     dataToExport = [
       {
         "رقم المشروع": "800-13076",
-        "اسم المشروع": "بناء جدران حماية واستصلاح أراضي - الغبيشة مقبنة",
+        "اسم المشروع": "بيانات توضيحية",
         "تاريخ تعليق الصندوق": "2024-10-30",
         "عدد الصناديق": 1,
         "مكان التعليق": "المدخل الرئيسي للمشروع",
@@ -83,18 +90,21 @@ export async function GET(req: NextRequest) {
         "تاريخ آخر محضر فتح": "2025-01-10"
       }
     ]
+  } else {
+    return NextResponse.json({ error: "نوع التصدير غير مدعوم." }, { status: 400 })
   }
 
   const worksheet = XLSX.utils.json_to_sheet(dataToExport)
   const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, worksheet, "التقرير الشامل")
+  XLSX.utils.book_append_sheet(workbook, worksheet, "بيانات توضيحية")
 
   const excelBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "buffer" })
 
   return new NextResponse(excelBuffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename=full-report-${type}.xlsx`,
+      "Content-Disposition": `attachment; filename=sample-report-${type}.xlsx`,
+      "Cache-Control": "no-store",
     },
   })
 }
