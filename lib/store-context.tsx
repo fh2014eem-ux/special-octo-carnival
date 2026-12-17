@@ -32,7 +32,7 @@ import {
   SEED_RESPONDERS,
 } from "@/lib/data/seed"
 import { BRANCHES, STATUS } from "@/lib/data/constants"
-import { signIn, signOut, useSession } from "@/lib/auth-client"
+import { authClient, signIn, signOut, useSession } from "@/lib/auth-client"
 
 const STORAGE_KEY = "sfd-complaints-v1"
 
@@ -67,7 +67,7 @@ interface StoreContextValue extends DataState {
   branchName: string
   login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>
   logout: () => Promise<void>
-  changePassword: (oldPass: string, newPass: string) => { ok: boolean; error?: string }
+  changePassword: (oldPass: string, newPass: string) => Promise<{ ok: boolean; error?: string }>
   // scoped views (respect branch unless admin)
   scopedOperations: Operation[]
   // actions
@@ -191,20 +191,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const changePassword = useCallback(
-    (oldPass: string, newPass: string) => {
+    async (oldPass: string, newPass: string) => {
       if (!currentUser) return { ok: false, error: "لا توجد جلسة." }
-      if (currentUser.password !== oldPass)
-        return { ok: false, error: "كلمة المرور الحالية غير صحيحة." }
+      if (!oldPass) return { ok: false, error: "يرجى إدخال كلمة المرور الحالية." }
       if (newPass.length < 8 || !/[A-Za-z]/.test(newPass) || !/[0-9]/.test(newPass))
         return { ok: false, error: "كلمة المرور يجب أن تكون 8 خانات على الأقل وتحتوي حروفًا وأرقامًا." }
-      setData((d) => ({
-        ...d,
-        users: d.users.map((u) =>
-          u.username === currentUser.username ? { ...u, password: newPass } : u,
-        ),
-      }))
-      setCurrentUser((u) => (u ? { ...u, password: newPass } : u))
-      return { ok: true }
+      try {
+        const result = await authClient.changePassword({
+          currentPassword: oldPass,
+          newPassword: newPass,
+          revokeOtherSessions: true,
+        })
+        if (result.error) {
+          return {
+            ok: false,
+            error: result.error.status === 401
+              ? "كلمة المرور الحالية غير صحيحة."
+              : "تعذر تغيير كلمة المرور. يرجى المحاولة لاحقاً.",
+          }
+        }
+        return { ok: true }
+      } catch {
+        return { ok: false, error: "تعذر الاتصال بخدمة المصادقة. لم يتم تغيير كلمة المرور." }
+      }
     },
     [currentUser],
   )
