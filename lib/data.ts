@@ -34,6 +34,7 @@ export interface ComplaintFilters {
   status?: ComplaintStatus
   category?: string
   q?: string
+  branch?: string
 }
 
 function fromOperation(row: any): Complaint {
@@ -77,11 +78,16 @@ const complaintInclude = {
 export async function listComplaints(
   filters: ComplaintFilters = {},
 ): Promise<Complaint[]> {
-  if (useMemoryStore()) return memoryStore.listComplaints(filters)
+  if (useMemoryStore()) {
+    // Memory records do not carry verified branch ownership; fail closed for scoped requests.
+    if (filters.branch) return []
+    return memoryStore.listComplaints(filters)
+  }
 
   const prisma = await db()
   const rows = await prisma.complaintOperation.findMany({
     where: {
+      ...(filters.branch ? { branch: filters.branch } : {}),
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.category ? { primaryCategory: filters.category } : {}),
       ...(filters.q
@@ -100,11 +106,11 @@ export async function listComplaints(
   return rows.map(fromOperation)
 }
 
-export async function getComplaint(id: string): Promise<Complaint | null> {
-  if (useMemoryStore()) return memoryStore.getComplaint(id)
+export async function getComplaint(id: string, branch?: string): Promise<Complaint | null> {
+  if (useMemoryStore()) return branch ? null : memoryStore.getComplaint(id)
   const prisma = await db()
   const row = await prisma.complaintOperation.findFirst({
-    where: { OR: [{ id }, { operationNumber: id }] },
+    where: { OR: [{ id }, { operationNumber: id }], ...(branch ? { branch } : {}) },
     include: complaintInclude,
   })
   return row ? fromOperation(row) : null
@@ -163,12 +169,13 @@ export interface UpdateComplaintInput {
 export async function updateComplaint(
   id: string,
   input: UpdateComplaintInput,
+  branch?: string,
 ): Promise<Complaint | null> {
-  if (useMemoryStore()) return memoryStore.updateComplaint(id, input)
+  if (useMemoryStore()) return branch ? null : memoryStore.updateComplaint(id, input)
 
   const prisma = await db()
   const existing = await prisma.complaintOperation.findFirst({
-    where: { OR: [{ id }, { operationNumber: id }] },
+    where: { OR: [{ id }, { operationNumber: id }], ...(branch ? { branch } : {}) },
     select: { id: true },
   })
   if (!existing) return null
@@ -221,8 +228,8 @@ export async function listUsers(): Promise<User[]> {
 }
 
 // ==== حساب ملخص التقارير من العمليات المخزنة ====
-export async function buildReportSummary(): Promise<ReportSummary> {
-  const rows = await listComplaints()
+export async function buildReportSummary(branch?: string): Promise<ReportSummary> {
+  const rows = await listComplaints({ branch })
   const total = rows.length
 
   const byStatus = Object.fromEntries(
