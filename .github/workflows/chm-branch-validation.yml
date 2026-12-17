@@ -1,0 +1,63 @@
+name: CHM-SFD isolated branch validation
+
+on:
+  push:
+    branches:
+      - chm-ui-implementation-pass1-2026-12-17
+    paths:
+      - "prisma/**"
+      - "app/**"
+      - "components/**"
+      - "lib/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tsconfig.json"
+      - "next.config.mjs"
+      - ".github/workflows/chm-branch-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chm-branch-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: postgresql://chm_ci:chm_ci@127.0.0.1:5432/chm_ci?schema=public
+      PRISMA_DATABASE_URL: postgresql://chm_ci:chm_ci@127.0.0.1:5432/chm_ci?schema=public
+      BETTER_AUTH_SECRET: chm-ci-only-placeholder-secret-not-for-deployment
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Enable pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate Prisma schema
+        run: pnpm exec prisma validate
+
+      - name: Generate Prisma Client
+        run: pnpm run db:generate
+
+      - name: TypeScript check
+        run: pnpm run typecheck
+
+      - name: Next.js production build
+        run: pnpm run build
