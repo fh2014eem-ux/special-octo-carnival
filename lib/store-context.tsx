@@ -127,7 +127,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setCurrentUser(null)
       return
     }
-    if (sessionUser.active === false) {
+    const accountIsActive = (sessionUser as { active?: boolean }).active
+    if (accountIsActive === false) {
       setCurrentUser(null)
       void signOut()
       return
