@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth"
+import { username } from "better-auth/plugins"
 import { pool } from "@/lib/db"
 
 export const auth = betterAuth({
@@ -10,10 +11,33 @@ export const auth = betterAuth({
       : process.env.VERCEL_URL
         ? `https://${process.env.VERCEL_URL}`
         : process.env.V0_RUNTIME_URL),
+  user: {
+    additionalFields: {
+      role: {
+        type: "string",
+        required: false,
+        defaultValue: "مدخل بيانات",
+        input: false,
+      },
+      branch: {
+        type: "string",
+        required: false,
+        defaultValue: "الإدارة العامة",
+        input: false,
+      },
+      active: {
+        type: "boolean",
+        required: false,
+        defaultValue: true,
+        input: false,
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,
   },
+  plugins: [username()],
   trustedOrigins: [
     ...(process.env.NODE_ENV === "development"
       ? [
