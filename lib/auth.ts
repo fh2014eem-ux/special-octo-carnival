@@ -35,6 +35,8 @@ export const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
+    // Accounts are provisioned by authorized administrators; public self-registration is disabled.
+    disableSignUp: true,
     autoSignIn: true,
   },
   plugins: [username()],
