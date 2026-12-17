@@ -12,10 +12,10 @@ import type {
 
 export const SEED_USERS: User[] = [
   { username: "Faheem", name: "Faheem", email: "faheem@sfd.local", branch: "الإدارة العامة", role: "مدير النظام", active: true },
-  { username: "Taiz", name: "Taiz", email: "taiz@sfd.local", branch: "فرع تعز", role: "مدخل بيانات", active: true, password: DEFAULT_PASSWORD },
-  { username: "Aden", name: "Aden", email: "aden@sfd.local", branch: "فرع عدن", role: "مدخل بيانات", active: true, password: DEFAULT_PASSWORD },
-  { username: "Mukalla", name: "Mukalla", email: "mukalla@sfd.local", branch: "فرع المكلا", role: "مدخل بيانات", active: true, password: DEFAULT_PASSWORD },
-  { username: "Marib", name: "Marib", email: "marib@sfd.local", branch: "مكتب مأرب", role: "مدخل بيانات", active: true, password: DEFAULT_PASSWORD },
+  { username: "Taiz", name: "Taiz", email: "taiz@sfd.local", branch: "فرع تعز", role: "مدخل بيانات", active: true },
+  { username: "Aden", name: "Aden", email: "aden@sfd.local", branch: "فرع عدن", role: "مدخل بيانات", active: true },
+  { username: "Mukalla", name: "Mukalla", email: "mukalla@sfd.local", branch: "فرع المكلا", role: "مدخل بيانات", active: true },
+  { username: "Marib", name: "Marib", email: "marib@sfd.local", branch: "مكتب مأرب", role: "مدخل بيانات", active: true },
 ]
 
 export const SEED_RESPONDERS: Responder[] = [
