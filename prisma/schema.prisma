@@ -1,181 +1,401 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("PRISMA_DATABASE_URL")
 }
 
-generator client {
-  provider = "prisma-client-js"
-}
+// This schema mirrors the supplied PostgreSQL 19 schema-only export.
+// Better Auth currently connects through the pg Pool in lib/auth.ts;
+// these models describe the same persisted tables for Prisma access.
+// Do not add password to User: credentials are stored in Account.password.
 
-// جدول المستخدمين والفروع والأدوار
 model User {
-  id                 String               @id @default(uuid())
-  username           String               @unique
-  password           String               // يجب أن تكون قيمة مجزّأة، لا كلمة مرور نصية
-  name               String               @default("")
-  email              String?              @unique
-  active             Boolean              @default(true)
-  role               String               // ADMIN, DATA_ENTRY, etc.
-  branch             String               // الإدارة العامة, فرع تعز, فرع عدن, فرع حضرموت, مكتب مأرب
-  assignedOperations ComplaintOperation[] @relation("AssignedOperations")
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
+  id              String    @id
+  name            String
+  email           String    @unique
+  emailVerified   Boolean   @default(false)
+  image           String?
+  createdAt       DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt       DateTime  @default(now()) @db.Timestamp(6)
+  username        String    @unique
+  displayUsername String?
+  role            String    @default("مدخل بيانات")
+  branch          String    @default("الإدارة العامة")
+  active          Boolean   @default(true)
+
+  accounts             Account[]
+  sessions             Session[]
+  assignedOperations   ComplaintOperation[] @relation("AssignedOperations")
+  createdOperations    ComplaintOperation[] @relation("CreatedOperations")
+
+  @@map("user")
 }
 
-// جدول العمليات الرئيسي (شكوى، بلاغ، طلب، استعلام، مقترح، إطراء)
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId             String
+  userId                 String
+  accessToken            String?
+  refreshToken           String?
+  idToken                String?
+  accessTokenExpiresAt   DateTime? @db.Timestamp(6)
+  refreshTokenExpiresAt  DateTime? @db.Timestamp(6)
+  scope                  String?
+  password               String?
+  createdAt              DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt              DateTime  @default(now()) @db.Timestamp(6)
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Session {
+  id        String    @id
+  expiresAt DateTime  @db.Timestamp(6)
+  token     String    @unique
+  createdAt DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt DateTime  @default(now()) @db.Timestamp(6)
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @db.Timestamp(6)
+  createdAt  DateTime @default(now()) @db.Timestamp(6)
+  updatedAt  DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([identifier])
+  @@map("verification")
+}
+
 model ComplaintOperation {
-  id                String    @id @default(uuid())
-  operationNumber   String    @unique // مثال: CHM-2026-000101
-  type              String    @default("شكوى") // شكوى، بلاغ، طلب، استعلام، مقترح، إطراء
-  status            String    @default("NEW") // NEW, IN_PROGRESS, RESOLVED, CLOSED, REJECTED
-  priority          String    @default("MEDIUM")
-  channel           String    @default("WEB") // قناة الاستلام (صندوق الشكاوى، مركز الاتصال، إلخ)
-  
-  // بيانات مقدم العملية
-  applicantName     String
-  gender            String    @default("") // ذكر، انثى
-  phone             String    @default("")
-  secondaryPhone    String?
-  citizenEmail      String?
-  location          String?
-  applicantRole     String?   // مستفيد، مقاول، مورد، إلخ
-  defendant         String?   // الشخص المشتكى عليه / المعني بالإطراء
-  
-  // الموقع الجغرافي المتسلسل
-  governorate       String?
-  directorate       String?
-  subDistrict       String?
+  id                    String    @id
+  operationNumber       String    @unique
+  type                  String    @default("شكوى")
+  status                String    @default("NEW")
+  priority              String    @default("MEDIUM")
+  channel               String    @default("WEB")
+  applicantName         String
+  gender                String    @default("")
+  phone                 String    @default("")
+  secondaryPhone        String?
+  citizenEmail          String?
+  location              String?
+  applicantRole         String?
+  defendant             String?
+  governorate           String?
+  directorate           String?
+  subDistrict           String?
   villageOrNeighborhood String?
-  
-  // الموضوع والتفاصيل
-  subject           String
-  description       String
-  attachmentUrl     String?
-  
-  // التصنيف والحساسية (للشكاوى والبلاغات)
-  sensitivity       String?   // حساسية منخفضة، عالية الحساسية
-  primaryCategory   String?   // التصنيف الرئيسي
-  subCategory       String?   // التصنيف الفرعي
-  secondSubCategory String?   // التصنيف الفرعي الثاني
-  
-  // ربط المشروع
-  projectNumber     String?
-  projectName       String?
-  
-  // ربط صندوق الشكاوى ومحضر الفتح إن وجدت
-  boxMinuteId       String?
-  
-  // الإحالة والمعالجة
-  assignedTo        String?   // اسم المسؤول كما في السجلات القديمة
-  assignedToId      String?
-  assignedUser      User?     @relation("AssignedOperations", fields: [assignedToId], references: [id], onDelete: SetNull)
-  internalNotes     String?   // الرد الداخلي أو ملاحظات الإحالة
-  dueDate           DateTime? // تاريخ الاستحقاق
-  
-  // الرد النهائي والإغلاق
-  finalResponse     String?   // نص الرد النهائي
-  responseChannels  String?   // قنوات إرسال الرد
-  finalEvaluation   String?   // التقييم النهائي (محقة، غير محقة، كيدية، إلخ)
-  needsAnalysis     String?   // نعم / لا
-  closedAt          DateTime?
-  
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  subject               String
+  description           String
+  attachmentUrl         String?
+  sensitivity           String?
+  primaryCategory       String?
+  subCategory           String?
+  secondSubCategory     String?
+  projectNumber         String?
+  projectName           String?
+  boxMinuteId           String?
+  assignedTo            String?
+  assignedToId          String?
+  internalNotes         String?
+  dueDate               DateTime? @db.Timestamp(3)
+  finalResponse         String?
+  responseChannels      String?
+  finalEvaluation       String?
+  needsAnalysis         String?
+  closedAt              DateTime? @db.Timestamp(3)
+  createdAt             DateTime  @default(now()) @db.Timestamp(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamp(3)
+  branch                String    @default("الإدارة العامة")
+  createdById           String?
+  additionalData        String?
+  minutesNo             String?
+  responseMessage       String?
+
+  assignedUser User? @relation("AssignedOperations", fields: [assignedToId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdBy    User? @relation("CreatedOperations", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  attachments  ComplaintOperationAttachment[]
+
+  @@index([branch, createdAt])
 }
 
-// الإدارة الميدانية (التوعية الأساسية والتكرارية)
+model ComplaintOperationAttachment {
+  id          String   @id
+  operationId String
+  stage       String
+  fileName    String
+  mimeType    String
+  fileSize    Int
+  fileContent Bytes
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
+
+  operation ComplaintOperation @relation(fields: [operationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([operationId])
+}
+
+model AuditLog {
+  id          String   @id
+  operationId String
+  action      String
+  performedBy String
+  timestamp   DateTime @default(now()) @db.Timestamp(3)
+  details     String?
+
+  // Intentionally no relation to ComplaintOperation: the database has no FK.
+}
+
 model FieldAwareness {
-  id                String   @id @default(uuid())
-  projectNumber     String
-  projectName       String
-  sector            String
-  governorate       String
-  directorate       String
-  awarenessType     String   // توعية أساسية، تكرار التوعية
-  projectCategory   String   // مشاريع ميدانية، مشاريع تدريبية، أخرى
-  activityDate      String
-  location          String
-  targetAudience    String
-  activityGoal      String
-  topic             String
-  duration          String
-  totalBeneficiaries Int
-  menCount          Int
-  womenCount        Int
+  id                  String   @id
+  projectNumber       String
+  projectName         String
+  sector              String
+  governorate         String
+  directorate         String
+  awarenessType       String
+  projectCategory     String
+  activityDate        String
+  location            String
+  targetAudience      String
+  activityGoal        String
+  topic               String
+  duration            String
+  totalBeneficiaries  Int
+  menCount            Int
+  womenCount          Int
   directBeneficiaries Int
   indirectBeneficiaries Int
-  description       String
-  attachments       String?
-  status            String   // مسودة، مرفق، معتمد، مؤرشف
-  branch            String
-  createdAt         DateTime @default(now())
+  description         String
+  attachments         String?
+  status              String
+  branch              String
+  createdAt           DateTime @default(now()) @db.Timestamp(3)
+  details             Json?    @db.JsonB
+  hasBox              Boolean  @default(false)
+  boxCount            Int      @default(0)
+  requestKey          String?  @unique
+
+  boxes FieldBox[]
 }
 
-// صناديق الشكاوى الميدانية
 model FieldBox {
-  id              String   @id @default(uuid())
-  boxNumber       String   @unique
-  projectNumber   String
-  projectName     String
-  installLocation String
-  installDate     String
-  reasonForPlace  String
-  chosenBy        String
-  branch          String
-  createdAt       DateTime @default(now())
+  id                       String    @id
+  boxNumber                String    @unique
+  projectNumber            String
+  projectName              String
+  installLocation          String
+  installDate              String
+  reasonForPlace           String
+  chosenBy                 String
+  branch                   String
+  createdAt                DateTime  @default(now()) @db.Timestamp(3)
+  boxCount                 Int       @default(1)
+  status                   String    @default("يعمل")
+  openingResponsibleName   String?
+  openingResponsibleRole   String?
+  openingResponsiblePhone  String?
+  openingResponsibleNotes  String?
+  deliveryResponsibleName  String?
+  deliveryResponsibleRole  String?
+  deliveryResponsiblePhone String?
+  deliveryResponsibleNotes String?
+  projectSector            String?
+  projectUnit              String?
+  funder                   String?
+  notInstalledReason       String?
+  statusUpdatedAt          DateTime? @db.Timestamp(3)
+  statusUpdatedBy          String?
+  sourceType               String    @default("MANUAL")
+  sourceAwarenessId        String?
+  sourceBoxIndex           Int?
+  sourceBoxKey             String?   @unique
+  manualRequestKey         String?
+
+  sourceAwareness FieldAwareness? @relation(fields: [sourceAwarenessId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  attachments     FieldBoxAttachment[]
+  openingMinutes  BoxOpeningMinute[]
+
+  @@index([sourceAwarenessId])
+  @@unique([manualRequestKey, sourceBoxIndex])
+  @@unique([sourceAwarenessId, sourceBoxIndex])
 }
 
-// محاضر فتح صناديق الشكاوى
+model FieldBoxAttachment {
+  id          String   @id
+  boxNumber   String
+  fileName    String
+  mimeType    String
+  fileSize    Int
+  fileContent Bytes
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
+
+  box FieldBox @relation(fields: [boxNumber], references: [boxNumber], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([boxNumber])
+}
+
 model BoxOpeningMinute {
-  id                String   @id @default(uuid())
-  minuteNumber      String   @unique
-  boxNumber         String
-  projectNumber     String
-  projectName       String
-  openingDate       String
-  expectedDate      String
-  deliveryDate      String
-  entryDate         String
-  openingCommittee  String
-  branch            String
-  
-  totalOperations   Int      // إجمالي العمليات
-  complaintsCount   Int      // شكاوى
-  reportsCount      Int      // بلاغات
-  requestsCount     Int      // طلبات
-  proposalsCount    Int      // مقترحات
-  inquiriesCount    Int      // استعلامات
-  praisesCount      Int      // إطراءات
-  
+  id                  String    @id
+  minuteNumber        String    @unique
+  boxNumber           String
+  projectNumber       String
+  projectName         String
+  openingDate         String
+  expectedDate        String
+  deliveryDate        String
+  entryDate           String
+  openingCommittee    String
+  branch              String
+  totalOperations     Int
+  complaintsCount     Int
+  reportsCount        Int
+  requestsCount       Int
+  proposalsCount      Int
+  inquiriesCount      Int
+  praisesCount        Int
   acceptedAttachments Int
   rejectedAttachments Int
   rejectionReasons    String?
   minuteAttachment    String?
-  createdAt         DateTime @default(now())
+  createdAt           DateTime  @default(now()) @db.Timestamp(3)
+  minutesDate         String    @default("")
+  totalDocuments      Int       @default(0)
+  delayStatus         String    @default("ضمن المدة")
+  deliveredBy         String?
+  deliveryMethod      String    @default("يدوياً")
+  deliveryDelayReason String?
+  openingDelayReason  String?
+  submittedVia        String    @default("يدوياً")
+
+  box         FieldBox                     @relation(fields: [boxNumber], references: [boxNumber], onDelete: Restrict, onUpdate: Cascade)
+  attachments BoxOpeningMinuteAttachment[]
+
+  @@index([boxNumber, createdAt])
+  @@index([branch, createdAt])
 }
 
-// إدارة المخزون
+model BoxOpeningMinuteAttachment {
+  id          String   @id
+  minuteId    String
+  fileName    String
+  mimeType    String
+  fileSize    Int
+  fileContent Bytes
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
+
+  minute BoxOpeningMinute @relation(fields: [minuteId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([minuteId])
+}
+
+model FieldMonitoringVisit {
+  id             String    @id
+  projectNumber  String
+  projectName    String
+  visitStartDate DateTime  @db.Timestamp(3)
+  visitEndDate   DateTime  @db.Timestamp(3)
+  location       String?
+  team           String
+  goal           String
+  result         String
+  branch         String
+  createdById    String
+  createdByName  String
+  createdAt      DateTime  @default(now()) @db.Timestamp(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamp(3)
+
+  attachments FieldMonitoringAttachment[]
+
+  @@index([branch, createdAt])
+  @@index([projectNumber])
+}
+
+model FieldMonitoringAttachment {
+  id          String   @id
+  visitId     String
+  fileName    String
+  mimeType    String
+  fileSize    Int
+  fileContent Bytes
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
+
+  visit FieldMonitoringVisit @relation(fields: [visitId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([visitId])
+}
+
 model InventoryItem {
-  id            String   @id @default(uuid())
-  itemName      String   // ملصقات توعوية، بروشورات، دفاتر محاضر، صناديق شكاوى
-  suppliedQty   Int      // الكمية الموردة
-  dispensedQty  Int      // الكمية المصروفة
-  usedQty       Int      // الكمية المستخدمة
-  remainingQty  Int      // الرصيد المتبقي
-  projectTarget String?  // المشروع المستفيد
+  id            String   @id
+  itemName      String
+  suppliedQty   Int
+  dispensedQty  Int
+  usedQty       Int
+  remainingQty  Int
+  projectTarget String?
   movementDate  String
   userName      String
   branch        String
-  createdAt     DateTime @default(now())
+  createdAt     DateTime @default(now()) @db.Timestamp(3)
 }
 
-// سجل المتابعة والمساءلة
-model AuditLog {
-  id          String   @id @default(uuid())
-  operationId String
-  action      String   // إنشاء، تعديل، إحالة، رد، إغلاق
-  performedBy String
-  timestamp   DateTime @default(now())
-  details     String?
+model ChmReferenceLocation {
+  locationKey  String   @id @map("location_key")
+  governorate  String
+  directorate  String
+  subDistrict  String   @default("") @map("sub_district")
+  village      String   @default("")
+  active       Boolean  @default(true)
+  updatedAt    DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@index([governorate, directorate, subDistrict], map: "chm_reference_locations_hierarchy_idx")
+  @@map("chm_reference_locations")
+}
+
+model ChmReferenceProject {
+  projectNumber String   @id @map("project_number")
+  projectName   String   @default("") @map("project_name")
+  branch        String   @default("")
+  data          Json     @default("{}") @db.JsonB
+  active        Boolean  @default(true)
+  updatedAt     DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@index([projectName], map: "chm_reference_projects_name_idx")
+  @@map("chm_reference_projects")
+}
+
+model ChmReferenceCategory {
+  categoryKey       String   @id @map("category_key")
+  primaryCategory   String   @map("primary_category")
+  subCategory       String   @default("") @map("sub_category")
+  secondSubCategory String   @default("") @map("second_sub_category")
+  active            Boolean  @default(true)
+  updatedAt         DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
+
+  @@map("chm_reference_categories")
+}
+
+model ChmReferenceImport {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fileName   String   @map("file_name")
+  importedBy String   @map("imported_by")
+  rowCounts  Json     @db.JsonB @map("row_counts")
+  createdAt  DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+
+  @@map("chm_reference_imports")
 }
