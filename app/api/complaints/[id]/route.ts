@@ -69,6 +69,7 @@ export async function PATCH(
             : String(body.assignedToId),
     },
     isSystemAdministrator(user) ? undefined : user.branch,
+    user.name,
   )
 
   if (!updated) {
