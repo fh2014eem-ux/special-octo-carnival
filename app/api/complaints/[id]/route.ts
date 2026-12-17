@@ -2,28 +2,42 @@ import { NextResponse } from "next/server"
 import { getComplaint, updateComplaint } from "@/lib/data"
 import { PRIORITY_ORDER, STATUS_ORDER } from "@/lib/types"
 import type { ComplaintPriority, ComplaintStatus } from "@/lib/types"
+import { canManageBranchComplaints, getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-// GET /api/complaints/[id]  => جلب شكوى واحدة
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  if (!isSystemAdministrator(user) && !user.branch) {
+    return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+  }
+
   const { id } = await params
-  const complaint = await getComplaint(id)
+  const complaint = await getComplaint(id, isSystemAdministrator(user) ? undefined : user.branch)
   if (!complaint) {
     return NextResponse.json({ error: "الشكوى غير موجودة" }, { status: 404 })
   }
   return NextResponse.json({ complaint })
 }
 
-// PATCH /api/complaints/[id]  => تحديث حالة/أولوية/إسناد الشكوى
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  if (!canManageBranchComplaints(user)) {
+    return NextResponse.json({ error: "ليست لديك صلاحية تعديل حالة العملية أو إسنادها." }, { status: 403 })
+  }
+  if (!isSystemAdministrator(user) && !user.branch) {
+    return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+  }
+
   const { id } = await params
   let body: Record<string, unknown>
   try {
@@ -42,16 +56,20 @@ export async function PATCH(
     return NextResponse.json({ error: "أولوية غير صحيحة" }, { status: 422 })
   }
 
-  const updated = await updateComplaint(id, {
-    status,
-    priority,
-    assignedToId:
-      body.assignedToId === undefined
-        ? undefined
-        : body.assignedToId === null || body.assignedToId === ""
-          ? null
-          : String(body.assignedToId),
-  })
+  const updated = await updateComplaint(
+    id,
+    {
+      status,
+      priority,
+      assignedToId:
+        body.assignedToId === undefined
+          ? undefined
+          : body.assignedToId === null || body.assignedToId === ""
+            ? null
+            : String(body.assignedToId),
+    },
+    isSystemAdministrator(user) ? undefined : user.branch,
+  )
 
   if (!updated) {
     return NextResponse.json({ error: "الشكوى غير موجودة" }, { status: 404 })
