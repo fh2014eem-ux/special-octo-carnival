@@ -147,7 +147,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const u = username.trim()
       if (!u) return { ok: false, error: "يرجى إدخال اسم المستخدم." }
       if (!password) return { ok: false, error: "يرجى إدخال كلمة المرور." }
-      const user = data.users.find((x) => x.username === u)
+      // Usernames are case-insensitive; keep the stored canonical username for the session.
+      const normalizedUsername = u.toLocaleLowerCase("en-US")
+      const user = data.users.find(
+        (x) => x.username.trim().toLocaleLowerCase("en-US") === normalizedUsername,
+      )
       if (!user || user.password !== password)
         return { ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة." }
       if (!user.active) return { ok: false, error: "هذا المستخدم موقوف ولا يمكنه الدخول." }
