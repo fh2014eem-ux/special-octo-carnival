@@ -83,7 +83,7 @@ model Verification {
 }
 
 model ComplaintOperation {
-  id                    String    @id
+  id                    String    @id @default(uuid())
   operationNumber       String    @unique
   type                  String    @default("شكوى")
   status                String    @default("NEW")
@@ -136,7 +136,7 @@ model ComplaintOperation {
 }
 
 model ComplaintOperationAttachment {
-  id          String   @id
+  id          String   @id @default(uuid())
   operationId String
   stage       String
   fileName    String
@@ -151,7 +151,7 @@ model ComplaintOperationAttachment {
 }
 
 model AuditLog {
-  id          String   @id
+  id          String   @id @default(uuid())
   operationId String
   action      String
   performedBy String
@@ -162,7 +162,7 @@ model AuditLog {
 }
 
 model FieldAwareness {
-  id                  String   @id
+  id                  String   @id @default(uuid())
   projectNumber       String
   projectName         String
   sector              String
@@ -195,7 +195,7 @@ model FieldAwareness {
 }
 
 model FieldBox {
-  id                       String    @id
+  id                       String    @id @default(uuid())
   boxNumber                String    @unique
   projectNumber            String
   projectName              String
@@ -237,7 +237,7 @@ model FieldBox {
 }
 
 model FieldBoxAttachment {
-  id          String   @id
+  id          String   @id @default(uuid())
   boxNumber   String
   fileName    String
   mimeType    String
@@ -251,7 +251,7 @@ model FieldBoxAttachment {
 }
 
 model BoxOpeningMinute {
-  id                  String    @id
+  id                  String    @id @default(uuid())
   minuteNumber        String    @unique
   boxNumber           String
   projectNumber       String
@@ -291,7 +291,7 @@ model BoxOpeningMinute {
 }
 
 model BoxOpeningMinuteAttachment {
-  id          String   @id
+  id          String   @id @default(uuid())
   minuteId    String
   fileName    String
   mimeType    String
@@ -305,7 +305,7 @@ model BoxOpeningMinuteAttachment {
 }
 
 model FieldMonitoringVisit {
-  id             String    @id
+  id             String    @id @default(uuid())
   projectNumber  String
   projectName    String
   visitStartDate DateTime  @db.Timestamp(3)
@@ -327,7 +327,7 @@ model FieldMonitoringVisit {
 }
 
 model FieldMonitoringAttachment {
-  id          String   @id
+  id          String   @id @default(uuid())
   visitId     String
   fileName    String
   mimeType    String
@@ -341,7 +341,7 @@ model FieldMonitoringAttachment {
 }
 
 model InventoryItem {
-  id            String   @id
+  id            String   @id @default(uuid())
   itemName      String
   suppliedQty   Int
   dispensedQty  Int
