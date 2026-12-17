@@ -36,7 +36,6 @@ export const RESPONSE_CHANNELS = [
   "أخرى",
 ] as const
 
-// القنوات التي تتطلب كتابة نص رسالة للرد
 export const MESSAGE_CHANNELS = [
   "الرسائل النصية",
   "البريد الإلكتروني",
@@ -52,9 +51,7 @@ export const STATUS = {
 } as const
 
 export type Status = (typeof STATUS)[keyof typeof STATUS]
-
 export const STATUS_LIST = Object.values(STATUS)
-
 export const GENDERS = ["ذكر", "أنثى"] as const
 
 export const CAPACITIES = [
@@ -67,13 +64,7 @@ export const CAPACITIES = [
 ] as const
 
 export const SENSITIVITY = ["حساسية منخفضة", "شكوى عالية الحساسية"] as const
-
-export const EVALUATIONS = [
-  "محقة",
-  "غير محقة",
-  "كيدية",
-  "شكوى غير دقيقة",
-] as const
+export const EVALUATIONS = ["محقة", "غير محقة", "كيدية", "شكوى غير دقيقة"] as const
 
 export interface Branch {
   key: string
@@ -82,6 +73,8 @@ export interface Branch {
   fixedProvince?: string
 }
 
+// الفروع الإدارية المعتمدة. إضافة الفروع هنا توحّد ظهورها في القوائم
+// التي تعتمد BRANCHES/BRANCH_NAMES، ولا تنشئ حسابات مستخدمين تلقائياً.
 export const BRANCHES: Record<string, Branch> = {
   Taiz: { key: "Taiz", name: "فرع تعز", provinces: ["تعز"], fixedProvince: "تعز" },
   Aden: { key: "Aden", name: "فرع عدن", provinces: ["عدن", "أبين", "لحج", "الضالع"] },
@@ -91,7 +84,16 @@ export const BRANCHES: Record<string, Branch> = {
     provinces: ["حضرموت", "شبوة", "المهرة", "سقطرى"],
   },
   Marib: { key: "Marib", name: "مكتب مأرب", provinces: ["مأرب"], fixedProvince: "مأرب" },
-  General: { key: "General", name: "الإدارة العامة", provinces: ["تعز", "عدن", "حضرموت", "مأرب"] },
+  Sanaa: { key: "Sanaa", name: "فرع صنعاء", provinces: ["صنعاء"], fixedProvince: "صنعاء" },
+  Amran: { key: "Amran", name: "فرع عمران", provinces: ["عمران"], fixedProvince: "عمران" },
+  Hajjah: { key: "Hajjah", name: "فرع حجة", provinces: ["حجة"], fixedProvince: "حجة" },
+  Hodeidah: { key: "Hodeidah", name: "فرع الحديدة", provinces: ["الحديدة"], fixedProvince: "الحديدة" },
+  Ibb: { key: "Ibb", name: "فرع إب", provinces: ["إب"], fixedProvince: "إب" },
+  General: {
+    key: "General",
+    name: "الإدارة العامة",
+    provinces: ["تعز", "عدن", "حضرموت", "مأرب", "صنعاء", "عمران", "حجة", "الحديدة", "إب"],
+  },
 }
 
 export const BRANCH_NAMES = Object.values(BRANCHES).map((b) => b.name)
@@ -105,15 +107,9 @@ export const ROLES = [
 
 export type Role = (typeof ROLES)[number]
 
-// شجرة التصنيف: الرئيسي -> الفرعي
 export const CLASS_TREE: Record<string, string[]> = {
   مالية: ["تأخر مستحقات", "عدم استلام مستحقات", "خصم من المستحقات", "مشكلة مالية أخرى"],
-  "قضايا ذات عدالة التدخلات": [
-    "استهداف غير عادل",
-    "إقصاء من التدخل",
-    "تمييز",
-    "عدالة تدخل أخرى",
-  ],
+  "قضايا ذات عدالة التدخلات": ["استهداف غير عادل", "إقصاء من التدخل", "تمييز", "عدالة تدخل أخرى"],
   "قضايا فنية": ["مشكلة جودة", "مواصفات فنية", "تنفيذ غير مطابق", "مشكلة فنية أخرى"],
   "قضايا تعاقدية": ["إخلال بالعقد", "تأخر التنفيذ", "نزاع تعاقدي", "قضية تعاقدية أخرى"],
   "السلامة المهنية": ["حادث", "مخالفة سلامة", "مخاطر مهنية", "قضية سلامة أخرى"],
@@ -121,15 +117,9 @@ export const CLASS_TREE: Record<string, string[]> = {
 }
 
 export const MAIN_CLASSES = Object.keys(CLASS_TREE)
-
-// أنواع مشاريع التوعية الميدانية
 export const PROJECT_KINDS = ["مشاريع ميدانية", "مشاريع تدريبية"] as const
 export const AWARENESS_TYPES = ["التوعية الأساسية", "التوعية المتكررة"] as const
-
-// أصناف المخزون
 export const STOCK_ITEMS = ["ملصقات", "بروشورات", "صناديق شكاوى", "دفاتر"] as const
-
 export const OFFICIAL_NAME = "الصندوق الاجتماعي للتنمية"
 export const SYSTEM_NAME = "نظام الشكاوى والبلاغات"
-
 export const CATEGORIES = ["COMPLAINT", "REPORT", "REQUEST", "PROPOSAL"] as const
