@@ -138,24 +138,35 @@ export async function createComplaint(
   const prisma = await db()
   const year = new Date().getFullYear()
   const referenceNo = `CMP-${year}-${randomUUID().slice(0, 8).toUpperCase()}`
-  const row = await prisma.complaintOperation.create({
-    data: {
-      operationNumber: referenceNo,
-      type: "شكوى",
-      status: "NEW",
-      priority: input.priority,
-      channel: input.channel ?? "WEB",
-      applicantName: input.citizenName,
-      gender: "",
-      phone: input.citizenPhone ?? "",
-      citizenEmail: input.citizenEmail ?? null,
-      location: input.location ?? null,
-      subject: input.title,
-      description: input.description,
-      primaryCategory: input.category,
-      boxMinuteId: input.minuteId ?? null,
-    },
-    include: complaintInclude,
+  const row = await prisma.$transaction(async (tx) => {
+    const created = await tx.complaintOperation.create({
+      data: {
+        operationNumber: referenceNo,
+        type: "شكوى",
+        status: "NEW",
+        priority: input.priority,
+        channel: input.channel ?? "WEB",
+        applicantName: input.citizenName,
+        gender: "",
+        phone: input.citizenPhone ?? "",
+        citizenEmail: input.citizenEmail ?? null,
+        location: input.location ?? null,
+        subject: input.title,
+        description: input.description,
+        primaryCategory: input.category,
+        boxMinuteId: input.minuteId ?? null,
+      },
+      include: complaintInclude,
+    })
+    await tx.auditLog.create({
+      data: {
+        operationId: created.id,
+        action: "CREATE",
+        performedBy: "بوابة المستفيدين",
+        details: "استلام شكوى جديدة عبر قناة الويب",
+      },
+    })
+    return created
   })
   return fromOperation(row)
 }
@@ -170,6 +181,7 @@ export async function updateComplaint(
   id: string,
   input: UpdateComplaintInput,
   branch?: string,
+  performedBy = "النظام",
 ): Promise<Complaint | null> {
   if (useMemoryStore()) return branch ? null : memoryStore.updateComplaint(id, input)
 
@@ -180,16 +192,31 @@ export async function updateComplaint(
   })
   if (!existing) return null
 
-  const row = await prisma.complaintOperation.update({
-    where: { id: existing.id },
-    data: {
-      ...(input.status ? { status: input.status } : {}),
-      ...(input.priority ? { priority: input.priority } : {}),
-      ...(input.assignedToId !== undefined
-        ? { assignedToId: input.assignedToId }
-        : {}),
-    },
-    include: complaintInclude,
+  const row = await prisma.$transaction(async (tx) => {
+    const updated = await tx.complaintOperation.update({
+      where: { id: existing.id },
+      data: {
+        ...(input.status ? { status: input.status } : {}),
+        ...(input.priority ? { priority: input.priority } : {}),
+        ...(input.assignedToId !== undefined
+          ? { assignedToId: input.assignedToId }
+          : {}),
+      },
+      include: complaintInclude,
+    })
+    await tx.auditLog.create({
+      data: {
+        operationId: updated.id,
+        action: "UPDATE",
+        performedBy,
+        details: JSON.stringify({
+          status: input.status,
+          priority: input.priority,
+          assignedToId: input.assignedToId,
+        }),
+      },
+    })
+    return updated
   })
   return fromOperation(row)
 }
