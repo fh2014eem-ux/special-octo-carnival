@@ -32,9 +32,9 @@ import {
   SEED_RESPONDERS,
 } from "@/lib/data/seed"
 import { BRANCHES, STATUS } from "@/lib/data/constants"
+import { signIn, signOut, useSession } from "@/lib/auth-client"
 
 const STORAGE_KEY = "sfd-complaints-v1"
-const SESSION_KEY = "sfd-session-v1"
 
 interface DataState {
   users: User[]
@@ -65,8 +65,8 @@ interface StoreContextValue extends DataState {
   currentUser: User | null
   isAdmin: boolean
   branchName: string
-  login: (username: string, password: string) => { ok: boolean; error?: string }
-  logout: () => void
+  login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>
+  logout: () => Promise<void>
   changePassword: (oldPass: string, newPass: string) => { ok: boolean; error?: string }
   // scoped views (respect branch unless admin)
   scopedOperations: Operation[]
@@ -105,23 +105,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<DataState>(initialData)
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [ready, setReady] = useState(false)
+  const { data: authSession, isPending: authPending, refetch } = useSession()
 
-  // hydrate from localStorage on client
+  // hydrate non-sensitive UI data from localStorage on client
   useEffect(() => {
     const d = loadData()
     setData(d)
+    // Legacy browser-stored sessions are intentionally discarded.
     try {
-      const session = window.localStorage.getItem(SESSION_KEY)
-      if (session) {
-        const username = JSON.parse(session)?.username
-        const user = d.users.find((u) => u.username === username && u.active)
-        if (user) setCurrentUser(user)
-      }
+      window.localStorage.removeItem("sfd-session-v1")
     } catch {
       /* ignore */
     }
     setReady(true)
   }, [])
+
+  // The server-issued Better Auth session is the only source of signed-in identity.
+  useEffect(() => {
+    const sessionUser = authSession?.user
+    if (!sessionUser) {
+      setCurrentUser(null)
+      return
+    }
+    if (sessionUser.active === false) {
+      setCurrentUser(null)
+      void signOut()
+      return
+    }
+    setCurrentUser({
+      id: sessionUser.id,
+      username: sessionUser.username ?? "",
+      name: sessionUser.name,
+      email: sessionUser.email ?? "",
+      branch: sessionUser.branch ?? "",
+      role: sessionUser.role ?? "مدخل بيانات",
+      active: sessionUser.active !== false,
+    })
+  }, [authSession])
 
   // persist data
   useEffect(() => {
@@ -143,35 +163,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [branchName])
 
   const login = useCallback(
-    (username: string, password: string) => {
+    async (username: string, password: string) => {
       const u = username.trim()
       if (!u) return { ok: false, error: "يرجى إدخال اسم المستخدم." }
       if (!password) return { ok: false, error: "يرجى إدخال كلمة المرور." }
-      // Usernames are case-insensitive; keep the stored canonical username for the session.
-      const normalizedUsername = u.toLocaleLowerCase("en-US")
-      const user = data.users.find(
-        (x) => x.username.trim().toLocaleLowerCase("en-US") === normalizedUsername,
-      )
-      if (!user || user.password !== password)
-        return { ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة." }
-      if (!user.active) return { ok: false, error: "هذا المستخدم موقوف ولا يمكنه الدخول." }
-      setCurrentUser(user)
       try {
-        window.localStorage.setItem(SESSION_KEY, JSON.stringify({ username: user.username }))
+        const result = await signIn.username({ username: u, password })
+        if (result.error) {
+          return { ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة، أو أن الحساب غير مهيأ للدخول." }
+        }
+        await refetch()
+        return { ok: true }
       } catch {
-        /* ignore */
+        return { ok: false, error: "تعذر الاتصال بخدمة تسجيل الدخول. تحقق من اتصال الخادم ثم أعد المحاولة." }
       }
-      return { ok: true }
     },
-    [data.users],
+    [refetch],
   )
 
-  const logout = useCallback(() => {
-    setCurrentUser(null)
+  const logout = useCallback(async () => {
     try {
-      window.localStorage.removeItem(SESSION_KEY)
-    } catch {
-      /* ignore */
+      await signOut()
+    } finally {
+      setCurrentUser(null)
     }
   }, [])
 
@@ -358,7 +372,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value: StoreContextValue = {
     ...data,
-    ready,
+    ready: ready && !authPending,
     currentUser,
     isAdmin,
     branchName,
