@@ -70,7 +70,7 @@ Only after this slice is tested should the same migration pattern be applied to 
 
 ## Validation status
 
-At the time this report was written, GitHub Actions run `50157154909` had passed dependency installation, Prisma validation, Prisma Client generation, and TypeScript checking. The Next.js production build was still running. This report does not claim build success.
+GitHub Actions run `50157154909` completed successfully on commit `892bc236cd0368fa8695929d5c137ab4e370bf26`. Dependency installation, Prisma validation, Prisma Client generation, TypeScript checking, and Next.js production build all passed. The audit-document commit was added afterward and did not change application code or the Prisma schema. This CI result does not test a live database connection, Better Auth sign-in, branch authorization, data migration, or deployed runtime.
 
 ## Safety boundary
 
