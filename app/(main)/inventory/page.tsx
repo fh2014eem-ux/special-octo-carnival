@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import ProjectReferencePicker, { type ReferenceProjectOption } from "@/components/project-reference-picker"
 
 type Balance = { id: string; branch: string; itemName: string; unit: string; quantityOnHand: number }
 type InventoryRequest = {
@@ -32,6 +33,7 @@ export default function InventoryPage() {
   const [quantity, setQuantity] = useState("")
   const [purpose, setPurpose] = useState("")
   const [projectNumber, setProjectNumber] = useState("")
+  const [selectedRequestProject, setSelectedRequestProject] = useState<ReferenceProjectOption | null>(null)
   const [notes, setNotes] = useState("")
   const [recipientName, setRecipientName] = useState("")
   const [approvedQuantities, setApprovedQuantities] = useState<Record<string, string>>({})
@@ -41,6 +43,7 @@ export default function InventoryPage() {
   const [issueQuantity, setIssueQuantity] = useState("")
   const [issueRecipient, setIssueRecipient] = useState("")
   const [issueProjectNumber, setIssueProjectNumber] = useState("")
+  const [selectedIssueProject, setSelectedIssueProject] = useState<ReferenceProjectOption | null>(null)
   const [issueNotes, setIssueNotes] = useState("")
   const [adminBranch, setAdminBranch] = useState("")
   const [adminItemName, setAdminItemName] = useState("")
@@ -96,13 +99,13 @@ export default function InventoryPage() {
 
   async function issueStock() {
     const parsed = Number(issueQuantity)
-    if ((data.canChooseBranch && !issueBranch.trim()) || !issueItemName.trim() || !issueUnit.trim() || !issueRecipient.trim() || !Number.isSafeInteger(parsed) || parsed < 1) { toast.error("أدخل الصنف والوحدة والمستلم وكمية صحيحة موجبة."); return }
+    if ((data.canChooseBranch && !issueBranch.trim()) || !issueItemName.trim() || !issueUnit.trim() || !issueRecipient.trim() || !selectedIssueProject || selectedIssueProject.id !== issueProjectNumber.trim() || !Number.isSafeInteger(parsed) || parsed < 1) { toast.error("اختر المشروع المعتمد وأدخل الصنف والوحدة والمستلم وكمية صحيحة موجبة."); return }
     try {
-      const response = await fetch("/api/inventory/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemName: issueItemName, unit: issueUnit, quantity: parsed, recipient: issueRecipient, projectNumber: issueProjectNumber, notes: issueNotes, ...(data.canChooseBranch ? { branch: issueBranch } : {}) }) })
+      const response = await fetch("/api/inventory/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemName: issueItemName, unit: issueUnit, quantity: parsed, recipient: issueRecipient, projectNumber: selectedIssueProject.id, notes: issueNotes, ...(data.canChooseBranch ? { branch: issueBranch } : {}) }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "تعذر صرف المواد.")
       toast.success(result.message || "تم الصرف.")
-      setIssueBranch(""); setIssueItemName(""); setIssueUnit(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setIssueNotes("")
+      setIssueBranch(""); setIssueItemName(""); setIssueUnit(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setSelectedIssueProject(null); setIssueNotes("")
       await refresh()
     } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر صرف المواد.") }
   }
@@ -124,20 +127,20 @@ export default function InventoryPage() {
 
   async function createRequest() {
     const parsedQuantity = Number(quantity)
-    if (!itemName.trim() || !unit.trim() || !purpose.trim() || !Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
-      toast.error("أدخل الصنف والوحدة والغرض وكمية صحيحة أكبر من صفر.")
+    if (!itemName.trim() || !unit.trim() || !purpose.trim() || !selectedRequestProject || selectedRequestProject.id !== projectNumber.trim() || !Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
+      toast.error("اختر المشروع المعتمد وأدخل الصنف والوحدة والغرض وكمية صحيحة أكبر من صفر.")
       return
     }
     setSaving(true)
     try {
       const response = await fetch("/api/inventory", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemName, unit, requestedQuantity: parsedQuantity, purpose, projectNumber, notes }),
+        body: JSON.stringify({ itemName, unit, requestedQuantity: parsedQuantity, purpose, projectNumber: selectedRequestProject.id, notes }),
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "تعذر تسجيل الطلب.")
       toast.success("تم تسجيل الطلب وإحالته للمراجعة.")
-      setItemName(""); setUnit(""); setQuantity(""); setPurpose(""); setProjectNumber(""); setNotes("")
+      setItemName(""); setUnit(""); setQuantity(""); setPurpose(""); setProjectNumber(""); setSelectedRequestProject(null); setNotes("")
       await refresh()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر تسجيل الطلب.")
@@ -159,7 +162,15 @@ export default function InventoryPage() {
           <label className="space-y-1 text-sm"><span>اسم الصنف *</span><Input value={itemName} onChange={e => setItemName(e.target.value)} placeholder="مثال: صناديق شكاوى" /></label>
           <label className="space-y-1 text-sm"><span>وحدة القياس *</span><Input value={unit} onChange={e => setUnit(e.target.value)} placeholder="صندوق / دفتر / نسخة" /></label>
           <label className="space-y-1 text-sm"><span>الكمية المطلوبة (عدد صحيح) *</span><Input type="number" min={1} step={1} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
-          <label className="space-y-1 text-sm"><span>رقم المشروع (اختياري)</span><Input value={projectNumber} onChange={e => setProjectNumber(e.target.value)} placeholder="رقم المشروع من المرجع المركزي" /></label>
+          <div className="space-y-1 text-sm">
+            <ProjectReferencePicker
+              value={projectNumber}
+              selectedName={selectedRequestProject?.name || ""}
+              onChange={value => { setProjectNumber(value); setSelectedRequestProject(null) }}
+              onSelect={project => { setSelectedRequestProject(project); setProjectNumber(project.id) }}
+              label="المشروع المعتمد *"
+            />
+          </div>
           <label className="space-y-1 text-sm md:col-span-2"><span>الغرض من الطلب *</span><Input value={purpose} onChange={e => setPurpose(e.target.value)} /></label>
           <label className="space-y-1 text-sm md:col-span-2"><span>ملاحظات</span><Input value={notes} onChange={e => setNotes(e.target.value)} /></label>
           
@@ -175,7 +186,15 @@ export default function InventoryPage() {
           <label className="space-y-1 text-sm"><span>الوحدة *</span><Input value={issueUnit} onChange={e => setIssueUnit(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>الكمية الصحيحة *</span><Input type="number" min={1} step={1} value={issueQuantity} onChange={e => setIssueQuantity(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>المستلم / الجهة *</span><Input value={issueRecipient} onChange={e => setIssueRecipient(e.target.value)} /></label>
-          <label className="space-y-1 text-sm"><span>رقم المشروع</span><Input value={issueProjectNumber} onChange={e => setIssueProjectNumber(e.target.value)} /></label>
+          <div className="space-y-1 text-sm">
+            <ProjectReferencePicker
+              value={issueProjectNumber}
+              selectedName={selectedIssueProject?.name || ""}
+              onChange={value => { setIssueProjectNumber(value); setSelectedIssueProject(null) }}
+              onSelect={project => { setSelectedIssueProject(project); setIssueProjectNumber(project.id) }}
+              label="المشروع المعتمد *"
+            />
+          </div>
           <label className="space-y-1 text-sm"><span>ملاحظات</span><Input value={issueNotes} onChange={e => setIssueNotes(e.target.value)} /></label>
           <div className="md:col-span-2"><Button onClick={() => void issueStock()}>تنفيذ الصرف وتحديث الرصيد</Button></div>
         </CardContent>
