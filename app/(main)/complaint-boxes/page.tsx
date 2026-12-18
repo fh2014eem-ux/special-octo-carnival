@@ -7,17 +7,18 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 
 type Project = { id: string; name: string; branch?: string }
+type Attachment = { id: string; fileName: string; mimeType: string; fileSize: number; createdAt: string }
 type Box = {
   boxNumber: string; projectNumber: string; projectName: string; installLocation: string
   installDate: string; reasonForPlace: string; chosenBy: string; boxCount: number
-  status: string; createdAt: string
+  status: string; createdAt: string; attachments: Attachment[]
 }
 type Minute = {
   id: string; minuteNumber: string; boxNumber: string; projectNumber: string; projectName: string
   openingDate: string; expectedDate: string; minutesDate: string; deliveryDate: string; entryDate: string
   totalOperations: number; complaintsCount: number; reportsCount: number; requestsCount: number
   proposalsCount: number; inquiriesCount: number; praisesCount: number; rejectedAttachments: number
-  rejectionReasons?: string | null; delayStatus: string; createdAt: string
+  rejectionReasons?: string | null; delayStatus: string; createdAt: string; attachments: Attachment[]
 }
 
 export default function ComplaintBoxesPage() {
@@ -38,6 +39,7 @@ export default function ComplaintBoxesPage() {
   const [boxLocation, setBoxLocation] = useState("")
   const [boxReason, setBoxReason] = useState("")
   const [boxChosenBy, setBoxChosenBy] = useState("")
+  const [boxFiles, setBoxFiles] = useState<File[]>([])
 
   const [selectedBoxId, setSelectedBoxId] = useState("")
   const selectedBox = boxes.find(box => box.boxNumber === selectedBoxId) || null
@@ -46,6 +48,7 @@ export default function ComplaintBoxesPage() {
   const [deliveryDate, setDeliveryDate] = useState("")
   const [expectedDate, setExpectedDate] = useState("")
   const [openingCommittee, setOpeningCommittee] = useState("")
+  const [minuteFiles, setMinuteFiles] = useState<File[]>([])
   const [totalAccepted, setTotalAccepted] = useState(0)
   const [totalRejected, setTotalRejected] = useState(0)
   const [rejectionReason, setRejectionReason] = useState("")
@@ -120,17 +123,17 @@ export default function ComplaintBoxesPage() {
     if (!selectedProject) { toast.error("يرجى اختيار المشروع من المرجع المركزي."); return }
     setSaving(true)
     try {
-      const response = await fetch("/api/complaint-boxes", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "box", projectNumber: selectedProject.id, boxNumber, boxCount: boxesCount,
-          installDate, installLocation: boxLocation, reasonForPlace: boxReason, chosenBy: boxChosenBy,
-        }),
-      })
+      const form = new FormData()
+      form.append("payload", JSON.stringify({
+        kind: "box", projectNumber: selectedProject.id, boxNumber, boxCount: boxesCount,
+        installDate, installLocation: boxLocation, reasonForPlace: boxReason, chosenBy: boxChosenBy,
+      }))
+      boxFiles.forEach(file => form.append("attachments", file))
+      const response = await fetch("/api/complaint-boxes", { method: "POST", body: form })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || "تعذر حفظ الصندوق.")
-      toast.success("تم حفظ الصندوق في قاعدة البيانات.")
-      setBoxNumber(""); setBoxesCount(1); setInstallDate(""); setBoxLocation(""); setBoxReason(""); setBoxChosenBy("")
+      toast.success("تم حفظ الصندوق ومرفقاته في قاعدة البيانات.")
+      setBoxNumber(""); setBoxesCount(1); setInstallDate(""); setBoxLocation(""); setBoxReason(""); setBoxChosenBy(""); setBoxFiles([])
       await loadRecords()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر حفظ الصندوق.")
@@ -142,22 +145,22 @@ export default function ComplaintBoxesPage() {
     if (!isValidSum) { toast.error("مجموع أنواع العمليات يجب أن يساوي إجمالي المقبول."); return }
     setSaving(true)
     try {
-      const response = await fetch("/api/complaint-boxes", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "minute", projectNumber: selectedBox.projectNumber, boxNumber: selectedBox.boxNumber,
-          openingDate: minutesOpeningDate, expectedDate, minutesDate, deliveryDate,
-          entryDate: new Date().toISOString().slice(0, 10), openingCommittee,
-          totalAccepted, totalRejected, rejectionReason, complaints, reports, requests,
-          proposals: suggestions, inquiries, praises: compliments,
-        }),
-      })
+      const form = new FormData()
+      form.append("payload", JSON.stringify({
+        kind: "minute", projectNumber: selectedBox.projectNumber, boxNumber: selectedBox.boxNumber,
+        openingDate: minutesOpeningDate, expectedDate, minutesDate, deliveryDate,
+        entryDate: new Date().toISOString().slice(0, 10), openingCommittee,
+        totalAccepted, totalRejected, rejectionReason, complaints, reports, requests,
+        proposals: suggestions, inquiries, praises: compliments,
+      }))
+      minuteFiles.forEach(file => form.append("attachments", file))
+      const response = await fetch("/api/complaint-boxes", { method: "POST", body: form })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || "تعذر حفظ المحضر.")
       toast.success(`تم حفظ المحضر رقم ${data.item.minuteNumber}.`)
       setSelectedBoxId(""); setOpeningCommittee(""); setTotalAccepted(0); setTotalRejected(0)
       setComplaints(0); setReports(0); setRequests(0); setSuggestions(0); setInquiries(0); setCompliments(0)
-      setRejectionReason("")
+      setRejectionReason(""); setMinuteFiles([])
       await loadRecords()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر حفظ المحضر.")
@@ -208,14 +211,14 @@ export default function ComplaintBoxesPage() {
               <div><label className="block font-semibold mb-1">سبب اختيار المكان *</label><Input value={boxReason} onChange={event => setBoxReason(event.target.value)} /></div>
               <div><label className="block font-semibold mb-1">من اختار المكان؟ *</label><Input value={boxChosenBy} onChange={event => setBoxChosenBy(event.target.value)} /></div>
             </div>
-            <p className="text-amber-700">رفع صور الصندوق غير مفعّل بعد؛ لن تظهر رسالة توحي بحفظ مرفقات قبل ربط خدمة التخزين.</p>
+            <div><label className="block font-semibold mb-1">صور الصندوق أو مستنداته (PDF / JPG / PNG، حتى 5 ملفات)</label><Input key={boxFiles.length ? "box-files-selected" : "box-files-empty"} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onChange={event => setBoxFiles(Array.from(event.target.files || []))} /><p className="mt-1 text-slate-500">{boxFiles.length ? boxFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p></div>
             <div className="flex justify-end"><Button onClick={() => void saveBox()} disabled={saving}>{saving ? "جارٍ الحفظ..." : "حفظ الصندوق"}</Button></div>
           </CardContent>
         </Card>
         <Card><CardHeader><CardTitle className="text-sm">سجل صناديق الشكاوى الميدانية</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
-          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم الصندوق","رقم المشروع","اسم المشروع","مكان التعليق","تاريخ التركيب","من اختار المكان","الحالة"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
-            {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{box.boxNumber}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}</td></tr>)}
-            {!filteredBoxes.length && <tr><td colSpan={7} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
+          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم الصندوق","رقم المشروع","اسم المشروع","مكان التعليق","تاريخ التركيب","من اختار المكان","الحالة","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
+            {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{box.boxNumber}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}</td><td className="p-2">{box.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
+            {!filteredBoxes.length && <tr><td colSpan={8} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
           </tbody></table>}
         </CardContent></Card>
       </div>}
@@ -242,14 +245,14 @@ export default function ComplaintBoxesPage() {
               {([{label:"الشكاوى",value:complaints,set:setComplaints},{label:"البلاغات",value:reports,set:setReports},{label:"الطلبات",value:requests,set:setRequests},{label:"المقترحات",value:suggestions,set:setSuggestions},{label:"الاستعلامات",value:inquiries,set:setInquiries},{label:"الإطراءات",value:compliments,set:setCompliments}] as const).map(item => <div key={item.label}><label className="block mb-1">{item.label}</label><Input type="number" min="0" value={item.value} onChange={event => item.set(Number(event.target.value))} /></div>)}
             </div>
             <p className={isValidSum ? "text-emerald-700 font-bold" : "text-rose-700 font-bold"}>مجموع الأنواع: {calculatedSum} / {totalAccepted} {isValidSum ? "— مطابق" : "— غير مطابق"}</p>
-            <p className="text-amber-700">إرفاق صورة/ملف المحضر غير مفعّل بعد، وسيتم ربطه عند استكمال خدمة التخزين المركزي.</p>
+            <div><label className="block font-semibold mb-1">مرفقات محضر الفتح (PDF / JPG / PNG، حتى 5 ملفات)</label><Input key={minuteFiles.length ? "minute-files-selected" : "minute-files-empty"} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onChange={event => setMinuteFiles(Array.from(event.target.files || []))} /><p className="mt-1 text-slate-500">{minuteFiles.length ? minuteFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p></div>
             <div className="flex justify-end"><Button onClick={() => void saveMinute()} disabled={saving || !isValidSum}>{saving ? "جارٍ الحفظ..." : "حفظ محضر الفتح"}</Button></div>
           </CardContent>
         </Card>
         <Card><CardHeader><CardTitle className="text-sm">سجل محاضر فتح الصناديق</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
-          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم المحضر","رقم الصندوق","رقم المشروع","تاريخ الفتح","المقبول","المرفوض","التوزيع","التأخير"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
-            {filteredMinutes.map(minute => <tr key={minute.id} className="border-b"><td className="p-2 font-bold">{minute.minuteNumber}</td><td className="p-2">{minute.boxNumber}</td><td className="p-2">{minute.projectNumber}</td><td className="p-2">{minute.openingDate}</td><td className="p-2">{minute.totalOperations}</td><td className="p-2">{minute.rejectedAttachments}</td><td className="p-2">{minute.complaintsCount} شكوى | {minute.reportsCount} بلاغ | {minute.requestsCount} طلب</td><td className="p-2">{minute.delayStatus}</td></tr>)}
-            {!filteredMinutes.length && <tr><td colSpan={8} className="p-6 text-center text-slate-500">لا توجد محاضر مسجلة في قاعدة البيانات.</td></tr>}
+          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم المحضر","رقم الصندوق","رقم المشروع","تاريخ الفتح","المقبول","المرفوض","التوزيع","التأخير","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
+            {filteredMinutes.map(minute => <tr key={minute.id} className="border-b"><td className="p-2 font-bold">{minute.minuteNumber}</td><td className="p-2">{minute.boxNumber}</td><td className="p-2">{minute.projectNumber}</td><td className="p-2">{minute.openingDate}</td><td className="p-2">{minute.totalOperations}</td><td className="p-2">{minute.rejectedAttachments}</td><td className="p-2">{minute.complaintsCount} شكوى | {minute.reportsCount} بلاغ | {minute.requestsCount} طلب</td><td className="p-2">{minute.delayStatus}</td><td className="p-2">{minute.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
+            {!filteredMinutes.length && <tr><td colSpan={9} className="p-6 text-center text-slate-500">لا توجد محاضر مسجلة في قاعدة البيانات.</td></tr>}
           </tbody></table>}
         </CardContent></Card>
       </div>}
