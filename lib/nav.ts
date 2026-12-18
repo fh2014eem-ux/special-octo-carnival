@@ -26,7 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/operations/new", label: "إدخال عملية", icon: FilePlus2 },
   { href: "/operations", label: "سجل العمليات", icon: ClipboardList },
   { href: "/reports", label: "الإحصائيات والتقارير", icon: BarChart3 },
-  { href: "/field-activities", label: "الإدارة الميدانية والتوعية", icon: MapPin },
+  { href: "/field-activities", label: "الإدارة الميدانية والتوعية الميدانية", icon: MapPin },
   { href: "/complaint-boxes", label: "صناديق الشكاوى ومحاضر الفتح", icon: Inbox },
   { href: "/corrective-actions", label: "التحليل والإجراءات التصحيحية", icon: Microscope },
   { href: "/monitoring", label: "إدارة المتابعة والتقييم", icon: ListChecks },
