@@ -86,6 +86,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "المشروع المحدد لا يتبع نطاق فرعك." }, { status: 403 })
   }
 
+  const requestKey = textValue(payload.requestKey, 100)
+  if (!requestKey) {
+    return NextResponse.json({ error: "مفتاح الطلب مطلوب لضمان عدم تكرار الحفظ." }, { status: 422 })
+  }
+
+  const existing = await prisma.fieldAwareness.findUnique({
+    where: { requestKey },
+    select: { id: true, projectNumber: true, projectName: true, status: true, branch: true, createdAt: true },
+  })
+  if (existing) {
+    if (existing.projectNumber !== projectNumber || (!isSystemAdministrator(user) && !allowedBranches.includes(existing.branch))) {
+      return NextResponse.json({ error: "مفتاح الطلب مستخدم مسبقاً لسجل آخر." }, { status: 409 })
+    }
+    return NextResponse.json({ message: "هذا التقرير محفوظ مسبقاً.", item: existing, duplicate: true }, { status: 200 })
+  }
+
+  const hasBox = payload.hasBox === "نعم"
+  const requestedBoxCount = countValue(payload.boxCount)
+  if (hasBox && requestedBoxCount < 1) {
+    return NextResponse.json({ error: "عدد صناديق الشكاوى يجب أن يكون واحداً على الأقل." }, { status: 422 })
+  }
+
   if (!/^\d{4}-\d{2}-\d{2}$/.test(activityDate) || Number.isNaN(Date.parse(activityDate))) {
     return NextResponse.json({ error: "تاريخ تنفيذ التوعية غير صحيح." }, { status: 422 })
   }
@@ -143,10 +165,45 @@ export async function POST(request: Request) {
         details: details as never,
         hasBox: payload.hasBox === "نعم",
         boxCount: payload.hasBox === "نعم" ? countValue(payload.boxCount) : 0,
-        requestKey: textValue(payload.requestKey, 100) || undefined,
+        requestKey,
       },
         select: { id: true, projectNumber: true, projectName: true, status: true, createdAt: true },
       })
+      if (hasBox) {
+        const projectData = project.data && typeof project.data === "object" && !Array.isArray(project.data)
+          ? project.data as Record<string, unknown>
+          : {}
+        const suppliedBoxNumber = textValue(payload.boxNumber, 100)
+        await tx.fieldBox.create({
+          data: {
+            boxNumber: suppliedBoxNumber || `AWR-${created.id.slice(0, 12).toUpperCase()}`,
+            projectNumber: project.projectNumber,
+            projectName: project.projectName,
+            installLocation: textValue(payload.boxLocation, 500) || textValue(payload.awarenessPlace, 500),
+            installDate: textValue(payload.boxHangDate, 30) || activityDate,
+            reasonForPlace: textValue(payload.boxChoiceReason, 1000),
+            chosenBy: textValue(payload.boxChooserName, 200),
+            branch,
+            boxCount: requestedBoxCount,
+            sourceType: "AWARENESS",
+            sourceAwarenessId: created.id,
+            sourceBoxIndex: 0,
+            sourceBoxKey: `${requestKey}:0`,
+            projectSector: textValue(projectData.sector, 200),
+            projectUnit: textValue(projectData.unit, 200),
+            funder: textValue(projectData.funder, 200),
+          },
+        })
+        await tx.auditLog.create({
+          data: {
+            operationId: created.id,
+            action: "FIELD_BOX_CREATED_FROM_AWARENESS",
+            performedBy: user.id,
+            details: JSON.stringify({ projectNumber: created.projectNumber, boxCount: requestedBoxCount }),
+          },
+        })
+      }
+
       await tx.auditLog.create({
         data: {
           operationId: created.id,
@@ -160,7 +217,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "تم حفظ تقرير التوعية في قاعدة البيانات.", item: record }, { status: 201 })
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
-      return NextResponse.json({ error: "سبق تسجيل هذا التقرير أو تكرار مفتاح الطلب." }, { status: 409 })
+      const duplicate = await prisma.fieldAwareness.findUnique({
+        where: { requestKey },
+        select: { id: true, projectNumber: true, projectName: true, status: true, branch: true, createdAt: true },
+      })
+      if (duplicate && duplicate.projectNumber === projectNumber && (isSystemAdministrator(user) || allowedBranches.includes(duplicate.branch))) {
+        return NextResponse.json({ message: "هذا التقرير محفوظ مسبقاً.", item: duplicate, duplicate: true }, { status: 200 })
+      }
+      return NextResponse.json({ error: "رقم الصندوق أو مفتاح الطلب مسجل مسبقاً." }, { status: 409 })
     }
     console.error("Field awareness create failed", error)
     return NextResponse.json({ error: "تعذر حفظ تقرير التوعية في قاعدة البيانات." }, { status: 500 })
