@@ -37,7 +37,13 @@ export default function InventoryPage() {
   const [issueQuantity, setIssueQuantity] = useState("")
   const [issueRecipient, setIssueRecipient] = useState("")
   const [issueProjectNumber, setIssueProjectNumber] = useState("")
-  const [issueNotes, setIssueNotes] = useState("")\n  const [adminBranch, setAdminBranch] = useState("")\n  const [adminItemName, setAdminItemName] = useState("")\n  const [adminUnit, setAdminUnit] = useState("")\n  const [adminQuantity, setAdminQuantity] = useState("")\n  const [adminParty, setAdminParty] = useState("")\n  const [adminReason, setAdminReason] = useState("")
+  const [issueNotes, setIssueNotes] = useState("")
+  const [adminBranch, setAdminBranch] = useState("")
+  const [adminItemName, setAdminItemName] = useState("")
+  const [adminUnit, setAdminUnit] = useState("")
+  const [adminQuantity, setAdminQuantity] = useState("")
+  const [adminParty, setAdminParty] = useState("")
+  const [adminReason, setAdminReason] = useState("")
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -92,7 +98,22 @@ export default function InventoryPage() {
     } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر صرف المواد.") }
   }
 
-  async function adminStockAction(action: "return" | "adjustment", direction?: "INCREASE" | "DECREASE") {\n    const parsed = Number(adminQuantity)\n    if (!adminBranch.trim() || !adminItemName.trim() || !adminUnit.trim() || !adminReason.trim() || !Number.isSafeInteger(parsed) || parsed < 1 || (action === "return" && !adminParty.trim())) { toast.error("أكمل بيانات الفرع والصنف والوحدة والكمية والسبب والجهة المعيدة عند الإرجاع."); return }\n    const endpoint = action === "return" ? "/api/inventory/returns" : "/api/inventory/adjustments"\n    const payload = action === "return" ? { branch: adminBranch, itemName: adminItemName, unit: adminUnit, quantity: parsed, fromTo: adminParty, notes: adminReason } : { branch: adminBranch, itemName: adminItemName, unit: adminUnit, quantity: parsed, direction, reason: adminReason }\n    try {\n      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })\n      const result = await response.json()\n      if (!response.ok) throw new Error(result.error || "تعذر تنفيذ العملية.")\n      toast.success(result.message || "تم تحديث المخزون.")\n      setAdminQuantity(""); setAdminParty(""); setAdminReason("")\n      await refresh()\n    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر تنفيذ العملية.") }\n  }\n\n  async function createRequest() {
+  async function adminStockAction(action: "return" | "adjustment", direction?: "INCREASE" | "DECREASE") {
+    const parsed = Number(adminQuantity)
+    if (!adminBranch.trim() || !adminItemName.trim() || !adminUnit.trim() || !adminReason.trim() || !Number.isSafeInteger(parsed) || parsed < 1 || (action === "return" && !adminParty.trim())) { toast.error("أكمل بيانات الفرع والصنف والوحدة والكمية والسبب والجهة المعيدة عند الإرجاع."); return }
+    const endpoint = action === "return" ? "/api/inventory/returns" : "/api/inventory/adjustments"
+    const payload = action === "return" ? { branch: adminBranch, itemName: adminItemName, unit: adminUnit, quantity: parsed, fromTo: adminParty, notes: adminReason } : { branch: adminBranch, itemName: adminItemName, unit: adminUnit, quantity: parsed, direction, reason: adminReason }
+    try {
+      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || "تعذر تنفيذ العملية.")
+      toast.success(result.message || "تم تحديث المخزون.")
+      setAdminQuantity(""); setAdminParty(""); setAdminReason("")
+      await refresh()
+    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر تنفيذ العملية.") }
+  }
+
+  async function createRequest() {
     const parsedQuantity = Number(quantity)
     if (!itemName.trim() || !unit.trim() || !purpose.trim() || !Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
       toast.error("أدخل الصنف والوحدة والغرض وكمية صحيحة أكبر من صفر.")
