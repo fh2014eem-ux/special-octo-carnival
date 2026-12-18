@@ -94,7 +94,7 @@ export default function InventoryPage() {
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "تعذر صرف المواد.")
       toast.success(result.message || "تم الصرف.")
-      setIssueItemName(""); setIssueUnit(""); setIssueBranch(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setIssueNotes("")
+      setIssueBranch(""); setIssueItemName(""); setIssueUnit(""); setIssueBranch(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setIssueNotes("")
       await refresh()
     } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر صرف المواد.") }
   }
@@ -145,7 +145,7 @@ export default function InventoryPage() {
         <p className="mt-2 text-sm text-gray-600">بيانات مباشرة من قاعدة البيانات، مع فصل طلب المواد عن حركة التوريد أو الصرف الفعلية.</p>
       </header>
 
-      <Card>
+      {data.canCreateRequests && <Card>
         <CardHeader><CardTitle>تسجيل طلب مواد جديد</CardTitle></CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <label className="space-y-1 text-sm"><span>اسم الصنف *</span><Input value={itemName} onChange={e => setItemName(e.target.value)} placeholder="مثال: صناديق شكاوى" /></label>
@@ -157,7 +157,34 @@ export default function InventoryPage() {
           
           <div className="md:col-span-2"><Button onClick={createRequest} disabled={saving}>{saving ? "جارٍ الحفظ..." : "إرسال الطلب للمراجعة"}</Button></div>
         </CardContent>
-      </Card>
+      </Card>}
+
+      {data.canIssueStock && <Card>
+        <CardHeader><CardTitle>صرف مواد من رصيد الفرع</CardTitle></CardHeader>
+        <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {data.canChooseBranch && <label className="space-y-1 text-sm"><span>الفرع *</span><Input value={issueBranch} onChange={e => setIssueBranch(e.target.value)} placeholder="مفتاح الفرع المعتمد، مثال: Taiz" /></label>}
+          <label className="space-y-1 text-sm"><span>اسم الصنف *</span><Input value={issueItemName} onChange={e => setIssueItemName(e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>الوحدة *</span><Input value={issueUnit} onChange={e => setIssueUnit(e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>الكمية الصحيحة *</span><Input type="number" min={1} step={1} value={issueQuantity} onChange={e => setIssueQuantity(e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>المستلم / الجهة *</span><Input value={issueRecipient} onChange={e => setIssueRecipient(e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>رقم المشروع</span><Input value={issueProjectNumber} onChange={e => setIssueProjectNumber(e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>ملاحظات</span><Input value={issueNotes} onChange={e => setIssueNotes(e.target.value)} /></label>
+          <div className="md:col-span-2"><Button onClick={() => void issueStock()}>تنفيذ الصرف وتحديث الرصيد</Button></div>
+        </CardContent>
+      </Card>}
+
+      {data.canManageStock && <Card>
+        <CardHeader><CardTitle>الإرجاع والتسويات المخزنية - مدير النظام</CardTitle></CardHeader>
+        <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <label className="space-y-1 text-sm"><span>الفرع (المفتاح المعتمد) *</span><Input value={adminBranch} onChange={e => setAdminBranch(e.target.value)} placeholder="مثال: Taiz" /></label>
+          <label className="space-y-1 text-sm"><span>الصنف *</span><Input value={adminItemName} onChange={e => setAdminItemName(e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>الوحدة *</span><Input value={adminUnit} onChange={e => setAdminUnit(e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>الكمية الصحيحة *</span><Input type="number" min={1} step={1} value={adminQuantity} onChange={e => setAdminQuantity(e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>الجهة المعيدة (للإرجاع)</span><Input value={adminParty} onChange={e => setAdminParty(e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>سبب الإرجاع / التسوية *</span><Input value={adminReason} onChange={e => setAdminReason(e.target.value)} /></label>
+          <div className="md:col-span-2 flex flex-wrap gap-2"><Button variant="outline" onClick={() => void adminStockAction("return")}>تسجيل إرجاع</Button><Button onClick={() => void adminStockAction("adjustment", "INCREASE")}>تسوية بالزيادة</Button><Button variant="destructive" onClick={() => void adminStockAction("adjustment", "DECREASE")}>تسوية بالنقص</Button></div>
+        </CardContent>
+      </Card>}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between"><CardTitle>الأرصدة الحالية حسب الفرع والصنف والوحدة</CardTitle><Button variant="outline" onClick={() => void refresh()} disabled={loading}>تحديث البيانات</Button></CardHeader>
