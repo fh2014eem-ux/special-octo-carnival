@@ -29,9 +29,13 @@ export default function ExcelUploader({ onDataUpdated }: { onDataUpdated?: (data
 
       const result = await response.json()
 
-      if (response.ok && result.success) {
-        toast.success(`تم تحديث قاعدة بيانات ${selectedFileType === "projects" ? "المشاريع" : selectedFileType === "locations" ? "المواقع" : "التصنيفات"} بنجاح! (${result.count} سجل)`)
+      if (response.ok && result.success && result.imported === true) {
+        toast.success(`تم استيراد بيانات ${selectedFileType === "projects" ? "المشاريع" : selectedFileType === "locations" ? "المواقع" : "التصنيفات"} بنجاح! (${result.count} سجل)`)
         if (onDataUpdated) onDataUpdated(result.data)
+      } else if (response.ok && result.success) {
+        toast.info(`تم فحص الملف وقراءة ${result.count} سجل، لكن لم تُستورد البيانات إلى قاعدة التشغيل بعد.`)
+      } else {
+        toast.error(result.message || "حدث خطأ أثناء قراءة ملف الأكسل.")
       } else {
         toast.error(result.message || "حدث خطأ أثناء قراءة ملف الأكسل.")
       }
@@ -69,7 +73,7 @@ export default function ExcelUploader({ onDataUpdated }: { onDataUpdated?: (data
           <div className="relative w-full sm:w-auto">
             <input
               type="file"
-              accept=".xlsx, .xls, .csv"
+              accept=".xlsx, .csv"
               onChange={handleFileUpload}
               disabled={loading}
               id="excel-input"
