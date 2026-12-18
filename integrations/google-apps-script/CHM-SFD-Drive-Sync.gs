@@ -110,19 +110,30 @@ function chmSendReferenceBatch(source) {
     headers: batch.headers,
     rows: batch.rows,
   };
-  const response = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    headers: { "X-CHM-Sync-Secret": secret },
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
-  const status = response.getResponseCode();
-  const responseText = response.getContentText();
-  if (status < 200 || status >= 300) {
-    throw new Error("فشل استيراد " + source.name + " (HTTP " + status + "): " + responseText.slice(0, 1000));
+  const send = function(dryRun) {
+    const response = UrlFetchApp.fetch(url, {
+      method: "post",
+      contentType: "application/json",
+      headers: { "X-CHM-Sync-Secret": secret },
+      payload: JSON.stringify(Object.assign({}, payload, { dryRun: dryRun })),
+      muteHttpExceptions: true,
+    });
+    const status = response.getResponseCode();
+    const responseText = response.getContentText();
+    if (status < 200 || status >= 300) {
+      throw new Error("فشل فحص/استيراد " + source.name + " (HTTP " + status + "): " + responseText.slice(0, 1000));
+    }
+    const result = JSON.parse(responseText);
+    if (!result.success) throw new Error(result.error || "رفض الخادم دفعة " + source.name);
+    return result;
+  };
+
+  const preview = send(true);
+  if (!preview.importedRows || preview.importedRows < 1) {
+    throw new Error("لم ينتج فحص " + source.name + " أي سجلات صالحة؛ لم يتم تحديث قاعدة البيانات.");
   }
-  return JSON.parse(responseText);
+  const imported = send(false);
+  return { preview: preview, imported: imported };
 }
 
 /** Run manually to synchronize both independent workbooks. */
