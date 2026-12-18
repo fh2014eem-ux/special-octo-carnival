@@ -19,7 +19,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
@@ -45,11 +44,10 @@ const navItems: {
     key: "complaints",
     title: "إدارة الشكاوى والبلاغات",
     icon: MessageSquareWarning,
-    badge: "5",
   },
   { key: "field", title: "الإدارة الميدانية والتوعية الميدانية", icon: Megaphone },
   { key: "boxes", title: "صناديق الشكاوى ومحاضر الفتح", icon: PackageOpen },
-  { key: "inventory", title: "إدارة المخزون", icon: Boxes, badge: "2" },
+  { key: "inventory", title: "إدارة المخزون", icon: Boxes },
   { key: "sla", title: "مراقبة التأخير والتنبيهات", icon: Clock },
   { key: "settings", title: "الإعدادات والصلاحيات", icon: Settings },
 ]
@@ -94,9 +92,6 @@ export function AppSidebar({
                     <item.icon />
                     <span>{item.title}</span>
                   </SidebarMenuButton>
-                  {item.badge ? (
-                    <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>
-                  ) : null}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
@@ -104,21 +99,8 @@ export function AppSidebar({
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter>
-        <div className="flex items-center gap-3 px-2 py-2">
-          <Avatar className="size-8">
-            <AvatarFallback>مش</AvatarFallback>
-          </Avatar>
-          <div className="flex flex-col group-data-[collapsible=icon]:hidden">
-            <span className="text-sm font-medium leading-tight">
-              المشرف العام
-            </span>
-            <span className="text-xs text-muted-foreground leading-tight">
-              admin@complaints.org
-            </span>
-          </div>
-        </div>
-      </SidebarFooter>
+      <SidebarFooter />
+
     </Sidebar>
   )
 }
