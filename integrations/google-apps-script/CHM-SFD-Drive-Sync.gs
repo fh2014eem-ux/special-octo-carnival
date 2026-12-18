@@ -35,8 +35,11 @@ function chmFindHeaderRow(values, kind) {
     const hasNumber = headers.includes(chmNormalizeHeader("رقم المشروع"));
     const hasProjectName = headers.includes(chmNormalizeHeader("اسم المشروع")) ||
       headers.includes(chmNormalizeHeader("اسم المشروع بالعربي"));
-    const hasLocations = ["المحافظة", "المديرية", "العزلة", "القرية/الحي"]
-      .every(name => headers.includes(chmNormalizeHeader(name)));
+    const hasLocations = ["المحافظة", "المديرية", "العزلة"]
+      .every(name => headers.includes(chmNormalizeHeader(name))) &&
+      (headers.includes(chmNormalizeHeader("القرية/الحي")) ||
+       headers.includes(chmNormalizeHeader("القرية")) ||
+       headers.includes(chmNormalizeHeader("الحي")));
     if (kind === "projects" && hasNumber && hasProjectName) return i;
     if (kind === "locations" && hasLocations) return i;
   }
