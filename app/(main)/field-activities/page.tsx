@@ -273,7 +273,7 @@ export default function FieldManagementPage() {
           projectName: String(item.projectName || ""),
           activityDate: String(item.activityDate || ""),
           awarenessType: String(item.awarenessType || ""),
-          attachments: Array.isArray(item.attachments) ? item.attachments.map((file: any) => ({
+          attachments: Array.isArray(item.files) ? item.attachments.map((file: any) => ({
             id: String(file.id || ""), fileName: String(file.fileName || ""),
             mimeType: String(file.mimeType || ""), fileSize: Number(file.fileSize || 0),
           })) : [],
