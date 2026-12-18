@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic"
 
 function canonicalBranch(branch: string) {
   const configured = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
-  return configured?.key || branch
+  return configured?.key || ""
 }
 
 function branchNames(branch: string) {
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
   }
 
   const branch = canonicalBranch(clean(user.branch || (isSystemAdministrator(user) ? "الإدارة العامة" : ""), 100))
-  if (!branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+  if (!branch || !Object.values(BRANCHES).some(item => item.key === branch)) return NextResponse.json({ error: "لا يوجد فرع معتمد مرتبط بالحساب." }, { status: 403 })
 
   let payload: Record<string, unknown>
   try {
