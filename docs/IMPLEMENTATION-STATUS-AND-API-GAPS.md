@@ -995,7 +995,7 @@
 
 ### فحص CI
 - نجح Workflow Run `50226205629` على commit `6300a9442ef8bbb9c63b48cab704393847ee9901`، بما في ذلك Prisma validation وPrisma Client generation وTypeScript وNext.js production build.
-- بعد ذلك أضيف تحسين توافق migration مع قواعد الاختبار الأقدم وإزالة فواصل semicolon من التعليقات بسبب طريقة تقسيم SQL في أداة الاختبار. Workflow Run `50226504200` على commit `54e1bf26a9f3a9bc6f502ab2d1d092672d3caef4` هو مرجع التحقق الأحدث، وكان قيد التنفيذ عند تحرير هذا القسم.
+- بعد ذلك أضيف تحسين توافق migration مع قواعد الاختبار الأقدم وإزالة فواصل semicolon من التعليقات بسبب طريقة تقسيم SQL في أداة الاختبار. اكتمل Workflow Run `50226504200` على commit `54e1bf26a9f3a9bc6f502ab2d1d092672d3caef4` بحالة Success، ونجحت فيه جميع خطوات Prisma وTypeScript وNext.js build.
 
 ### اختبار Neon مؤقت
 - تم التحقق قراءةً فقط من أن فرع الاختبار `chm-sfd-excel-import-test-2026-11-23` لا يحتوي جدول `ComplaintOperationAttachment`، بينما فرع المعاينة الأحدث يحتويه؛ لذلك أصبح migration ينشئ الجدول عند غيابه ولا يستبدله إذا كان موجوداً.
