@@ -120,6 +120,11 @@ The 26 November operating-workbook snapshot has a 111-column `مرجع_المش�
 
 The repository currently has four dated incremental migration folders and no initial baseline migration. At least the referrals migration depends on the pre-existing `ComplaintOperation` table, and the field-awareness attachment migration depends on `FieldAwareness`. Therefore `prisma migrate deploy` against a completely empty PostgreSQL database is not yet a valid clean-install test. The existing Neon runtime test branch also has these objects from direct SQL and has no matching `_prisma_migrations` history, so replaying the incremental migrations there would risk duplicate-object errors. A safe migration baseline/reconciliation plan is required before official migration deployment is tested.
 
+
+## Legacy component import-graph check
+
+GitHub Actions run `50247666303` passed on revision `2a078512f54a75da5562648f8cc7de3f45249d6e`, including the enhanced Store and component-import audit. The scan found 16 `useStore` source references and only **one** import reference among the candidate legacy components: `app/(main)/operations/[id]/page.tsx` imports the active `components/operations/processing-panel.tsx`. No imports were found for the nested duplicate `components/components/*` shell/login/operation components, `components/complaints/login-screen.tsx`, or `components/operations/operation-form.tsx` within the scanned `app`, `components`, `hooks`, and `lib` trees. These files are preserved for now; the scan supports classifying them as orphaned candidates, but they have not been deleted or moved.
+
 ## Release decision
 
 The source revision passes CI build/static checks, but the application is **not yet release-ready**. Remaining blockers include legacy Store consumers, HTTP/runtime authorization testing, official migration-path validation, current Excel reconciliation/import, and a successful local Windows run. No final ZIP or Vercel deployment should be produced until these blockers are cleared.
