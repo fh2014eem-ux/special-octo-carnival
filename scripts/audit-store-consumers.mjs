@@ -12,7 +12,6 @@ const legacyTargets = [
   "@/components/components/operations/processing-panel",
   "@/components/complaints/login-screen",
   "@/components/operations/operation-form",
-  "@/components/operations/processing-panel",
 ]
 const importHits = []
 const storeImportHits = []
@@ -53,3 +52,8 @@ for (const hit of importHits) console.log(JSON.stringify(hit))
 
 console.log("Store module import references: " + storeImportHits.length)
 for (const hit of storeImportHits) console.log(JSON.stringify(hit))
+
+if (hits.length > 0 || importHits.length > 0 || storeImportHits.length > 0) {
+  console.error("Legacy Store/component references remain; review the audit output before proceeding.")
+  process.exitCode = 1
+}

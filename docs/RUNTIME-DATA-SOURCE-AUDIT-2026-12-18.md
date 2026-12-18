@@ -121,73 +121,47 @@ The 26 November operating-workbook snapshot has a 111-column `مرجع_المش�
 The repository currently has four dated incremental migration folders and no initial baseline migration. At least the referrals migration depends on the pre-existing `ComplaintOperation` table, and the field-awareness attachment migration depends on `FieldAwareness`. Therefore `prisma migrate deploy` against a completely empty PostgreSQL database is not yet a valid clean-install test. The existing Neon runtime test branch also has these objects from direct SQL and has no matching `_prisma_migrations` history, so replaying the incremental migrations there would risk duplicate-object errors. A safe migration baseline/reconciliation plan is required before official migration deployment is tested.
 
 
-## Legacy component import-graph check
 
-GitHub Actions run `50247666303` passed on revision `2a078512f54a75da5562648f8cc7de3f45249d6e`, including the enhanced Store and component-import audit. The scan found 16 `useStore` source references and only **one** import reference among the candidate legacy components: `app/(main)/operations/[id]/page.tsx` imports the active `components/operations/processing-panel.tsx`. No imports were found for the nested duplicate `components/components/*` shell/login/operation components, `components/complaints/login-screen.tsx`, or `components/operations/operation-form.tsx` within the scanned `app`, `components`, `hooks`, and `lib` trees. These files are preserved for now; the scan supports classifying them as orphaned candidates, but they have not been deleted or moved.
+## Legacy Store removal — verified 18 December 2026
 
-## Release decision
+The legacy in-memory Store has now been removed from the active application architecture.
 
-The source revision passes CI build, static checks, and unauthenticated HTTP smoke checks, but the application is **not yet release-ready**. Remaining blockers are valid-session/role/cross-branch HTTP integration tests, official Prisma migration-path validation, reading and reconciling the current live Excel files before import, and a successful local Windows run. Active dashboard and alert data now come from authenticated APIs, and operational localStorage/seed hydration has been removed from StoreProvider; the remaining Store references are session/role bridges and preserved orphaned legacy components. No final ZIP or Vercel deployment should be produced until the release blockers are cleared.
-
-
-
-## Legacy Store consumer inventory — updated 18 December 2026
-
-The workflow audit in run `50247349800` completed successfully on code revision `86622b4897919e191d858415a6ccd9290e24b941` and reported **16 remaining source references**. The earlier TypeScript issue in the alerts page was corrected before this successful run.
-
-| Source path | Store usage | Migration classification |
-|---|---|---|
-| `components/app-shell.tsx` | `isAdmin`, `currentUser`, `logout`, `ready`, `branchName` | Better Auth session/identity bridge for navigation and shell. Do not remove until replaced with an equivalent authenticated session context. |
-| `components/login-screen.tsx` | `login` | Delegates username sign-in to Better Auth through StoreProvider; keep until the login UI is moved directly to the approved auth client. |
-| `components/complaints/login-screen.tsx` | `login` | Additional login component using the same Better Auth bridge; confirm whether it is mounted or legacy before cleanup. |
-| `components/main-dashboard-page.tsx` | `isAdmin` only | Dashboard records and metrics load from authenticated `GET /api/complaints`; Store use is only for role-based description. |
-| `components/operations/operation-form.tsx` | `addOperation`, `branchName` | Legacy form mutates only in-memory Store. Active route `app/(main)/operations/new/page.tsx` instead uses authenticated reference APIs and multipart `POST /api/operations`. |
-| `components/components/app-shell.tsx` | Shell identity/session fields | Nested duplicate tree. Candidate for quarantine only after route/import graph verification. |
-| `components/components/login-screen.tsx` | `login` | Nested duplicate; candidate for quarantine after route/import graph verification. |
-| `components/components/operations/operation-form.tsx` | `addOperation`, `branchName` | Nested legacy form; candidate for quarantine after route/import graph verification. |
-| `components/components/operations/processing-panel.tsx` | `updateOperation`, `responders` | Nested legacy panel; candidate for quarantine after route/import graph verification. |
-| `lib/store-context.tsx` | Provider and hook implementation | Operational collections now initialize empty; seed hydration and operational `localStorage` persistence have been removed. Legacy mutation methods still update only in-memory React state and must not be used as authoritative writes. |
-| `lib/store.ts`, `lib/store.tsx` | Re-export aliases | Remove only after all imports are migrated. |
-
+- Authentication and identity state were moved to `lib/auth-context.tsx` as `AuthProvider` / `useAuth`; Better Auth remains the source of the server-issued session.
+- The root layout, application shell, login screen, and dashboard now use the dedicated authentication context.
+- `lib/store-context.tsx`, `lib/store.ts`, and `lib/store.tsx` were deleted after the import audit showed those were the only Store module entry points.
+- Six verified unused legacy UI files were deleted: the nested duplicate shell, login, operation form and processing panel, the unused complaints login screen, and the unused legacy operation form.
+- The active operation detail page continues to use `components/operations/processing-panel.tsx`, which saves through the authenticated `PATCH /api/operations/[id]` endpoint.
+- The active operation intake route remains `app/(main)/operations/new/page.tsx` and posts through the authenticated API. The old in-memory form was removed.
+- Operational seed/localStorage persistence had already been removed; the final Store provider and mutation API are now gone.
 
 ### Latest successful validation
 
-Run `50247349800` passed all steps on revision `86622b4897919e191d858415a6ccd9290e24b941`: locked dependency install, Prisma validation/client generation, disposable PostgreSQL schema preparation, static API authentication-guard verification, Store-consumer inventory, TypeScript, Next.js production build, and HTTP smoke checks. The HTTP checks confirmed the home page returns 200, protected complaint/reference APIs return 401 without a session, and public intake fails closed with 503 when no intake branch is configured.
+GitHub Actions run `50249817726` passed on revision `f8a3f942490068730e526eb0458ef4cc2af407ad`:
+- dependency installation and lockfile policy check;
+- Prisma schema validation and client generation;
+- isolated PostgreSQL schema preparation in the GitHub runner;
+- static authentication guard scan of 29 API route files;
+- Store audit: **0 Store consumer references and 0 Store module import references**;
+- TypeScript check;
+- Next.js production build;
+- production HTTP smoke checks.
 
-The subsequent commit `e976a43e13a62450d4022166aa2411512e94a265` only updates this audit document and does not change runtime code.
+HTTP checks confirmed:
+- `GET /` returns 200;
+- unauthenticated `GET /api/complaints` returns 401;
+- unauthenticated `GET /api/reference-data?kind=categories` returns 401;
+- public intake returns 503 when no intake branch is configured (fail-closed behavior).
 
-### Verified follow-up changes
+Run URL: https://github.com/fh2014eem-ux/special-octo-carnival/actions/runs/50249817726
 
-- `app/(main)/alerts/page.tsx` now reads branch-scoped records from authenticated `GET /api/complaints`, not `scopedOperations` from Store. It has explicit loading and error states.
-- `components/operations/processing-panel.tsx` no longer reads the seeded responder list from Store; it currently accepts the responder/handler name as free text. This is transitional and does not yet provide a centrally managed responder directory.
-- `lib/store-context.tsx` no longer imports seed datasets, hydrates operational browser storage, or persists operational collections to `sfd-complaints-v1`. Its remaining local mutation methods are compatibility remnants, not database operations.
-- The active new-operation route is `app/(main)/operations/new/page.tsx`; it uses authenticated reference-data requests and `POST /api/operations`. The component at `components/operations/operation-form.tsx` is a legacy in-memory form.
-- The latest audit found no Store use in the alerts page or active processing panel; the 16 references are concentrated in session/login bridges, one legacy form, nested duplicate components, and Store exports/implementation.
+This validation used a disposable PostgreSQL service inside GitHub Actions. It did not connect to Neon, Vercel, or the production environment.
 
-### Next migration order
+## Remaining release blockers
 
-1. Confirm the route/import graph for duplicate login/shell/operations components, then quarantine only proven-unused duplicates.
-2. Replace shell role and branch reads with an authenticated session context while retaining Better Auth session enforcement.
-3. Replace remaining legacy form actions with the API contract if any active route still uses them; otherwise quarantine the component.
-4. Remove Store mutation methods and aliases after the final import is migrated.
-5. Add valid-session and cross-branch HTTP integration tests; the existing smoke checks currently prove unauthenticated denial, not successful authorized workflows.
-6. Keep the clean Prisma migration baseline, live Excel reconciliation, and local Windows validation as release blockers.
+1. Add valid authenticated-session integration tests for permitted operations, role restrictions, and cross-branch isolation. Current HTTP smoke tests prove unauthenticated denial, not successful authorized workflows.
+2. Establish and validate a clean Prisma migration baseline/reconciliation path. The existing incremental migration chain is not yet safe to replay on an empty database, and the Neon runtime test branch contains direct-SQL DDL without matching Prisma migration history.
+3. Read and reconcile the current two live Excel source files before import. The Drive connector is not available in the current workspace; enable it or provide the two files as uploads. No live Drive import or automatic synchronization has been verified.
+4. Complete a local Windows 10 install/run test, including the full TypeScript check and production build on the user's device, then prepare the installable ZIP.
+5. Keep Vercel deployment, production database changes, and merging to `main` blocked until the above release checks pass and separate approval is given.
 
-
-## Corrected alerts change — CI confirmation
-
-The follow-up code revision `86622b4897919e191d858415a6ccd9290e24b941` passed GitHub Actions run `50247349800` in full:
-- dependencies installed;
-- Prisma schema validation and client generation passed;
-- isolated CI PostgreSQL schema preparation passed;
-- API authentication-guard scan passed;
-- legacy Store audit passed with 16 references;
-- TypeScript check passed;
-- Next.js production build passed;
-- production HTTP smoke checks passed.
-
-HTTP evidence: home page `GET /` returned 200; unauthenticated `GET /api/complaints` and `GET /api/reference-data?kind=categories` returned 401; public intake returned 503 when no intake branch was configured. This was an isolated GitHub Actions PostgreSQL service and did not connect to Neon, Vercel, or production.
-
-Run URL: https://github.com/fh2014eem-ux/special-octo-carnival/actions/runs/50247349800
-
-The workflow validates the code revision above. The current branch also contains this documentation-only update; no production deployment or main-branch change was made.
+No Vercel deployment, production database change, or merge to `main` was performed.
