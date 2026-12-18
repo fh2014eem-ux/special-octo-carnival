@@ -87,7 +87,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   }
 
   if (data.status === "RESPONDED") {
-    const summary = data.responseSummary ?? existing.responseSummary
+    const summary = body.responseSummary !== undefined
+      ? cleanText(body.responseSummary)
+      : existing.responseSummary
     if (!summary?.trim()) {
       return NextResponse.json({ error: "لا يمكن اعتماد الرد دون إدخال ملخص الرد." }, { status: 422 })
     }
