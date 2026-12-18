@@ -247,6 +247,7 @@ model FieldAwareness {
   requestKey          String?  @unique
 
   boxes FieldBox[]
+  attachments FieldAwarenessAttachment[]
 }
 
 model FieldBox {
@@ -527,4 +528,18 @@ model ChmReferenceImport {
   createdAt  DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
 
   @@map("chm_reference_imports")
+}
+
+model FieldAwarenessAttachment {
+  id               String        @id @default(uuid())
+  fieldAwarenessId String
+  fileName         String
+  mimeType         String
+  fileSize         Int
+  fileContent      Bytes
+  createdAt        DateTime      @default(now()) @db.Timestamp(3)
+
+  fieldAwareness FieldAwareness @relation(fields: [fieldAwarenessId], references: [id], onDelete: Cascade)
+
+  @@index([fieldAwarenessId])
 }
