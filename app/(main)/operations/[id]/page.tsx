@@ -1,43 +1,87 @@
 "use client"
 
-import { use } from "react"
+import { use, useEffect, useState } from "react"
 import Link from "next/link"
-import { notFound } from "next/navigation"
-import { useStore } from "@/lib/store"
+import type { Operation } from "@/lib/types"
 import { StatusBadge, TypeBadge } from "@/components/shared"
 import { ProcessingPanel } from "@/components/operations/processing-panel"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, Loader2 } from "lucide-react"
 
 export default function OperationDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
-  const { operations } = useStore()
-  const op = operations.find((o) => o.id === id)
+  const [op, setOp] = useState<Operation | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
 
-  if (!op) return notFound()
+  useEffect(() => {
+    const controller = new AbortController()
+    async function loadOperation() {
+      setLoading(true)
+      setError("")
+      try {
+        const response = await fetch(`/api/operations/${encodeURIComponent(id)}`, {
+          method: "GET",
+          cache: "no-store",
+          signal: controller.signal,
+        })
+        const body = await response.json()
+        if (!response.ok) {
+          setError(typeof body.error === "string" ? body.error : "تعذر تحميل بيانات العملية.")
+          setOp(null)
+          return
+        }
+        setOp(body.operation as Operation)
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          setError("تعذر الاتصال بالخادم لتحميل بيانات العملية.")
+          setOp(null)
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+    void loadOperation()
+    return () => controller.abort()
+  }, [id])
+
+  const backLink = (
+    <Button asChild variant="outline" size="sm" className="gap-1">
+      <Link href="/operations">
+        <ArrowRight className="size-4" />
+        عودة لسجل العمليات
+      </Link>
+    </Button>
+  )
+
+  if (loading) {
+    return <div className="mx-auto flex max-w-7xl items-center justify-center gap-2 py-20 text-sm text-muted-foreground" dir="rtl"><Loader2 className="size-5 animate-spin" /> جارٍ تحميل بيانات العملية من قاعدة البيانات...</div>
+  }
+
+  if (error || !op) {
+    return (
+      <div className="mx-auto max-w-7xl space-y-4 rounded-xl border bg-white p-6 text-right" dir="rtl">
+        <p className="font-semibold text-red-700">{error || "العملية غير موجودة أو لا تملك صلاحية عرضها."}</p>
+        {backLink}
+      </div>
+    )
+  }
 
   const location = [op.province, op.directorate, op.isolation, op.village].filter(Boolean).join(" / ")
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 dir-rtl text-right">
-      {/* شريط رأس الشاشة البسيط بدون تكرار بيانات */}
       <div className="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border">
         <div className="flex items-center gap-3">
           <span className="font-mono text-lg font-bold text-blue-700">{op.operationNo}</span>
           <StatusBadge status={op.status} />
           <TypeBadge type={op.type} />
         </div>
-        <Button asChild variant="outline" size="sm" className="gap-1">
-          <Link href="/operations">
-            <ArrowRight className="size-4" />
-            عودة لسجل العمليات
-          </Link>
-        </Button>
+        {backLink}
       </div>
 
-      {/* تفاصيل تسجيل العملية بشكل عرضي مدمج */}
       <Card className="border-border/60">
         <CardHeader className="bg-gray-50/50 py-3 border-b">
           <CardTitle className="text-sm font-bold text-gray-800">بيانات التسجيل الأساسية (المرحلة الأولى)</CardTitle>
@@ -58,7 +102,6 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
         </CardContent>
       </Card>
 
-      {/* لوحة المعالجة والتصنيف والإغلاق */}
       <ProcessingPanel op={op} />
     </div>
   )
