@@ -115,7 +115,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const record = await prisma.fieldAwareness.create({
+    const record = await prisma.$transaction(async (tx) => {
+      const created = await tx.fieldAwareness.create({
       data: {
         projectNumber: project.projectNumber,
         projectName: project.projectName,
@@ -144,7 +145,17 @@ export async function POST(request: Request) {
         boxCount: payload.hasBox === "نعم" ? countValue(payload.boxCount) : 0,
         requestKey: textValue(payload.requestKey, 100) || undefined,
       },
-      select: { id: true, projectNumber: true, projectName: true, status: true, createdAt: true },
+        select: { id: true, projectNumber: true, projectName: true, status: true, createdAt: true },
+      })
+      await tx.auditLog.create({
+        data: {
+          operationId: created.id,
+          action: "FIELD_AWARENESS_CREATED",
+          performedBy: user.id,
+          details: JSON.stringify({ projectNumber: created.projectNumber, awarenessType: textValue(payload.awarenessMode, 40) }),
+        },
+      })
+      return created
     })
     return NextResponse.json({ message: "تم حفظ تقرير التوعية في قاعدة البيانات.", item: record }, { status: 201 })
   } catch (error) {
