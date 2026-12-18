@@ -203,6 +203,7 @@ export async function POST(request: Request) {
         sourceFileName: file.name,
         sourceFileId: "",
         sheetName: selected.sheetName,
+        dryRun: formData.get("dryRun") === "true",
         headers: selected.headers,
         rows: selected.rows,
       }
