@@ -72,7 +72,7 @@ The Drive connector is still disabled by administrator policy, so this was a con
 
 - All database writes were restricted to `chm-sfd-full-runtime-test-2026-12-18`. Neon `main`, Vercel Production, and GitHub `main` were not changed.
 - Legacy rows absent from the current reference files were soft-deactivated only; no hard deletes were issued.
-- The temporary Preview sync credential and short-lived Vercel share link must be revoked/disabled after the one-time validation; do not retain a permanent service-secret bypass.
+- The temporary Preview sync credential was blanked/disabled after the one-time validation, the short-lived Vercel share-link bypass was revoked, and the one-off sandbox was deleted. Do not retain a permanent service-secret bypass.
 - Before any production rollout, review the 18 inactive projects and 147 inactive category paths, run hierarchy lookup and application workflow tests, and obtain separate production approval.
 - Do not activate scheduled Drive synchronization until the connector/automation identity, file ownership, update cadence, error alerts, and rollback procedure are formally configured.
 
