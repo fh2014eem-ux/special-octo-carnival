@@ -5,6 +5,16 @@ const root = process.cwd()
 const roots = ["app", "components", "hooks", "lib"]
 const excluded = new Set(["node_modules", ".next", ".git", "source-extracted"])
 const hits = []
+const legacyTargets = [
+  "@/components/components/app-shell",
+  "@/components/components/login-screen",
+  "@/components/components/operations/operation-form",
+  "@/components/components/operations/processing-panel",
+  "@/components/complaints/login-screen",
+  "@/components/operations/operation-form",
+  "@/components/operations/processing-panel",
+]
+const importHits = []
 
 async function walk(directory) {
   let entries
@@ -19,8 +29,12 @@ async function walk(directory) {
     const source = await readFile(absolute, "utf8")
     const lines = source.split(/\r?\n/)
     lines.forEach((line, index) => {
+      const file = relative(root, absolute).replaceAll("\\", "/")
       if (/\buseStore\s*\(/.test(line) || /from\s+["\'][^"\']*store-context["\']/.test(line)) {
-        hits.push({ file: relative(root, absolute).replaceAll("\\", "/"), line: index + 1, text: line.trim().slice(0, 220) })
+        hits.push({ file, line: index + 1, text: line.trim().slice(0, 220) })
+      }
+      for (const target of legacyTargets) {
+        if (line.includes(target)) importHits.push({ target, file, line: index + 1, text: line.trim().slice(0, 220) })
       }
     })
   }
@@ -30,3 +44,5 @@ for (const directory of roots) await walk(join(root, directory))
 hits.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
 console.log(`Store consumer references found: ${hits.length}`)
 for (const hit of hits) console.log(`${hit.file}:${hit.line}: ${hit.text}`)
+console.log("Legacy component import references: " + importHits.length)
+for (const hit of importHits) console.log(JSON.stringify(hit))
