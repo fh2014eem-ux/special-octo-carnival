@@ -19,7 +19,7 @@ function branchNames(branch: string) {
 }
 
 function canViewAllBranches(user: { role?: string }) {
-  return isSystemAdministrator(user) || user.role === GENERAL_ADMIN_ROLE
+  return user.role === SYSTEM_ADMIN_ROLE || user.role === GENERAL_ADMIN_ROLE
 }
 
 function canUseInventory(user: { role?: string }) {
