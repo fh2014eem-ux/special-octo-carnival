@@ -2,18 +2,14 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { useStore } from "@/lib/store"
 import type { Operation } from "@/lib/types"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Field, SelectField, TextAreaField, TextField } from "@/components/form/fields"
 import { ClassificationPicker } from "@/components/form/classification-picker"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SENSITIVITY, STATUS, STATUS_LIST, RESPONSE_CHANNELS, MESSAGE_CHANNELS, EVALUATIONS } from "@/lib/data/constants"
 
 export function ProcessingPanel({ op }: { op: Operation }) {
-  const { responders } = useStore()
-
   const [mainClass, setMainClass] = useState(op.mainClass ?? "")
   const [subClass, setSubClass] = useState(op.subClass ?? "")
   const [sensitivity, setSensitivity] = useState(op.sensitivity ?? "")
@@ -141,25 +137,12 @@ export function ProcessingPanel({ op }: { op: Operation }) {
               />
             )}
 
-            <Field label="جهة الرد / المعالج">
-              <Select
-                value={responder || undefined}
-                onValueChange={(value) => setResponder(value ?? "")}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="اختر المعالج" />
-                </SelectTrigger>
-                <SelectContent>
-                  {responders
-                    .filter((r) => r.active)
-                    .map((r) => (
-                      <SelectItem key={r.id} value={r.name}>
-                        {r.name}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </Field>
+            <TextField
+              label="جهة الرد / المعالج"
+              value={responder}
+              onChange={setResponder}
+              placeholder="اكتب اسم المعالج أو الجهة"
+            />
 
             <SelectField
               label="الحالة"
