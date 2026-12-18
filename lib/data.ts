@@ -128,6 +128,7 @@ export interface CreateComplaintInput {
   channel?: string
   minuteId?: string | null
   projectId?: string | null
+  branch?: string
 }
 
 export async function createComplaint(
@@ -155,6 +156,7 @@ export async function createComplaint(
         description: input.description,
         primaryCategory: input.category,
         boxMinuteId: input.minuteId ?? null,
+        ...(input.branch ? { branch: input.branch } : {}),
       },
       include: complaintInclude,
     })
