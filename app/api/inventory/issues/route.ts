@@ -6,6 +6,11 @@ import { BRANCHES, COMPLAINTS_MANAGER_ROLE } from "@/lib/data/constants"
 
 export const runtime = "nodejs"
 
+function canonicalBranch(branch: string) {
+  const configured = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
+  return configured?.key || branch
+}
+
 function branchNames(branch: string) {
   const configured = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
   return configured ? [configured.key, configured.name] : [branch]
@@ -27,7 +32,7 @@ export async function POST(request: Request) {
   const notes = typeof payload.notes === "string" ? payload.notes.trim().slice(0, 2000) : ""
   const projectNumber = typeof payload.projectNumber === "string" ? payload.projectNumber.trim().slice(0, 100) : ""
   const quantity = typeof payload.quantity === "number" ? payload.quantity : Number(payload.quantity)
-  const branch = isSystemAdministrator(user) && typeof payload.branch === "string" ? payload.branch.trim().slice(0, 100) : (user.branch || "")
+  const branch = canonicalBranch(isSystemAdministrator(user) && typeof payload.branch === "string" ? payload.branch.trim().slice(0, 100) : (user.branch || ""))
   if (!branch || !itemName || !unit || !recipient || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) {
     return NextResponse.json({ error: "أدخل الفرع والصنف والوحدة والمستلم وكمية صحيحة موجبة." }, { status: 422 })
   }
