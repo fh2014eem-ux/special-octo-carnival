@@ -84,9 +84,9 @@ Observed workbook structure: 33 worksheets. The three reference worksheets conta
 
 The project reference worksheet has 111 columns. The previous import parser preserved only a subset of those columns. The import implementation has now been extended to preserve every non-empty source column in a `sourceColumns` JSON object, and the authenticated reference-data response exposes that detail map to the UI. The project picker now displays all non-empty imported project fields in an expandable details section.
 
-The reference-import endpoint has also been extended to accept `kind=categories`, parse the three approved classification columns, de-duplicate identical triples, and upsert them into `chm_reference_categories`. This change is subject to the current branch CI run and has not yet been exercised through HTTP.
+The classification worksheet was inspected for comparison only. The approved classification source remains the reviewed Word reference, so this Excel sheet is not treated as an import source and the reference-import endpoint intentionally continues to accept only `locations` and `projects`.
 
-**No reference rows have been imported or replaced as part of this workbook inspection.** Existing active category count on the isolated Neon runtime branch was 191, which differs from the 158 unique triples in this saved workbook snapshot. This must be reconciled against the authoritative Word classification source and the current Drive workbook before any real import, because a full replacement could deactivate valid categories.
+**No reference rows have been imported or replaced as part of this workbook inspection.** Existing active category count on the isolated Neon runtime branch was 191, which differs from the 158 unique triples in this saved workbook snapshot. This reinforces the need to preserve the authoritative Word source and not replace active categories using this workbook.
 
 ## Release decision
 
