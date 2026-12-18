@@ -1,4 +1,24 @@
 -- CHM-SFD normalized operation referrals and respondents.
+-- Ensure the operation attachment table exists on older test branches.
+-- Newer branches already have this table; IF NOT EXISTS preserves their records.
+CREATE TABLE IF NOT EXISTS "ComplaintOperationAttachment" (
+  "id" TEXT NOT NULL,
+  "operationId" TEXT NOT NULL,
+  "stage" TEXT NOT NULL,
+  "fileName" TEXT NOT NULL,
+  "mimeType" TEXT NOT NULL,
+  "fileSize" INTEGER NOT NULL,
+  "fileContent" BYTEA NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "ComplaintOperationAttachment_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "ComplaintOperationAttachment_operationId_fkey"
+    FOREIGN KEY ("operationId") REFERENCES "ComplaintOperation"("id")
+    ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS "ComplaintOperationAttachment_operationId_idx"
+  ON "ComplaintOperationAttachment"("operationId");
+
 -- Safe additive migration: preserves existing additionalData and attachment records.
 -- Apply only to a disposable/local test database after review; do not run on production.
 
