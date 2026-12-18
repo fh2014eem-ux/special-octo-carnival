@@ -91,6 +91,7 @@ interface FieldFormContentProps {
   setMinutesBookNotes: (val: string) => void
   setCurrentView: (view: "dashboard" | "form") => void
   handleFinalSave: () => void
+  isSaving: boolean
   awarenessDescription: string
   setAwarenessDescription: (val: string) => void
   activitySubject: string
@@ -164,7 +165,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
     hasMinutesBook, setHasMinutesBook, noMinutesBookReason, setNoMinutesBookReason,
     receiverName, setReceiverName, receiverRole, setReceiverRole,
     receiverPhone, setReceiverPhone, minutesBookNotes, setMinutesBookNotes,
-    setCurrentView, handleFinalSave
+    setCurrentView, handleFinalSave, isSaving
   } = props
 
   return (
@@ -875,8 +876,8 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                 <Button onClick={() => setCurrentView("dashboard")} variant="outline" className="text-xs">
                   إلغاء
                 </Button>
-                <Button onClick={handleFinalSave} className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-8 py-2.5 text-xs rounded-xl shadow-md">
-                  حفظ التقرير الميداني (محلياً) ✓
+                <Button onClick={handleFinalSave} disabled={isSaving} className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-8 py-2.5 text-xs rounded-xl shadow-md">
+                  {isSaving ? "جارٍ الحفظ المركزي..." : "حفظ التقرير الميداني مركزياً ✓"}
                 </Button>
               </div>
             </CardContent>
