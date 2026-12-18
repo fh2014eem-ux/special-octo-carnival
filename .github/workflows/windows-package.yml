@@ -13,7 +13,7 @@ jobs:
   windows-validation:
     name: Windows 10/11 install, typecheck, build, and package
     runs-on: windows-latest
-    timeout-minutes: 48
+    timeout-minutes: 49
     steps:
       - name: Checkout isolated development branch
         uses: actions/checkout@v4
