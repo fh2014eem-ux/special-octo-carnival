@@ -125,37 +125,38 @@ The repository currently has four dated incremental migration folders and no ini
 The source revision passes CI build/static checks, but the application is **not yet release-ready**. Remaining blockers include legacy Store consumers, HTTP/runtime authorization testing, official migration-path validation, current Excel reconciliation/import, and a successful local Windows run. No final ZIP or Vercel deployment should be produced until these blockers are cleared.
 
 
-## Legacy Store consumer inventory — 18 December 2026
 
-The successful workflow run `50246506428` executed `pnpm run audit:store-consumers` and reported 18 source references. These are references, not 18 distinct active user journeys; four are duplicated under the nested `components/components/` tree.
+## Legacy Store consumer inventory — updated 18 December 2026
+
+The workflow audit in run `50247168289` completed the Store scan successfully and reported **16 source references**. The same run then stopped at TypeScript check because the new alerts page contained an unused overly broad string type; that type issue was corrected in commit `86622b4897919e191d858415a6ccd9290e24b941`. The corrected commit's workflow result is pending.
 
 | Source path | Store usage | Migration classification |
 |---|---|---|
-| `components/main-dashboard-page.tsx` | `isAdmin` only | Dashboard data already comes from authenticated `GET /api/complaints`; retain identity/role bridge temporarily, then replace with server-provided shell context. |
-| `app/(main)/alerts/page.tsx` | `scopedOperations` | Migrated in commit `8571f7476a39e412db6bd497681c999a80db9d5a` to authenticated `GET /api/complaints`; added loading/error states so API failure is not presented as zero alerts. |
-| `components/operations/operation-form.tsx` | `addOperation`, `branchName` | Legacy form writes only to browser Store. Do not confuse it with active `app/(main)/operations/new/page.tsx`, which posts through the authenticated multipart `POST /api/operations` route. Confirm imports/routes before removal. |
-| `components/operations/processing-panel.tsx` | `responders` | The processing and closure mutations already call `PATCH /api/operations/[id]`; only the responder options still come from Store. Replace with a branch-scoped authenticated reference endpoint. |
-| `components/app-shell.tsx` | `isAdmin`, `currentUser`, `logout`, `ready`, `branchName` | Authentication/session and navigation bridge. It currently derives identity from Better Auth session via StoreProvider; do not remove until the shell consumes an equivalent server-authenticated context. |
-| `components/login-screen.tsx` | `login` | Login delegates to Better Auth username sign-in through StoreProvider. Keep until login UI is moved directly to the approved auth client/server flow. |
-| `components/components/app-shell.tsx` | Same shell identity fields | Nested duplicate tree; code-search found no direct import path references at audit time. Treat as candidate legacy duplicate, not safe to delete until complete route/import graph check. |
-| `components/components/login-screen.tsx` | `login` | Nested duplicate; no direct import path references found by code search at audit time. |
-| `components/components/operations/operation-form.tsx` | `addOperation`, `branchName` | Nested legacy form; no direct import path references found by code search at audit time. |
-| `components/components/operations/processing-panel.tsx` | `updateOperation`, `responders` | Nested legacy panel; no direct import path references found by code search at audit time. |
-| `lib/store-context.tsx` | Provider and hook implementation | Still seeds operational collections, hydrates/persists `sfd-complaints-v1` localStorage, and exposes local-only mutation actions. Do not remove until all consumers are migrated. |
-| `lib/store.ts`, `lib/store.tsx` | Re-exports | Compatibility aliases; remove only after all imports are migrated. |
+| `components/app-shell.tsx` | `isAdmin`, `currentUser`, `logout`, `ready`, `branchName` | Better Auth session/identity bridge for navigation and shell. Do not remove until replaced with an equivalent authenticated session context. |
+| `components/login-screen.tsx` | `login` | Delegates username sign-in to Better Auth through StoreProvider; keep until the login UI is moved directly to the approved auth client. |
+| `components/complaints/login-screen.tsx` | `login` | Additional login component using the same Better Auth bridge; confirm whether it is mounted or legacy before cleanup. |
+| `components/main-dashboard-page.tsx` | `isAdmin` only | Dashboard records and metrics load from authenticated `GET /api/complaints`; Store use is only for role-based description. |
+| `components/operations/operation-form.tsx` | `addOperation`, `branchName` | Legacy form mutates only in-memory Store. Active route `app/(main)/operations/new/page.tsx` instead uses authenticated reference APIs and multipart `POST /api/operations`. |
+| `components/components/app-shell.tsx` | Shell identity/session fields | Nested duplicate tree. Candidate for quarantine only after route/import graph verification. |
+| `components/components/login-screen.tsx` | `login` | Nested duplicate; candidate for quarantine after route/import graph verification. |
+| `components/components/operations/operation-form.tsx` | `addOperation`, `branchName` | Nested legacy form; candidate for quarantine after route/import graph verification. |
+| `components/components/operations/processing-panel.tsx` | `updateOperation`, `responders` | Nested legacy panel; candidate for quarantine after route/import graph verification. |
+| `lib/store-context.tsx` | Provider and hook implementation | Operational collections now initialize empty; seed hydration and operational `localStorage` persistence have been removed. Legacy mutation methods still update only in-memory React state and must not be used as authoritative writes. |
+| `lib/store.ts`, `lib/store.tsx` | Re-export aliases | Remove only after all imports are migrated. |
 
-### Verified follow-up change
+### Verified follow-up changes
 
-- `app/(main)/alerts/page.tsx` now loads records from the authenticated, branch-scoped complaints API instead of the browser Store.
-- The alert view uses API statuses (`NEW`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`, `REJECTED`) and reports request failures explicitly.
-- The active new-operation page is `app/(main)/operations/new/page.tsx`; it already uses authenticated reference-data requests and `POST /api/operations`. The similarly named legacy component under `components/operations/` is not the active route's form.
-- Code search returned 0 direct references to the nested `components/components/` path at this audit point. This is evidence for further cleanup review, not authorization to delete them.
-- GitHub Actions run `50247036331` was queued after the alerts migration commit; its build and typecheck outcome must be checked before considering the change validated.
+- `app/(main)/alerts/page.tsx` now reads branch-scoped records from authenticated `GET /api/complaints`, not `scopedOperations` from Store. It has explicit loading and error states.
+- `components/operations/processing-panel.tsx` no longer reads the seeded responder list from Store; it currently accepts the responder/handler name as free text. This is transitional and does not yet provide a centrally managed responder directory.
+- `lib/store-context.tsx` no longer imports seed datasets, hydrates operational browser storage, or persists operational collections to `sfd-complaints-v1`. Its remaining local mutation methods are compatibility remnants, not database operations.
+- The active new-operation route is `app/(main)/operations/new/page.tsx`; it uses authenticated reference-data requests and `POST /api/operations`. The component at `components/operations/operation-form.tsx` is a legacy in-memory form.
+- The latest audit found no Store use in the alerts page or active processing panel; the 16 references are concentrated in session/login bridges, one legacy form, nested duplicate components, and Store exports/implementation.
 
 ### Next migration order
 
-1. Resolve the responder lookup contract and move the processing panel's options to a branch-scoped API.
-2. Confirm route/import graph and remove or quarantine duplicate nested components only after no runtime imports remain.
-3. Migrate shell identity/role reads off StoreProvider while retaining Better Auth session enforcement.
-4. Remove legacy operation-form and mutation consumers after confirming they are unused or replacing any active caller.
-5. Only then remove operational seed/localStorage persistence from StoreProvider; keep localStorage for non-sensitive UI preferences only.
+1. Confirm the route/import graph for duplicate login/shell/operations components, then quarantine only proven-unused duplicates.
+2. Replace shell role and branch reads with an authenticated session context while retaining Better Auth session enforcement.
+3. Replace remaining legacy form actions with the API contract if any active route still uses them; otherwise quarantine the component.
+4. Remove Store mutation methods and aliases after the final import is migrated.
+5. Add valid-session and cross-branch HTTP integration tests; the existing smoke checks currently prove unauthenticated denial, not successful authorized workflows.
+6. Keep the clean Prisma migration baseline, live Excel reconciliation, and local Windows validation as release blockers.
