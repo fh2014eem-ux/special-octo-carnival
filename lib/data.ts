@@ -50,7 +50,7 @@ function fromOperation(row: any): Complaint {
     referenceNo: row.operationNumber,
     title: row.subject,
     description: row.description,
-    category: row.primaryCategory || row.type || "COMPLAINT",
+    category: row.type || "شكوى",
     priority: row.priority as ComplaintPriority,
     status: row.status as ComplaintStatus,
     channel: row.channel,
