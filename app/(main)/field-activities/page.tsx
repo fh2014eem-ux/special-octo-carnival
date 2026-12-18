@@ -37,8 +37,16 @@ interface AwarenessSession {
   females: number
 }
 
+function createAwarenessRequestKey() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `awareness-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
 export default function FieldManagementPage() {
   const [currentView, setCurrentView] = useState<"dashboard" | "form">("dashboard")
+  const [isSaving, setIsSaving] = useState(false)
+  const [requestKey, setRequestKey] = useState(createAwarenessRequestKey)
   const [draftRestored, setDraftRestored] = useState(false)
   const [awarenessMode, setAwarenessMode] = useState<"أساسية" | "تكرار">("أساسية")
   const [projectType, setProjectType] = useState<"ميداني" | "تدريبي" | "أخرى">("ميداني")
@@ -220,14 +228,16 @@ export default function FieldManagementPage() {
   const handleQuickSave = () => saveDraftToBrowser()
 
   const handleFinalSave = async () => {
+    if (isSaving) return
     if (!selectedProject?.id || !searchNo.trim()) {
       toast.error("اختر مشروعاً معتمداً قبل حفظ تقرير التوعية.")
       return
     }
+    setIsSaving(true)
     try {
       const payload = {
         ...buildFieldPayload(),
-        requestKey: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `awareness-${Date.now()}`,
+        requestKey,
       }
       const response = await fetch("/api/field-awareness", {
         method: "POST",
@@ -247,10 +257,13 @@ export default function FieldManagementPage() {
           awarenessType: String(item.awarenessType || ""),
         })))
       }
+      setRequestKey(createAwarenessRequestKey())
       toast.success(`تم حفظ تقرير التوعية مركزياً. رقم السجل: ${result.item?.id || "تم التأكيد"}`)
       setCurrentView("dashboard")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر حفظ التقرير مركزياً. بقيت المسودة محفوظة على هذا المتصفح.")
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -366,7 +379,7 @@ export default function FieldManagementPage() {
     boardCount, setBoardCount, boardLocation, setBoardLocation, boardReason, setBoardReason,
     hasMinutesBook, setHasMinutesBook, noMinutesBookReason, setNoMinutesBookReason,
     receiverName, setReceiverName, receiverRole, setReceiverRole, receiverPhone, setReceiverPhone,
-    minutesBookNotes, setMinutesBookNotes, setCurrentView, handleFinalSave,
+    minutesBookNotes, setMinutesBookNotes, setCurrentView, handleFinalSave, isSaving,
   }
 
   const filteredProjectsList = projectsList.map(project => {
