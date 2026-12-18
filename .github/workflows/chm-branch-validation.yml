@@ -77,6 +77,9 @@ jobs:
       - name: Verify API route authentication guards
         run: pnpm run verify:api-security
 
+      - name: Audit legacy Store consumers
+        run: pnpm run audit:store-consumers
+
       - name: TypeScript check
         run: pnpm run typecheck
 
