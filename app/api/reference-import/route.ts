@@ -125,12 +125,18 @@ function parseProjects(headers: string[], rows: unknown[][]) {
   let emptyRows = 0
   const duplicateNumbers: string[] = []
   const invalidRows: number[] = []
+  let nonEmptyProjectRows = 0
+  let branchLikeArabicNameValues = 0
+  let populatedBranchColumn = 0
 
   rows.forEach((row, index) => {
     if (isEmptyRow(row)) { emptyRows++; return }
     const number = getCell(row, columns.number)
     const name = getCell(row, columns.name)
     const arabicName = getCell(row, columns.arabicName)
+    nonEmptyProjectRows++
+    if (/^فرع\\s+/u.test(arabicName)) branchLikeArabicNameValues++
+    if (getCell(row, columns.branch)) populatedBranchColumn++
     if (!number || (!name && !arabicName)) { invalidRows.push(index + 2); return }
     if (unique.has(number)) { duplicateNumbers.push(number); return }
     const sourceColumns = headers.reduce<Record<string, string>>((result, header, column) => {
@@ -159,6 +165,13 @@ function parseProjects(headers: string[], rows: unknown[][]) {
     })
   })
 
+  if (
+    nonEmptyProjectRows >= 5 &&
+    branchLikeArabicNameValues >= Math.ceil(nonEmptyProjectRows * 0.7) &&
+    populatedBranchColumn < Math.ceil(nonEmptyProjectRows * 0.2)
+  ) {
+    throw new Error("تعارض محتمل في عناوين ملف المشاريع: عمود «اسم المشروع بالعربي» يحتوي في معظم صفوفه على أسماء فروع، بينما عمود «الفرع» شبه فارغ. أوقف النظام الاستيراد لحماية أسماء المشاريع وبياناتها. يرجى تصحيح صف العناوين أو اختيار نسخة Excel المطابقة قبل إعادة المحاولة.")
+  }
   if (invalidRows.length) throw new Error(`توجد صفوف مشاريع بلا رقم أو اسم مشروع: ${invalidRows.slice(0, 10).join("، ")}.`)
   if (duplicateNumbers.length) throw new Error(`أرقام مشاريع مكررة: ${[...new Set(duplicateNumbers)].slice(0, 10).join("، ")}.`)
   if (!unique.size) throw new Error("لم يعثر النظام على مشاريع صالحة للاستيراد.")
