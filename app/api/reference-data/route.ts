@@ -7,12 +7,18 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 function branchConfig(branch: string) {
-  return BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
+  const aliases: Record<string, keyof typeof BRANCHES> = {
+    "فرع حضرموت": "Mukalla",
+  }
+  const canonicalKey = aliases[branch]
+  return (canonicalKey ? BRANCHES[canonicalKey] : undefined) ||
+    BRANCHES[branch as keyof typeof BRANCHES] ||
+    Object.values(BRANCHES).find(item => item.name === branch)
 }
 
 function branchNames(branch: string) {
   const configured = branchConfig(branch)
-  return configured ? [configured.key, configured.name] : [branch]
+  return configured ? Array.from(new Set([branch, configured.key, configured.name])) : [branch]
 }
 
 export async function GET(request: Request) {
