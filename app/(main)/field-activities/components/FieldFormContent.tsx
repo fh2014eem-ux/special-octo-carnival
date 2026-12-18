@@ -869,8 +869,9 @@ export default function FieldFormContent(props: FieldFormContentProps) {
           <Card className="border bg-white shadow-sm">
             <CardContent className="p-4 flex flex-col md:flex-row items-center justify-between gap-3">
               <div className="w-full md:w-auto flex-1">
-                <label className="block font-bold text-slate-800 mb-1">📎 إرفاق استمارة / تقرير التوعية (PDF / Word):</label>
-                <Input type="file" accept=".pdf, .doc, .docx" className="text-xs bg-white w-full" />
+                <label className="block font-bold text-slate-800 mb-1">📎 مرفق استمارة / تقرير التوعية (PDF / Word):</label>
+                <Input type="file" accept=".pdf, .doc, .docx" disabled className="text-xs bg-slate-100 w-full" />
+                <p className="mt-1 text-[11px] text-amber-700">رفع المرفقات غير مفعّل في هذه المرحلة؛ لن يتم إرسال أي ملف أو اعتباره محفوظاً.</p>
               </div>
               <div className="pt-2 md:pt-6 flex gap-2">
                 <Button onClick={() => setCurrentView("dashboard")} variant="outline" className="text-xs">
