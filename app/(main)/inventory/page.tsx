@@ -28,6 +28,7 @@ export default function InventoryPage() {
   const [data, setData] = useState<InventoryData>(EMPTY)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [stockSaving, setStockSaving] = useState(false)
   const [itemName, setItemName] = useState("")
   const [unit, setUnit] = useState("")
   const [quantity, setQuantity] = useState("")
@@ -98,8 +99,10 @@ export default function InventoryPage() {
   }
 
   async function issueStock() {
+    if (stockSaving) return
     const parsed = Number(issueQuantity)
     if ((data.canChooseBranch && !issueBranch.trim()) || !issueItemName.trim() || !issueUnit.trim() || !issueRecipient.trim() || !selectedIssueProject || selectedIssueProject.id !== issueProjectNumber.trim() || !Number.isSafeInteger(parsed) || parsed < 1) { toast.error("اختر المشروع المعتمد وأدخل الصنف والوحدة والمستلم وكمية صحيحة موجبة."); return }
+    setStockSaving(true)
     try {
       const response = await fetch("/api/inventory/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemName: issueItemName, unit: issueUnit, quantity: parsed, recipient: issueRecipient, projectNumber: selectedIssueProject.id, notes: issueNotes, ...(data.canChooseBranch ? { branch: issueBranch } : {}) }) })
       const result = await response.json()
@@ -107,14 +110,20 @@ export default function InventoryPage() {
       toast.success(result.message || "تم الصرف.")
       setIssueBranch(""); setIssueItemName(""); setIssueUnit(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setSelectedIssueProject(null); setIssueNotes("")
       await refresh()
-    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر صرف المواد.") }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر صرف المواد.")
+    } finally {
+      setStockSaving(false)
+    }
   }
 
   async function adminStockAction(action: "return" | "adjustment", direction?: "INCREASE" | "DECREASE") {
+    if (stockSaving) return
     const parsed = Number(adminQuantity)
     if (!adminBranch.trim() || !adminItemName.trim() || !adminUnit.trim() || !adminReason.trim() || !Number.isSafeInteger(parsed) || parsed < 1 || (action === "return" && !adminParty.trim())) { toast.error("أكمل بيانات الفرع والصنف والوحدة والكمية والسبب والجهة المعيدة عند الإرجاع."); return }
     const endpoint = action === "return" ? "/api/inventory/returns" : "/api/inventory/adjustments"
     const payload = action === "return" ? { branch: adminBranch, itemName: adminItemName, unit: adminUnit, quantity: parsed, fromTo: adminParty, notes: adminReason } : { branch: adminBranch, itemName: adminItemName, unit: adminUnit, quantity: parsed, direction, reason: adminReason }
+    setStockSaving(true)
     try {
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
       const result = await response.json()
@@ -122,7 +131,11 @@ export default function InventoryPage() {
       toast.success(result.message || "تم تحديث المخزون.")
       setAdminQuantity(""); setAdminParty(""); setAdminReason("")
       await refresh()
-    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر تنفيذ العملية.") }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر تنفيذ العملية.")
+    } finally {
+      setStockSaving(false)
+    }
   }
 
   async function createRequest() {
@@ -196,7 +209,7 @@ export default function InventoryPage() {
             />
           </div>
           <label className="space-y-1 text-sm"><span>ملاحظات</span><Input value={issueNotes} onChange={e => setIssueNotes(e.target.value)} /></label>
-          <div className="md:col-span-2"><Button onClick={() => void issueStock()}>تنفيذ الصرف وتحديث الرصيد</Button></div>
+          <div className="md:col-span-2"><Button onClick={() => void issueStock()} disabled={stockSaving}>{stockSaving ? "جارٍ تنفيذ الحركة..." : "تنفيذ الصرف وتحديث الرصيد"}</Button></div>
         </CardContent>
       </Card>}
 
@@ -209,7 +222,7 @@ export default function InventoryPage() {
           <label className="space-y-1 text-sm"><span>الكمية الصحيحة *</span><Input type="number" min={1} step={1} value={adminQuantity} onChange={e => setAdminQuantity(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>الجهة المعيدة (للإرجاع)</span><Input value={adminParty} onChange={e => setAdminParty(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>سبب الإرجاع / التسوية *</span><Input value={adminReason} onChange={e => setAdminReason(e.target.value)} /></label>
-          <div className="md:col-span-2 flex flex-wrap gap-2"><Button variant="outline" onClick={() => void adminStockAction("return")}>تسجيل إرجاع</Button><Button onClick={() => void adminStockAction("adjustment", "INCREASE")}>تسوية بالزيادة</Button><Button variant="destructive" onClick={() => void adminStockAction("adjustment", "DECREASE")}>تسوية بالنقص</Button></div>
+          <div className="md:col-span-2 flex flex-wrap gap-2"><Button variant="outline" onClick={() => void adminStockAction("return")} disabled={stockSaving}>تسجيل إرجاع</Button><Button onClick={() => void adminStockAction("adjustment", "INCREASE")} disabled={stockSaving}>تسوية بالزيادة</Button><Button variant="destructive" onClick={() => void adminStockAction("adjustment", "DECREASE")} disabled={stockSaving}>تسوية بالنقص</Button></div>
         </CardContent>
       </Card>}
 
