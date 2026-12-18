@@ -138,6 +138,11 @@ function parseProjects(headers: string[], rows: unknown[][]) {
     const arabicName = getCell(row, columns.arabicName)
     if (!number || (!name && !arabicName)) { invalidRows.push(index + 2); return }
     if (unique.has(number)) { duplicateNumbers.push(number); return }
+    const sourceColumns = headers.reduce<Record<string, string>>((result, header, column) => {
+      const key = clean(header, 150)
+      if (key) result[key] = getCell(row, column)
+      return result
+    }, {})
     const data = {
       arabicName, sourceName: name, funder: getCell(row, columns.funder),
       officer: getCell(row, columns.officer), sectorMain: getCell(row, columns.sectorMain),
@@ -149,6 +154,7 @@ function parseProjects(headers: string[], rows: unknown[][]) {
       directorate: getCell(row, columns.directorate), sector: getCell(row, columns.sector) || getCell(row, columns.sectorMain),
       siteHandoverDate: getCell(row, columns.siteHandoverDate), signatureDate: getCell(row, columns.signatureDate),
       financialProgress: getCell(row, columns.financialProgress), physicalProgress: getCell(row, columns.physicalProgress),
+      sourceColumns,
     }
     unique.set(number, {
       project_number: number,
