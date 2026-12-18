@@ -63,9 +63,14 @@ export default function InventoryPage() {
 
   useEffect(() => { void refresh() }, [refresh])
 
-  async function decideRequest(id: string, decision: "APPROVE" | "REJECT") {
+  async function decideRequest(id: string, decision: "APPROVE" | "REJECT", requestedQuantity?: number) {
+    const approvedQuantity = decision === "APPROVE" ? Number(approvedQuantities[id] ?? requestedQuantity) : undefined
+    if (decision === "APPROVE" && (!Number.isSafeInteger(approvedQuantity) || !requestedQuantity || approvedQuantity! < 1 || approvedQuantity! > requestedQuantity)) {
+      toast.error("الكمية المعتمدة يجب أن تكون عدداً صحيحاً من 1 إلى الكمية المطلوبة.")
+      return
+    }
     try {
-      const response = await fetch(`/api/inventory/requests/${id}/decision`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision }) })
+      const response = await fetch(`/api/inventory/requests/${id}/decision`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision, ...(decision === "APPROVE" ? { approvedQuantity } : {}) }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "تعذرت معالجة الطلب.")
       toast.success(result.message || "تم تحديث حالة الطلب.")
