@@ -133,7 +133,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [data, ready])
 
-  const isAdmin = currentUser?.role === "مدير النظام" || currentUser?.branch === "الإدارة العامة"
+  const isAdmin = currentUser?.role === "مدير النظام"
 
   const branchName = currentUser?.branch ?? ""
 
