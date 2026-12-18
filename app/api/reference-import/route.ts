@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto"
+import { timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
 import * as XLSX from "xlsx"
 import { prisma } from "@/lib/prisma"
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024
-type ReferenceKind = "locations" | "projects"
+type ReferenceKind = "locations" | "projects" | "categories"
 
 function safeEqual(left: string, right: string) {
   const a = Buffer.from(left)
@@ -51,6 +51,11 @@ function isExpectedHeaderRow(headers: string[], kind: ReferenceKind) {
       columnIndex(headers, ["العزلة", "العزله"]) >= 0 &&
       columnIndex(headers, ["القرية/الحي", "القرية", "الحي"]) >= 0
   }
+  if (kind === "categories") {
+    return columnIndex(headers, ["التصنيف الرئيسي"]) >= 0 &&
+      columnIndex(headers, ["التصنيف الفرعي"]) >= 0 &&
+      columnIndex(headers, ["التصنيف الفرعي الثاني", "التصنيف الفرعي الثانوي"]) >= 0
+  }
   return columnIndex(headers, ["رقم المشروع", "رقم_المشروع"]) >= 0 &&
     (columnIndex(headers, ["اسم المشروع", "اسم المشروع بالانجليزي", "اسم المشروع بالإنجليزية"]) >= 0 ||
      columnIndex(headers, ["اسم المشروع بالعربي", "اسم المشروع باللغة العربية"]) >= 0)
@@ -80,9 +85,8 @@ function parseLocations(headers: string[], rows: unknown[][]) {
     const village = getCell(row, columns.village)
     if (!governorate || !directorate) { invalidRows.push(index + 2); return }
     const identity = [governorate, directorate, subDistrict, village].join("\u001f")
-    const key = createHash("sha256").update(identity).digest("hex")
-    if (unique.has(key)) { duplicateRows++; return }
-    unique.set(key, { location_key: key, governorate, directorate, sub_district: subDistrict, village })
+    if (unique.has(identity)) { duplicateRows++; return }
+    unique.set(identity, { location_key: identity, governorate, directorate, sub_district: subDistrict, village })
   })
 
   if (invalidRows.length) throw new Error(`توجد صفوف مواقع بلا محافظة أو مديرية: ${invalidRows.slice(0, 10).join("، ")}.`)
@@ -90,6 +94,33 @@ function parseLocations(headers: string[], rows: unknown[][]) {
   return { records: [...unique.values()], emptyRows, duplicateRows }
 }
 
+function parseCategories(headers: string[], rows: unknown[][]) {
+  const columns = {
+    primary: columnIndex(headers, ["التصنيف الرئيسي"]),
+    sub: columnIndex(headers, ["التصنيف الفرعي"]),
+    second: columnIndex(headers, ["التصنيف الفرعي الثاني", "التصنيف الفرعي الثانوي"]),
+  }
+  if (columns.primary < 0 || columns.sub < 0 || columns.second < 0) {
+    throw new Error("ملف التصنيفات يجب أن يحتوي على: التصنيف الرئيسي، التصنيف الفرعي، التصنيف الفرعي الثاني.")
+  }
+  const unique = new Map<string, { category_key: string; primary_category: string; sub_category: string; second_sub_category: string }>()
+  let emptyRows = 0
+  let duplicateRows = 0
+  const invalidRows: number[] = []
+  rows.forEach((row, index) => {
+    if (isEmptyRow(row)) { emptyRows++; return }
+    const primary = getCell(row, columns.primary)
+    const sub = getCell(row, columns.sub)
+    const second = getCell(row, columns.second)
+    if (!primary || !sub) { invalidRows.push(index + 2); return }
+    const identity = [primary, sub, second].join("\u001f")
+    if (unique.has(identity)) { duplicateRows++; return }
+    unique.set(identity, { category_key: identity, primary_category: primary, sub_category: sub, second_sub_category: second })
+  })
+  if (invalidRows.length) throw new Error(`توجد صفوف تصنيفات بلا تصنيف رئيسي أو فرعي: ${invalidRows.slice(0, 10).join("، ")}.`)
+  if (!unique.size) throw new Error("لم يعثر النظام على تصنيفات صالحة للاستيراد.")
+  return { records: [...unique.values()], emptyRows, duplicateRows }
+}
 function parseProjects(headers: string[], rows: unknown[][]) {
   const columns = {
     number: columnIndex(headers, ["رقم المشروع", "رقم_المشروع"]),
@@ -236,14 +267,18 @@ export async function POST(request: Request) {
       body = parsed as Record<string, unknown>
     }
     const kind = body.kind as ReferenceKind
-    if (kind !== "locations" && kind !== "projects") throw new Error("نوع المرجع يجب أن يكون locations أو projects.")
+    if (kind !== "locations" && kind !== "projects" && kind !== "categories") throw new Error("نوع المرجع يجب أن يكون locations أو projects أو categories.")
     const headers = Array.isArray(body.headers) ? body.headers.map(value => clean(value, 150)) : []
     const rows = Array.isArray(body.rows) ? body.rows.filter(Array.isArray) as unknown[][] : []
     if (!headers.length || !rows.length) throw new Error("لا توجد رؤوس أعمدة أو صفوف بيانات في دفعة المزامنة.")
 
     const sourceFileName = clean(body.sourceFileName, 180) || `${kind}.xlsx`
     const sourceFileId = clean(body.sourceFileId, 150)
-    const parsedData = kind === "locations" ? parseLocations(headers, rows) : parseProjects(headers, rows)
+    const parsedData = kind === "locations"
+      ? parseLocations(headers, rows)
+      : kind === "projects"
+        ? parseProjects(headers, rows)
+        : parseCategories(headers, rows)
     if (body.dryRun === true) {
       return NextResponse.json({
         success: true, dryRun: true, kind, sourceFileName,
@@ -270,7 +305,7 @@ export async function POST(request: Request) {
             sub_district = EXCLUDED.sub_district, village = EXCLUDED.village,
             active = true, updated_at = now()
         `
-      } else {
+      } else if (kind === "projects") {
         const records = parsedData.records as ReturnType<typeof parseProjects>["records"]
         await tx.$executeRaw`UPDATE chm_reference_projects SET active = false, updated_at = now() WHERE active = true`
         await tx.$executeRaw`
@@ -282,6 +317,19 @@ export async function POST(request: Request) {
           ON CONFLICT (project_number) DO UPDATE SET
             project_name = EXCLUDED.project_name, branch = EXCLUDED.branch,
             data = EXCLUDED.data, active = true, updated_at = now()
+        `
+      } else {
+        const records = parsedData.records as ReturnType<typeof parseCategories>["records"]
+        await tx.$executeRaw`UPDATE chm_reference_categories SET active = false, updated_at = now() WHERE active = true`
+        await tx.$executeRaw`
+          INSERT INTO chm_reference_categories (category_key, primary_category, sub_category, second_sub_category, active, updated_at)
+          SELECT r.category_key, r.primary_category, r.sub_category, r.second_sub_category, true, now()
+          FROM jsonb_to_recordset(${JSON.stringify(records)}::jsonb) AS r(
+            category_key text, primary_category text, sub_category text, second_sub_category text
+          )
+          ON CONFLICT (category_key) DO UPDATE SET
+            primary_category = EXCLUDED.primary_category, sub_category = EXCLUDED.sub_category,
+            second_sub_category = EXCLUDED.second_sub_category, active = true, updated_at = now()
         `
       }
 
