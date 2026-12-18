@@ -1,0 +1,77 @@
+# CHM-SFD Runtime and Data-Source Audit — 2026-12-18
+
+## Scope and safety
+
+- Repository: `fh2014eem-ux/special-octo-carnival`
+- Work branch: `chm-ui-implementation-pass1-2026-12-17`
+- Audited source revision: `7f2495297f34c36708c9ae0895831ca2d35d9bf1`
+- This audit is read-only apart from adding this document.
+- No production database, original Neon test branch, Vercel deployment, or `main` branch was changed.
+
+## Confirmed automated validation
+
+GitHub Actions run `50243957143` completed successfully on the audited revision. Its steps passed:
+1. Install locked dependencies.
+2. Validate Prisma schema.
+3. Generate Prisma Client.
+4. Static API route authentication-guard check.
+5. TypeScript check.
+6. Next.js production build.
+
+Run URL: https://github.com/fh2014eem-ux/special-octo-carnival/actions/runs/50243957143
+
+The API route guard script is a static source check; it is not a substitute for HTTP authorization tests against a running application.
+
+## Data-source findings
+
+### API-backed screens confirmed by source inspection
+
+The following pages call server API routes rather than using the legacy Store directly for their primary operations:
+
+| Screen | Observed server route |
+|---|---|
+| Operations list | `GET /api/complaints` |
+| New operation | `GET /api/reference-data`, `POST /api/operations` |
+| Field awareness | `GET/POST /api/field-awareness` |
+| Complaint boxes | `GET/POST /api/complaint-boxes` |
+| Inventory | `GET/POST /api/inventory` and dedicated decision/receive/issue routes |
+| Field monitoring | `GET/POST /api/field-monitoring` |
+| Users | `GET /api/users` |
+
+These source observations do not prove runtime success; HTTP tests are still required.
+
+### Legacy browser Store remains active
+
+`lib/store-context.tsx` still:
+- Initializes operational collections from `lib/data/seed`.
+- Hydrates them from `localStorage` key `sfd-complaints-v1`.
+- Persists the collections back to browser `localStorage`.
+- Implements legacy mutation actions by updating React state; those actions are not server API mutations in this provider.
+- Is still consumed by at least `components/main-dashboard-page.tsx`.
+
+This creates a split-source risk: API-backed screens can show current PostgreSQL data while Store-backed dashboard/legacy screens can show browser-local seed or stale data. The legacy Store must not be treated as an authoritative system-wide data source.
+
+The existing `scripts/verify-project.mjs` already emits a warning when it detects this persistence behavior. The warning is still valid and is not a build failure.
+
+## Important remaining work
+
+1. Inventory every remaining `useStore()` consumer and classify whether it is a live operational screen, dashboard summary, or obsolete/unused component.
+2. Replace live operational reads and writes with the corresponding authenticated API contracts; avoid a blind global replacement because the legacy Store's TypeScript models differ from Prisma/API DTOs.
+3. Rebuild dashboard KPIs and lists from authorized server endpoints or dedicated aggregate endpoints so the dashboard does not read seed/localStorage data.
+4. Only after consumers are migrated, remove operational localStorage persistence and seed fallback from the production path. Keep seed data strictly for isolated development/test fixtures.
+5. Add HTTP integration tests for unauthenticated, wrong-role, cross-branch, valid branch, administrator, and public intake behavior.
+6. Run migrations through a clean, disposable Neon test branch with Prisma's official migration mechanism. Do not replay DDL on the existing full-runtime test branch: its tables were created by direct SQL and are not recorded in `_prisma_migrations`.
+7. Read and dry-run both current Excel files, compare row counts and keys with reference tables, then import only after reconciliation. Google Drive connector was not available at the time of this audit.
+8. Complete local Windows validation with a local PostgreSQL instance and the supplied `verify:local` script.
+
+## Excel import safeguards
+
+The reference-import API supports manual multipart XLSX/CSV upload and a dry-run mode. It currently enforces a 4 MiB file/body limit. A successful dry run validates parsing and reports sample rows without modifying reference tables. Real import deactivates existing active rows before upserting the supplied records within a transaction. Therefore:
+- Run dry-run for both files first.
+- Verify the complete expected row set and duplicate/key handling.
+- Do not perform a real import until the files are read and reconciled.
+- The current two Drive files have not been read or imported in this environment.
+
+## Release decision
+
+The source revision passes CI build/static checks, but the application is **not yet release-ready**. Remaining blockers include legacy Store consumers, HTTP/runtime authorization testing, official migration-path validation, current Excel reconciliation/import, and a successful local Windows run. No final ZIP or Vercel deployment should be produced until these blockers are cleared.
