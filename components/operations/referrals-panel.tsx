@@ -166,6 +166,26 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
     }
   }
 
+  async function uploadAttachment(referral: Referral, file?: File) {
+    if (!file) return
+    const form = new FormData()
+    form.append("file", file)
+    setSaving(true)
+    try {
+      const response = await fetch(`/api/operations/${encodeURIComponent(operationId)}/referrals/${encodeURIComponent(referral.id)}/attachments`, {
+        method: "POST",
+        body: form,
+      })
+      const body = await response.json()
+      if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "تعذر رفع المرفق.")
+      await load()
+      toast.success("تم إرفاق المستند بالإحالة.")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر رفع المرفق.")
+    } finally {
+      setSaving(false)
+    }
+  }
   async function setRespondentActive(referral: Referral, respondent: Respondent) {
     try {
       const response = await fetch(`/api/operations/${encodeURIComponent(operationId)}/referrals/${encodeURIComponent(referral.id)}/respondents`, {
@@ -247,9 +267,33 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
                           <Button size="sm" onClick={() => updateResponse(referral)} disabled={saving || referral.status === "CANCELLED"}>حفظ الرد واعتماده</Button>
                         </div>
                       </div>
-                      {referral.attachments.length > 0 && (
-                        <div className="text-xs text-muted-foreground">المرفقات المرتبطة: {referral.attachments.map((file) => file.fileName).join("، ")}</div>
-                      )}
+                      <div className="space-y-2">
+                        <h4 className="text-sm font-semibold">مرفقات الإحالة</h4>
+                        <label className="inline-flex cursor-pointer items-center rounded-md border px-3 py-2 text-xs font-medium hover:bg-muted">
+                          إرفاق ملف PDF أو صورة
+                          <input
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                            className="sr-only"
+                            disabled={saving}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0]
+                              void uploadAttachment(referral, file)
+                              event.currentTarget.value = ""
+                            }}
+                          />
+                        </label>
+                        {referral.attachments.length > 0 ? (
+                          <div className="space-y-1">
+                            {referral.attachments.map((file) => (
+                              <div key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs">
+                                <span className="break-all">{file.fileName} · {(file.fileSize / 1024).toFixed(1)} كيلوبايت</span>
+                                <a className="font-semibold text-primary underline" href={`/api/operations/${encodeURIComponent(operationId)}/attachments/${encodeURIComponent(file.id)}`}>تنزيل</a>
+                              </div>
+                            ))}
+                          </div>
+                        ) : <p className="text-xs text-muted-foreground">لا توجد مرفقات لهذه الإحالة.</p>}
+                      </div>
                     </div>
                   )}
                 </div>
