@@ -2,12 +2,16 @@
 
 ## Authoritative uploaded sources
 
-The three independently maintained Excel workbooks supplied in this session were opened from the conversation uploads and matched byte-for-byte (SHA-256) to the three Library files. Their Drive URLs were also supplied by the user, but no live Google Drive connector action is available in this workspace: the Google Drive connector is disabled by the administrator. The attached and Library copies are therefore the inspected source snapshot; no claim is made that the current Drive files were fetched live.
+The three independently maintained Excel workbooks were downloaded from the user-supplied Google Sheets export URLs and inspected. Their exported bytes were compared with the conversation attachments using SHA-256; all three matched exactly. The same attachment copies had already matched their Library copies byte-for-byte. The Google Drive connector remains disabled by administrator policy, but the supplied spreadsheet export URLs were reachable for this controlled read and one-time import.
 
 - Projects workbook: `المشاريع المحدث.xlsx`; Library ID `libfile_10d8da07ab04819185a6c84663aa355d`.
 - Locations workbook: `المواقع المحدث.xlsx`; Library ID `libfile_029cfd7d524c819189ffe6d83e3b4911`.
 - Categories workbook: `التصنيفات المحدث.xlsx`; Library ID `libfile_2a1ab787693c81918c29b4d5afb93d6c`.
-- Drive IDs supplied (association to workbook not verified): `1wIeVt8SpSXHbXgn1PhSvOLh4J3VGdC4P`, `1U5-tAW-tMYow6xGZ-ooi_F-iFZXmWal8`, `1xjx9lfHMF4ziD5pQ4UTqcuJ90CHsOqIV`. The Google Drive connector search returned the connector as `DISABLED_BY_ADMIN`; no live file metadata was available to prove which ID maps to which workbook.
+- Verified Drive/Sheets export mapping (identified from the downloaded workbook contents and confirmed by SHA-256 against the attached copies):
+  - Projects: `1U5-tAW-tMYow6xGZ-ooi_F-iFZXmWal8`.
+  - Locations: `1wIeVt8SpSXHbXgn1PhSvOLh4J3VGdC4P`.
+  - Categories: `1xjx9lfHMF4ziD5pQ4UTqcuJ90CHsOqIV`.
+- SHA-256 values: projects `df26223aeb045b362a8bd2d097dc5c93d100d44cb5dbc67c93c2f8a097543fce`; locations `eb909b16312bbe38caea781fda5c5efc140c044ec746f1d546646e69e5a39577`; categories `04864e72452ca12f8c02af41b2bdd65975be23291e23af88e6ec9db71a1d41b6`.
 
 ## Inspected workbook facts
 
@@ -21,19 +25,26 @@ Projects source has 490 unique project numbers. The `فرع` values are distribu
 
 ## Existing reference data observed in Neon (read-only inspection)
 
-Project `chm-sfd-production` (`lively-term-37478992`) was inspected without writing to it. The default `main` branch was not modified.
+Project `chm-sfd-production` (`lively-term-37478992`) was inspected. All writes described below were confined to the dedicated test branch `chm-sfd-full-runtime-test-2026-12-18` (`br-divine-cell-bcsc3uph`). The default `main` branch and Vercel Production were not modified.
 
-- The test branch `chm-sfd-full-runtime-test-2026-12-18` currently has 508 project rows, 17,004 location rows, and 305 category rows.
-- The new projects workbook has 490 projects; the 18 rows not present in the new workbook will be marked inactive by the snapshot importer, not deleted.
-- The new categories workbook has 158 paths; 147 currently active legacy paths absent from this workbook will be marked inactive, not deleted.
-- The locations workbook has 17,014 source rows but 10 exact duplicate tuples; after deduplication it produces 17,004 unique records, matching the current test-branch row count. The existing test branch uses the same raw unit-separator composite key as the updated importer.
-- The production/default `main` branch currently has only 4 tables and older reference counts. It was read only; no changes were made.
+Before import, the test branch held 508 projects, 17,004 locations, and 305 categories. After the three successful snapshot imports, its verified active/inactive counts are:
+
+| Reference | Active after import | Inactive legacy rows | Total retained |
+|---|---:|---:|---:|
+| Projects | 490 | 18 | 508 |
+| Locations | 17,004 | 0 | 17,004 |
+| Categories | 158 | 147 | 305 |
+
+No rows were hard-deleted. The 18 legacy projects and 147 legacy category paths absent from the new source are retained with `active = false`. The 10 duplicate location tuples were deduplicated; the parent-level row `حضرموت / سيئون / عزلة الغرفة` remains valid and retained.
+
+The imported project distribution matches the source workbook: الإدارة العامة 39، إب 4، الحديدة 8، تعز 197، حضرموت 22، ذمار 33، صنعاء 34، عدن 122، عمران 31.
 
 ## Import implementation
 
 `POST /api/reference-import` now supports all three reference kinds: `projects`, `locations`, and `categories`.
 
-- XLSX/CSV upload is restricted to a system administrator; the service-secret path is available for a future authorized Drive automation.
+- XLSX/CSV upload is restricted to a system administrator; the service-secret path is available for an authorized one-time sync or future Drive automation.
+- A final review found and fixed a multipart validation oversight: `categories` was accepted by the JSON parser but rejected by the multipart upload guard. The guard now accepts all three reference kinds.
 - Every workbook is first parsed and validated in dry-run mode. The UI requires a second explicit click to commit the previewed file.
 - Project uniqueness uses `رقم المشروع`; all source columns are retained under `data.sourceColumns`.
 - Location uniqueness uses the existing composite key `المحافظة + المديرية + العزلة + القرية/الحي` separated by U+001F. This deliberately preserves the key format already present in Neon; it does not introduce a new SHA-256 key namespace.
@@ -43,20 +54,34 @@ Project `chm-sfd-production` (`lively-term-37478992`) was inspected without writ
 - Settings now provides independent dry-run and commit controls for projects, locations, and categories.
 - Each source workbook is below the existing 4 MiB upload limit in this inspected version (projects 263,682 bytes; locations 483,789 bytes; categories 16,798 bytes).
 
+## Actual test-branch import and verification
+
+The three Drive/Sheets exports passed API dry-run validation, then were imported independently into the isolated Neon test branch through `POST /api/reference-import`. The API returned HTTP 200 for each transaction:
+
+| Source | Received rows | Imported unique rows | Duplicates | Import audit ID |
+|---|---:|---:|---:|---|
+| `المشاريع.xlsx` | 490 | 490 | 0 | `da2a5fb3-8b53-408a-915d-a0004dfcaed1` |
+| `المواقع.xlsx` | 17,014 | 17,004 | 10 | `01a9abbb-0ed6-4237-88cf-1d29eb8ff3ef` |
+| `التصنيفات.xlsx` | 158 | 158 | 0 | `4b8a6f13-e6cf-4e25-ad1e-4c06dd5e81a1` |
+
+Post-import SQL verification confirmed the active/inactive counts in the table above, and confirmed the nine-branch project distribution. Import audit rows retain each source Drive ID. Synthetic dry-run tests also verified the three parsers; a real XLSX multipart dry-run for categories returned HTTP 200. A request without the service credential returned HTTP 403, confirming the route remains protected.
+
+The Drive connector is still disabled by administrator policy, so this was a controlled one-time download from the three supplied spreadsheet export URLs, not a scheduled/live connector sync. Automatic recurring Drive synchronization remains unconfigured.
+
 ## Important safety and remaining work
 
-- The three uploads and their Library copies have matching SHA-256 digests. The Drive IDs/URLs are recorded, but live Drive access is not currently available because the connector is disabled by administrator policy. Automatic scheduled Drive synchronization is not yet enabled.
-- No import was executed in Neon in this turn. The new import path must pass CI and then be exercised against the dedicated test branch with an administrator session before it is considered verified.
-- Do not run the import on the default `main` branch or Production Vercel environment. The test branch is the only allowed validation target in this phase.
-- Existing reference rows that disappear from the new source become inactive; review the counts (18 projects, 147 categories) before approving the Preview import.
-- Do not activate a scheduled Drive trigger until a successful manual dry-run, Preview import, row-count reconciliation, and hierarchical lookup tests have passed.
+- All database writes were restricted to `chm-sfd-full-runtime-test-2026-12-18`. Neon `main`, Vercel Production, and GitHub `main` were not changed.
+- Legacy rows absent from the current reference files were soft-deactivated only; no hard deletes were issued.
+- The temporary Preview sync credential and short-lived Vercel share link must be revoked/disabled after the one-time validation; do not retain a permanent service-secret bypass.
+- Before any production rollout, review the 18 inactive projects and 147 inactive category paths, run hierarchy lookup and application workflow tests, and obtain separate production approval.
+- Do not activate scheduled Drive synchronization until the connector/automation identity, file ownership, update cadence, error alerts, and rollback procedure are formally configured.
 
 ## Safe rollout
 
-1. CI must pass on the exact commit containing the import changes.
-2. Configure Preview-only `DATABASE_URL` and Better Auth secret to point to the dedicated Neon test branch.
-3. Sign in as a system administrator in Preview and run dry-run for each workbook separately.
-4. Review the expected counts and deactivation deltas before each commit.
-5. Commit each workbook independently; verify active counts and hierarchy lookups.
-6. Only after manual validation, implement and authorize Google Apps Script/Drive automation using the supplied Drive IDs and a Preview-only sync secret.
+1. CI passed on commit `3d840d9e850dda65ddb489f21b34fabff2ab7bfb`: install, Prisma schema/client, API guards, legacy Store audit, TypeScript, Next.js production build, and HTTP smoke checks.
+2. Vercel Preview was isolated with branch-scoped sensitive `DATABASE_URL`, `PRISMA_DATABASE_URL`, and `BETTER_AUTH_SECRET`, all targeting only `chm-ui-implementation-pass1-2026-12-17` and the dedicated Neon test branch.
+3. Dry-run and real test-branch imports completed for all three workbooks; post-import counts and audit records were reconciled.
+4. Vercel Preview build for the import fix reached `READY` on commit `3d840d9e850dda65ddb489f21b34fabff2ab7bfb`.
+5. Remaining: verify application workflows and hierarchical dropdowns against the imported references, perform local Windows install/run verification, and prepare the final local ZIP.
+6. Configure recurring Drive automation only after the connector or an approved service identity is available and tested.
 7. Keep Neon `main`, Vercel Production, and GitHub `main` unchanged until separate approval.
