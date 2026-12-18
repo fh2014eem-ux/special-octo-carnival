@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
-import { useStore } from "@/lib/store"
+import { useAuth } from "@/lib/auth-context"
 import { NAV_ITEMS } from "@/lib/nav"
 import { LoginScreen } from "@/components/login-screen"
 import { SYSTEM_NAME, OFFICIAL_NAME } from "@/lib/data/constants"
@@ -33,7 +33,7 @@ import { ShieldCheck, Menu, LogOut, UserCog } from "lucide-react"
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
-  const { isAdmin } = useStore()
+  const { isAdmin } = useAuth()
 
   const items = NAV_ITEMS.filter((i) => !i.adminOnly || isAdmin)
 
@@ -89,7 +89,7 @@ function SidebarHeader() {
 }
 
 function UserMenu() {
-  const { currentUser, logout } = useStore()
+  const { currentUser, logout } = useAuth()
 
   if (!currentUser) return null
 
@@ -156,7 +156,7 @@ function UserMenu() {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { ready, currentUser, branchName } = useStore()
+  const { ready, currentUser, branchName } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   if (!ready) {
@@ -171,16 +171,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-background">
-      {/* Sidebar - desktop */}
       <aside className="fixed inset-y-0 right-0 z-30 hidden w-72 flex-col border-l border-sidebar-border bg-sidebar lg:flex">
         <SidebarHeader />
-
         <ScrollArea className="flex-1 py-4">
           <NavLinks />
         </ScrollArea>
       </aside>
 
-      {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col lg:mr-72">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-3">
@@ -197,14 +194,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Button>
                 }
               />
-
               <SheetContent side="right" className="w-72 p-0">
-                <SheetTitle className="sr-only">
-                  القائمة الرئيسية
-                </SheetTitle>
-
+                <SheetTitle className="sr-only">القائمة الرئيسية</SheetTitle>
                 <SidebarHeader />
-
                 <ScrollArea className="h-[calc(100vh-4.5rem)] py-4">
                   <NavLinks onNavigate={() => setMobileOpen(false)} />
                 </ScrollArea>
@@ -212,10 +204,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Sheet>
 
             <div>
-              <p className="text-sm font-semibold sm:text-base">
-                {branchName}
-              </p>
-
+              <p className="text-sm font-semibold sm:text-base">{branchName}</p>
               <p className="text-xs text-muted-foreground">
                 مرحبًا بك في نظام الشكاوى
               </p>
@@ -225,9 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <UserMenu />
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">
-          {children}
-        </main>
+        <main className="flex-1 p-4 sm:p-6">{children}</main>
       </div>
     </div>
   )

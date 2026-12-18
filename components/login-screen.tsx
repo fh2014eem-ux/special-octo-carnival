@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useStore } from "@/lib/store"
+import { useAuth } from "@/lib/auth-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -10,7 +10,7 @@ import { OFFICIAL_NAME, SYSTEM_NAME } from "@/lib/data/constants"
 import { ShieldCheck, LogIn, Eye, EyeOff } from "lucide-react"
 
 export function LoginScreen() {
-  const { login } = useStore()
+  const { login } = useAuth()
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [show, setShow] = useState(false)

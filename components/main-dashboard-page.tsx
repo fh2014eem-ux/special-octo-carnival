@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { useStore } from "@/lib/store"
+import { useAuth } from "@/lib/auth-context"
 import type { Complaint, Operation } from "@/lib/types"
 import { operationStats } from "@/lib/stats"
 import { PageHeader } from "@/components/shared"
@@ -41,7 +41,7 @@ function toDashboardOperation(item: Complaint): Operation {
 }
 
 export function MainDashboardPage() {
-  const { isAdmin } = useStore()
+  const { isAdmin } = useAuth()
   const [complaints, setComplaints] = useState<Complaint[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")

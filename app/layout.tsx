@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { Cairo } from "next/font/google"
 import { Toaster } from "sonner"
-import { StoreProvider } from "@/lib/store"
+import { AuthProvider } from "@/lib/auth-context"
 import "./globals.css"
 
 const cairo = Cairo({ subsets: ["arabic"] })
@@ -19,9 +19,7 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl">
       <body className={cairo.className}>
-        <StoreProvider>
-          {children}
-        </StoreProvider>
+        <AuthProvider>{children}</AuthProvider>
         <Toaster position="top-center" richColors />
       </body>
     </html>
