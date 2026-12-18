@@ -2,6 +2,12 @@ import { randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
+import { BRANCHES } from "@/lib/data/constants"
+
+function canonicalBranch(branch: string) {
+  const configured = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
+  return configured?.key || branch
+}
 
 export const runtime = "nodejs"
 
@@ -11,7 +17,7 @@ export async function POST(request: Request) {
   if (!isSystemAdministrator(user)) return NextResponse.json({ error: "التسوية مخصصة لمدير النظام." }, { status: 403 })
   let body: { branch?: unknown; itemName?: unknown; unit?: unknown; quantity?: unknown; direction?: unknown; reason?: unknown }
   try { body = await request.json() } catch { return NextResponse.json({ error: "صيغة البيانات غير صحيحة." }, { status: 400 }) }
-  const branch = typeof body.branch === "string" ? body.branch.trim().slice(0, 100) : ""
+  const branch = canonicalBranch(typeof body.branch === "string" ? body.branch.trim().slice(0, 100) : "")
   const itemName = typeof body.itemName === "string" ? body.itemName.trim().slice(0, 200) : ""
   const unit = typeof body.unit === "string" ? body.unit.trim().slice(0, 80) : ""
   const direction = body.direction
