@@ -1,73 +1,127 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { useStore } from "@/lib/store"
+import type { Complaint, ComplaintStatus } from "@/lib/types"
+import { categoryLabels, channelLabels, statusLabels } from "@/lib/types"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
 
+const STATUS_FILTERS: Array<{ value: "الكل" | ComplaintStatus; label: string }> = [
+  { value: "الكل", label: "جميع الحالات" },
+  { value: "NEW", label: statusLabels.NEW },
+  { value: "IN_PROGRESS", label: statusLabels.IN_PROGRESS },
+  { value: "RESOLVED", label: statusLabels.RESOLVED },
+  { value: "CLOSED", label: statusLabels.CLOSED },
+  { value: "REJECTED", label: statusLabels.REJECTED },
+]
+
 export default function OperationsPage() {
-  const { operations } = useStore()
+  const [complaints, setComplaints] = useState<Complaint[]>([])
   const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState("الكل")
+  const [statusFilter, setStatusFilter] = useState<"الكل" | ComplaintStatus>("الكل")
   const [typeFilter, setTypeFilter] = useState("الكل")
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
 
-  const filteredOps = operations.filter(o => {
-    const matchesSearch = o.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          o.phone.includes(searchTerm) || 
-                          o.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          (o.id && o.id.toString().includes(searchTerm))
-    const matchesStatus = statusFilter === "الكل" || o.status === statusFilter
-    const matchesType = typeFilter === "الكل" || o.type === typeFilter
-    return matchesSearch && matchesStatus && matchesType
-  })
+  const loadComplaints = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true)
+    setLoadError("")
+    try {
+      const response = await fetch("/api/complaints", {
+        method: "GET",
+        cache: "no-store",
+        credentials: "same-origin",
+        signal,
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(typeof payload.error === "string" ? payload.error : "تعذر تحميل سجل العمليات.")
+      }
+      setComplaints(Array.isArray(payload.complaints) ? payload.complaints : [])
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return
+      const message = error instanceof Error ? error.message : "حدث خطأ غير متوقع أثناء تحميل العمليات."
+      setLoadError(message)
+      setComplaints([])
+    } finally {
+      if (!signal?.aborted) setLoading(false)
+    }
+  }, [])
 
-  // تنزيل إكسل مخصص حسب الحالة أو النوع الحالي
+  useEffect(() => {
+    const controller = new AbortController()
+    void loadComplaints(controller.signal)
+    return () => controller.abort()
+  }, [loadComplaints])
+
+  const filteredComplaints = useMemo(() => {
+    const query = searchTerm.trim().toLocaleLowerCase()
+    return complaints.filter((item) => {
+      const matchesSearch = !query || [
+        item.referenceNo,
+        item.citizenName,
+        item.citizenPhone,
+        item.title,
+        item.location,
+        item.description,
+      ].some((value) => String(value ?? "").toLocaleLowerCase().includes(query))
+      const matchesStatus = statusFilter === "الكل" || item.status === statusFilter
+      const matchesType = typeFilter === "الكل" || item.category === typeFilter
+      return matchesSearch && matchesStatus && matchesType
+    })
+  }, [complaints, searchTerm, statusFilter, typeFilter])
+
   const handleExportFilteredExcel = () => {
-    const headers = ["رقم العملية", "نوع العملية", "الحالة", "اسم الشاكي", "الهاتف", "المحافظة", "الموضوع", "تاريخ الإضافة"]
-    const rows = filteredOps.length > 0 ? filteredOps.map(o => [
-      o.id || "OP-2026-001",
-      o.type,
-      o.status,
-      `"${o.name}"`,
-      o.phone,
-      o.province,
-      `"${o.subject}"`,
-      "2026/10/25"
-    ]) : [
-      ["OP-2026-001", typeFilter !== "الكل" ? typeFilter : "شكوى", statusFilter !== "الكل" ? statusFilter : "مغلقة", "فهيم السامعي", "777828051", "تعز", "موضوع تجريبي", "2026/10/25"]
-    ]
-
-    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" 
-      + [headers.join(","), ...rows.map(e => e.join(","))].join("\n")
-
-    const encodedUri = encodeURI(csvContent)
+    if (filteredComplaints.length === 0) {
+      toast.error("لا توجد سجلات فعلية مطابقة للتصدير.")
+      return
+    }
+    const headers = ["رقم العملية", "نوع العملية", "الحالة", "مقدم الطلب", "الهاتف", "الموقع", "الموضوع", "القناة", "تاريخ التسجيل"]
+    const escapeCsv = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`
+    const rows = filteredComplaints.map((item) => [
+      item.referenceNo,
+      categoryLabels[item.category] ?? item.category,
+      statusLabels[item.status] ?? item.status,
+      item.citizenName ?? "",
+      item.citizenPhone ?? "",
+      item.location ?? "",
+      item.title,
+      channelLabels[item.channel ?? ""] ?? item.channel ?? "",
+      item.createdAt ? new Date(item.createdAt).toLocaleString("ar") : "",
+    ])
+    const csvContent = "\uFEFF" + [headers, ...rows].map((row) => row.map(escapeCsv).join(",")).join("\r\n")
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
-    link.setAttribute("href", encodedUri)
-    link.setAttribute("download", `سجل_العمليات_فلتر_الحالة_${statusFilter}_النوع_${typeFilter}.csv`)
+    link.href = url
+    link.download = `سجل_العمليات_${new Date().toISOString().slice(0, 10)}.csv`
     document.body.appendChild(link)
     link.click()
-    document.body.removeChild(link)
-
-    toast.success(`تم تنزيل تقرير الإكسل للعمليات (الحالة: ${statusFilter} | النوع: ${typeFilter}) بنجاح! ✓`)
+    link.remove()
+    URL.revokeObjectURL(url)
+    toast.success(`تم تصدير ${filteredComplaints.length} سجل فعلي.`)
   }
 
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6 dir-rtl text-right font-sans">
-      <div className="bg-white p-6 rounded-2xl shadow-sm border flex justify-between items-center">
+      <div className="bg-white p-6 rounded-2xl shadow-sm border flex flex-wrap justify-between items-center gap-3">
         <div>
           <h1 className="text-xl font-black text-slate-900">سجل العمليات والشكاوى</h1>
-          <p className="text-xs text-slate-500 mt-1">إدارة ومتابعة جميع العمليات والبلاغات والطلبات المسجلة في النظام</p>
+          <p className="text-xs text-slate-500 mt-1">السجلات المحفوظة في قاعدة البيانات والمرئية ضمن صلاحية حسابك</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button onClick={handleExportFilteredExcel} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
-            📊 تنزيل إكسل حسب الفلتر الحالي
+            تنزيل السجلات الظاهرة CSV
+          </Button>
+          <Button onClick={() => void loadComplaints()} variant="outline" disabled={loading}>
+            تحديث القائمة
           </Button>
           <Link href="/operations/new">
             <Button className="bg-blue-900 hover:bg-blue-950 text-white font-bold text-xs">
-              ➕ إدخال عملية جديدة
+              إدخال عملية جديدة
             </Button>
           </Link>
         </div>
@@ -77,27 +131,22 @@ export default function OperationsPage() {
         <CardContent className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold mb-1">بحث:</label>
-            <Input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="بحث..." className="text-xs bg-slate-50" />
+            <Input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="رقم العملية أو الاسم أو الهاتف أو الموضوع" className="text-xs bg-slate-50" />
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">تصفية حسب الحالة:</label>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full p-2 border rounded-lg text-xs bg-white">
-              <option value="الكل">جميع الحالات</option>
-              <option value="مستلمة">مستلمة</option>
-              <option value="جديدة">جديدة</option>
-              <option value="مغلقة">مغلقة</option>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "الكل" | ComplaintStatus)} className="w-full p-2 border rounded-lg text-xs bg-white">
+              {STATUS_FILTERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">تصفية حسب نوع العملية:</label>
             <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-full p-2 border rounded-lg text-xs bg-white">
               <option value="الكل">جميع الأنواع</option>
-              <option value="شكوى">شكوى</option>
-              <option value="بلاغ">بلاغ</option>
-              <option value="استعلام">استعلام</option>
-              <option value="مقترح">مقترح</option>
-              <option value="طلب">طلب</option>
-              <option value="إطراء">إطراء</option>
+              <option value="COMPLAINT">شكوى</option>
+              <option value="REPORT">بلاغ</option>
+              <option value="REQUEST">طلب</option>
+              <option value="PROPOSAL">مقترح</option>
             </select>
           </div>
         </CardContent>
@@ -105,41 +154,46 @@ export default function OperationsPage() {
 
       <Card className="border shadow-sm bg-white overflow-hidden">
         <CardHeader className="bg-slate-50 border-b py-3">
-          <CardTitle className="text-xs font-bold text-slate-800">📋 قائمة العمليات المسجلة ({filteredOps.length} عملية)</CardTitle>
+          <CardTitle className="text-xs font-bold text-slate-800">قائمة العمليات المسجلة ({filteredComplaints.length} سجل)</CardTitle>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-right text-xs">
-            <thead className="bg-slate-100 text-slate-700 border-b font-bold">
-              <tr>
-                <th className="p-3">رقم العملية</th>
-                <th className="p-3">النوع</th>
-                <th className="p-3">مقدم الطلب</th>
-                <th className="p-3">الموضوع</th>
-                <th className="p-3">المحافظة</th>
-                <th className="p-3">الحالة</th>
-                <th className="p-3 text-center">إجراء</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredOps.length === 0 ? (
+          {loading ? (
+            <p className="p-8 text-center text-sm text-slate-500">جارٍ تحميل السجلات من قاعدة البيانات...</p>
+          ) : loadError ? (
+            <div className="p-8 text-center space-y-3">
+              <p className="text-sm text-red-700">{loadError}</p>
+              <Button variant="outline" onClick={() => void loadComplaints()}>إعادة المحاولة</Button>
+            </div>
+          ) : (
+            <table className="w-full text-right text-xs">
+              <thead className="bg-slate-100 text-slate-700 border-b font-bold">
                 <tr>
-                  <td colSpan={7} className="p-6 text-center text-slate-500">لا توجد عمليات مطابقة.</td>
+                  <th className="p-3">رقم العملية</th>
+                  <th className="p-3">النوع</th>
+                  <th className="p-3">مقدم الطلب</th>
+                  <th className="p-3">الموضوع</th>
+                  <th className="p-3">الموقع</th>
+                  <th className="p-3">الحالة</th>
+                  <th className="p-3">تاريخ التسجيل</th>
                 </tr>
-              ) : (
-                filteredOps.map((op, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50 transition-colors">
-                    <td className="p-3 font-mono font-bold text-blue-900">{op.id || `OP-2026-00${idx+1}`}</td>
-                    <td className="p-3 font-bold"><span className="px-2 py-1 bg-blue-100 text-blue-800 rounded-md text-[10px]">{op.type}</span></td>
-                    <td className="p-3 font-semibold">{op.name}</td>
-                    <td className="p-3 text-slate-600">{op.subject}</td>
-                    <td className="p-3 text-slate-600">{op.province}</td>
-                    <td className="p-3"><span className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">{op.status}</span></td>
-                    <td className="p-3 text-center"><Button variant="outline" size="sm" className="text-xs h-7">👁️ عرض</Button></td>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredComplaints.length === 0 ? (
+                  <tr><td colSpan={7} className="p-6 text-center text-slate-500">لا توجد سجلات فعلية مطابقة للبحث والتصفية.</td></tr>
+                ) : filteredComplaints.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="p-3 font-mono font-bold text-blue-900">{item.referenceNo}</td>
+                    <td className="p-3 font-bold">{categoryLabels[item.category] ?? item.category}</td>
+                    <td className="p-3 font-semibold">{item.citizenName || "—"}</td>
+                    <td className="p-3 text-slate-600">{item.title}</td>
+                    <td className="p-3 text-slate-600">{item.location || "—"}</td>
+                    <td className="p-3"><span className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">{statusLabels[item.status] ?? item.status}</span></td>
+                    <td className="p-3 text-slate-600">{item.createdAt ? new Date(item.createdAt).toLocaleDateString("ar") : "—"}</td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          )}
         </CardContent>
       </Card>
     </div>
