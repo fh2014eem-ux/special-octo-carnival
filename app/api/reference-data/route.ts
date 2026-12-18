@@ -64,7 +64,7 @@ export async function GET(request: Request) {
       const q = (params.get("q") || "").trim()
       const where = {
         active: true,
-        ...(isSystemAdministrator(user) || branch === "General"
+        ...(isSystemAdministrator(user)
           ? {}
           : { OR: [{ branch: { in: names } }, { branch: "" }] }),
         ...(q ? {
@@ -101,7 +101,7 @@ export async function GET(request: Request) {
 
     if (kind === "minutes") {
       const minutes = await prisma.boxOpeningMinute.findMany({
-        where: isSystemAdministrator(user) || branch === "General" ? {} : { branch: { in: names } },
+        where: isSystemAdministrator(user) ? {} : { branch: { in: names } },
         select: { id: true, minuteNumber: true, boxNumber: true, projectNumber: true, projectName: true },
         orderBy: { createdAt: "desc" },
         take: 500,
