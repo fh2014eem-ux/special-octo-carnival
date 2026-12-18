@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -8,9 +8,29 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 
 export default function FieldMonitoringPage() {
-  const [monitorings, setMonitorings] = useState([
-    { id: 1, project: "مشروع تحسين سبل العيش (800-13413)", date: "2026-10-15", location: "تعز - ماوية", officer: "أحمد المظفري", result: "التنفيذ يسير وفق الجدول الزمني المعتمد." }
-  ])
+  const [monitorings, setMonitorings] = useState<Array<{ id: string; project: string; date: string; location: string; officer: string; result: string }>>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
+
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/field-monitoring", { cache: "no-store", credentials: "same-origin" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر جلب تقارير المتابعة.")
+        return Array.isArray(result.items) ? result.items : []
+      })
+      .then(items => {
+        if (!cancelled) setMonitorings(items.map((item: any) => ({
+          id: String(item.id), project: `${item.projectName} (${item.projectNumber})`,
+          date: String(item.visitStartDate || "").slice(0, 10), location: String(item.location || ""),
+          officer: String(item.team || ""), result: String(item.result || ""),
+        })))
+      })
+      .catch(error => { if (!cancelled) setLoadError(error instanceof Error ? error.message : "تعذر جلب التقارير.") })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [])
 
   const [projectNo, setProjectNo] = useState("")
   const [date, setDate] = useState("")
@@ -18,18 +38,35 @@ export default function FieldMonitoringPage() {
   const [officer, setOfficer] = useState("")
   const [result, setResult] = useState("")
 
-  const handleAdd = () => {
-    if (!projectNo || !result) {
-      toast.error("يرجى إدخال رقم المشروع ونتائج المتابعة.")
+  const handleAdd = async () => {
+    if (!projectNo.trim() || !result.trim() || !officer.trim()) {
+      toast.error("يرجى إدخال رقم المشروع واسم المنفذ ونتائج المتابعة.")
       return
     }
-    setMonitorings([
-      ...monitorings,
-      { id: Date.now(), project: projectNo, date: date || "2026-10-16", location: location || "تعز", officer: officer || "المختص", result }
-    ])
-    setProjectNo("")
-    setResult("")
-    toast.success("تم تسجيل تقرير المتابعة الميدانية بنجاح.")
+    try {
+      const response = await fetch("/api/field-monitoring", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ projectNumber: projectNo.trim(), visitDate: date, location, team: officer, result }),
+      })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.error || "تعذر حفظ تقرير المتابعة.")
+      const item = payload.item
+      setMonitorings(prev => [{
+        id: String(item.id), project: `${item.projectName} (${item.projectNumber})`,
+        date: String(item.visitStartDate || "").slice(0, 10), location: String(item.location || ""),
+        officer: String(item.team || ""), result: String(item.result || ""),
+      }, ...prev])
+      setProjectNo("")
+      setDate("")
+      setLocation("")
+      setOfficer("")
+      setResult("")
+      toast.success("تم حفظ تقرير المتابعة في قاعدة البيانات المركزية.")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر حفظ التقرير. لم يتم تأكيد العملية.")
+    }
   }
 
   return (
@@ -48,7 +85,7 @@ export default function FieldMonitoringPage() {
         <CardContent className="p-6 space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
-              <label className="block font-semibold mb-1">رقم أو اسم المشروع *</label>
+              <label className="block font-semibold mb-1">رقم المشروع المعتمد *</label>
               <Input value={projectNo} onChange={(e) => setProjectNo(e.target.value)} placeholder="مثال: 800-13413" />
             </div>
             <div>
@@ -76,7 +113,7 @@ export default function FieldMonitoringPage() {
 
       <Card>
         <CardHeader className="bg-gray-50 py-3 border-b">
-          <CardTitle className="text-sm font-bold">سجل تقارير المتابعة الميدانية المسجلة</CardTitle>
+          <CardTitle className="text-sm font-bold">سجل تقارير المتابعة الميدانية المسجلة في قاعدة البيانات</CardTitle>
         </CardHeader>
         <CardContent className="p-4 overflow-x-auto text-xs">
           <table className="w-full border-collapse border bg-white">
@@ -91,6 +128,9 @@ export default function FieldMonitoringPage() {
               </tr>
             </thead>
             <tbody>
+              {loading && <tr><td colSpan={6} className="p-4 text-center text-slate-500">جارٍ تحميل التقارير...</td></tr>}
+              {loadError && <tr><td colSpan={6} className="p-4 text-center text-red-700">{loadError}</td></tr>}
+              {!loading && !loadError && monitorings.length === 0 && <tr><td colSpan={6} className="p-4 text-center text-slate-500">لا توجد تقارير متابعة مسجلة لهذا النطاق.</td></tr>}
               {monitorings.map((m, idx) => (
                 <tr key={m.id} className="border-b">
                   <td className="p-2 border text-center">{idx + 1}</td>
