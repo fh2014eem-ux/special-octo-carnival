@@ -121,7 +121,7 @@ function parseProjects(headers: string[], rows: unknown[][]) {
     throw new Error("ملف المشاريع يجب أن يحتوي على رقم المشروع واسم المشروع أو الاسم العربي.")
   }
 
-  const unique = new Map<string, { project_number: string; project_name: string; branch: string; data: Record<string, string> }>()
+  const unique = new Map<string, { project_number: string; project_name: string; branch: string; data: Record<string, unknown> }>()
   let emptyRows = 0
   const duplicateNumbers: string[] = []
   const invalidRows: number[] = []
