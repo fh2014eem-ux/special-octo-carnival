@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
-import { COMPLAINTS_MANAGER_ROLE, DATA_ENTRY_ROLE, SYSTEM_ADMIN_ROLE } from "@/lib/data/constants"
+import { BRANCHES, COMPLAINTS_MANAGER_ROLE, DATA_ENTRY_ROLE, SYSTEM_ADMIN_ROLE } from "@/lib/data/constants"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -13,6 +13,10 @@ const ALLOWED_MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"
 
 function textValue(value: unknown, max = 5000) {
   return typeof value === "string" ? value.trim().slice(0, max) : ""
+}
+
+function branchConfig(branch: string) {
+  return BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
 }
 
 function priorityValue(value: string) {
@@ -34,6 +38,11 @@ export async function POST(request: Request) {
 
   const branch = user.branch || (isSystemAdministrator(user) ? "الإدارة العامة" : "")
   if (!branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+  const configuredBranch = branchConfig(branch)
+  const branchNames = configuredBranch ? [configuredBranch.key, configuredBranch.name] : [branch]
+  const allowedGovernorates = isSystemAdministrator(user)
+    ? Array.from(new Set(Object.values(BRANCHES).filter(item => item.key !== "General").flatMap(item => item.provinces)))
+    : (configuredBranch?.provinces || [])
 
   let form: FormData
   try {
@@ -71,7 +80,7 @@ export async function POST(request: Request) {
   if (!gender) errors.gender = "الجنس مطلوب."
   if (!textValue(payload.capacity, 100)) errors.capacity = "صفة مقدم العملية مطلوبة."
   if (!/^\d{9}$/.test(phone)) errors.phone = "رقم الهاتف يجب أن يتكون من 9 أرقام."
-  if (!governorate || !directorate || !subDistrict || !villageOrNeighborhood) errors.location = "بيانات المحافظة والمديرية والعزلة والقرية مطلوبة."
+  if (!governorate || !allowedGovernorates.includes(governorate) || !directorate || !subDistrict || !villageOrNeighborhood) errors.location = "بيانات الموقع مطلوبة، ويجب أن تتبع المحافظة نطاق الفرع."
   if (subject.length < 3) errors.subject = "موضوع العملية مطلوب."
   if (description.length < 10) errors.description = "وصف العملية مطلوب."
   if (Object.keys(errors).length) {
@@ -109,7 +118,7 @@ export async function POST(request: Request) {
     if (!project || !project.active) {
       return NextResponse.json({ error: "رقم المشروع غير موجود في سجل المشاريع المعتمد؛ لم تُحفظ العملية." }, { status: 422 })
     }
-    if (project.branch && project.branch !== branch && !isSystemAdministrator(user)) {
+    if (project.branch && !branchNames.includes(project.branch) && !isSystemAdministrator(user)) {
       return NextResponse.json({ error: "المشروع لا يتبع فرع حسابك." }, { status: 403 })
     }
     projectName = project.projectName
@@ -117,12 +126,12 @@ export async function POST(request: Request) {
 
   const minuteReference = textValue(payload.minuteId, 120)
   let minuteId: string | null = null
-  if (channel === "صناديق الشكاوى") {
+  if (channel === "صناديق الشكاوى" || channel === "صندوق الشكاوى") {
     if (!minuteReference) return NextResponse.json({ error: "اختيار محضر فتح معتمد إلزامي لعمليات صناديق الشكاوى." }, { status: 422 })
     const minute = await prisma.boxOpeningMinute.findFirst({
       where: {
         OR: [{ id: minuteReference }, { minuteNumber: minuteReference }],
-        ...(isSystemAdministrator(user) ? {} : { branch }),
+        ...(isSystemAdministrator(user) ? {} : { branch: { in: branchNames } }),
       },
       select: { id: true, projectNumber: true, projectName: true },
     })
