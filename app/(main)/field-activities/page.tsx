@@ -46,6 +46,7 @@ function createAwarenessRequestKey() {
 export default function FieldManagementPage() {
   const [currentView, setCurrentView] = useState<"dashboard" | "form">("dashboard")
   const [isSaving, setIsSaving] = useState(false)
+  const [attachmentFiles, setAttachmentFiles] = useState<File[]>([])
   const [requestKey, setRequestKey] = useState(createAwarenessRequestKey)
   const [draftRestored, setDraftRestored] = useState(false)
   const [awarenessMode, setAwarenessMode] = useState<"أساسية" | "تكرار">("أساسية")
@@ -239,11 +240,13 @@ export default function FieldManagementPage() {
         ...buildFieldPayload(),
         requestKey,
       }
+      const formData = new FormData()
+      formData.append("payload", JSON.stringify(payload))
+      attachmentFiles.forEach(file => formData.append("attachments", file, file.name))
       const response = await fetch("/api/field-awareness", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify(payload),
+        body: formData,
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "تعذر حفظ تقرير التوعية.")
@@ -258,6 +261,7 @@ export default function FieldManagementPage() {
         })))
       }
       setRequestKey(createAwarenessRequestKey())
+      setAttachmentFiles([])
       toast.success(`تم حفظ تقرير التوعية مركزياً. رقم السجل: ${result.item?.id || "تم التأكيد"}`)
       setCurrentView("dashboard")
     } catch (error) {
@@ -381,6 +385,7 @@ export default function FieldManagementPage() {
     hasMinutesBook, setHasMinutesBook, noMinutesBookReason, setNoMinutesBookReason,
     receiverName, setReceiverName, receiverRole, setReceiverRole, receiverPhone, setReceiverPhone,
     minutesBookNotes, setMinutesBookNotes, setCurrentView, handleFinalSave, isSaving,
+    attachmentFiles, setAttachmentFiles,
   }
 
   const filteredProjectsList = projectsList.map(project => {
