@@ -4,9 +4,10 @@
 
 The three independently maintained Excel workbooks supplied in this session were opened from the conversation uploads and matched byte-for-byte (SHA-256) to the three Library files. Their Drive URLs were also supplied by the user, but no live Google Drive connector action is available in this workspace: the Google Drive connector is disabled by the administrator. The attached and Library copies are therefore the inspected source snapshot; no claim is made that the current Drive files were fetched live.
 
-- Projects workbook: `المشاريع المحدث.xlsx`; Drive ID `1wIeVt8SpSXHbXgn1PhSvOLh4J3VGdC4P`; Library ID `libfile_10d8da07ab04819185a6c84663aa355d`.
-- Locations workbook: `المواقع المحدث.xlsx`; Drive ID `1U5-tAW-tMYow6xGZ-ooi_F-iFZXmWal8`; Library ID `libfile_029cfd7d524c819189ffe6d83e3b4911`.
-- Categories workbook: `التصنيفات المحدث.xlsx`; Drive ID `1xjx9lfHMF4ziD5pQ4UTqcuJ90CHsOqIV`; Library ID `libfile_2a1ab787693c81918c29b4d5afb93d6c`.
+- Projects workbook: `المشاريع المحدث.xlsx`; Library ID `libfile_10d8da07ab04819185a6c84663aa355d`.
+- Locations workbook: `المواقع المحدث.xlsx`; Library ID `libfile_029cfd7d524c819189ffe6d83e3b4911`.
+- Categories workbook: `التصنيفات المحدث.xlsx`; Library ID `libfile_2a1ab787693c81918c29b4d5afb93d6c`.
+- Drive IDs supplied (association to workbook not verified): `1wIeVt8SpSXHbXgn1PhSvOLh4J3VGdC4P`, `1U5-tAW-tMYow6xGZ-ooi_F-iFZXmWal8`, `1xjx9lfHMF4ziD5pQ4UTqcuJ90CHsOqIV`. The Google Drive connector search returned the connector as `DISABLED_BY_ADMIN`; no live file metadata was available to prove which ID maps to which workbook.
 
 ## Inspected workbook facts
 
