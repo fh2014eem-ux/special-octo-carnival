@@ -52,5 +52,7 @@ export const memoryStore = {
     c.updatedAt = now()
     return c
   },
-  listUsers() { return users },
+  listUsers(branch?: string) {
+    return branch ? users.filter(user => user.branch === branch) : users
+  },
 }
