@@ -47,6 +47,7 @@ export const priorityLabels: Record<ComplaintPriority, string> = {
 }
 export const categoryLabels: Record<string, string> = {
   COMPLAINT: "شكوى", REPORT: "بلاغ", REQUEST: "طلب", PROPOSAL: "مقترح",
+  "شكوى": "شكوى", "بلاغ": "بلاغ", "طلب": "طلب", "مقترح": "مقترح", "استعلام": "استعلام", "إطراء": "إطراء",
 }
 export const channelLabels: Record<string, string> = {
   BOX: "صندوق ميداني", PHONE: "هاتف", WEB: "بوابة إلكترونية", FIELD: "زيارة ميدانية",
