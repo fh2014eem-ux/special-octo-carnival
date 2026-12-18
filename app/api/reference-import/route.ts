@@ -1,0 +1,224 @@
+import { createHash, timingSafeEqual } from "node:crypto"
+import { NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
+import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+export const maxDuration = 60
+
+const MAX_BODY_BYTES = 4 * 1024 * 1024
+type ReferenceKind = "locations" | "projects"
+
+function safeEqual(left: string, right: string) {
+  const a = Buffer.from(left)
+  const b = Buffer.from(right)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+function normalizeHeader(value: string) {
+  return value.normalize("NFKC")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/[\s_\-./\\]+/g, "")
+    .toLowerCase()
+}
+
+function clean(value: unknown, max = 500) {
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : ""
+}
+
+function columnIndex(headers: string[], aliases: string[]) {
+  const normalized = new Set(aliases.map(normalizeHeader))
+  return headers.findIndex(header => normalized.has(normalizeHeader(header)))
+}
+
+function getCell(row: unknown[], index: number) {
+  return index < 0 ? "" : clean(row[index])
+}
+
+function isEmptyRow(row: unknown[]) {
+  return row.every(value => clean(value) === "")
+}
+
+function parseLocations(headers: string[], rows: unknown[][]) {
+  const columns = {
+    governorate: columnIndex(headers, ["المحافظة"]),
+    directorate: columnIndex(headers, ["المديرية"]),
+    subDistrict: columnIndex(headers, ["العزلة", "العزله"]),
+    village: columnIndex(headers, ["القرية/الحي", "القرية", "الحي"]),
+  }
+  if (columns.governorate < 0 || columns.directorate < 0 || columns.subDistrict < 0 || columns.village < 0) {
+    throw new Error("أعمدة ملف المواقع المطلوبة هي: المحافظة، المديرية، العزلة، القرية/الحي.")
+  }
+
+  const unique = new Map<string, { location_key: string; governorate: string; directorate: string; sub_district: string; village: string }>()
+  let emptyRows = 0
+  let duplicateRows = 0
+  const invalidRows: number[] = []
+
+  rows.forEach((row, index) => {
+    if (isEmptyRow(row)) { emptyRows++; return }
+    const governorate = getCell(row, columns.governorate, )
+    const directorate = getCell(row, columns.directorate)
+    const subDistrict = getCell(row, columns.subDistrict)
+    const village = getCell(row, columns.village)
+    if (!governorate || !directorate) { invalidRows.push(index + 2); return }
+    const identity = [governorate, directorate, subDistrict, village].join("\u001f")
+    const key = createHash("sha256").update(identity).digest("hex")
+    if (unique.has(key)) { duplicateRows++; return }
+    unique.set(key, { location_key: key, governorate, directorate, sub_district: subDistrict, village })
+  })
+
+  if (invalidRows.length) throw new Error(`توجد صفوف مواقع بلا محافظة أو مديرية: ${invalidRows.slice(0, 10).join("، ")}.`)
+  if (!unique.size) throw new Error("لم يعثر النظام على سجلات مواقع صالحة للاستيراد.")
+  return { records: [...unique.values()], emptyRows, duplicateRows }
+}
+
+function parseProjects(headers: string[], rows: unknown[][]) {
+  const columns = {
+    number: columnIndex(headers, ["رقم المشروع", "رقم_المشروع"]),
+    name: columnIndex(headers, ["اسم المشروع", "اسم المشروع بالانجليزي", "اسم المشروع بالإنجليزية"]),
+    arabicName: columnIndex(headers, ["اسم المشروع بالعربي", "اسم المشروع باللغة العربية"]),
+    funder: columnIndex(headers, ["الممول"]),
+    officer: columnIndex(headers, ["ضابط المشروع"]),
+    sectorMain: columnIndex(headers, ["القطاع الرئيسي"]),
+    sectorSub: columnIndex(headers, ["القطاع الفرعي"]),
+    unit: columnIndex(headers, ["الوحدة", "الوحده"]),
+    intervention: columnIndex(headers, ["نوع التدخل"]),
+    projectType: columnIndex(headers, ["نوع المشروع"]),
+    agreement: columnIndex(headers, ["الاتفاقية"]),
+    agreementDate: columnIndex(headers, ["تاريخ الاتفاقية"]),
+    startDate: columnIndex(headers, ["تاريخ البدء"]),
+    endDate: columnIndex(headers, ["تاريخ الانتهاء"]),
+    progress: columnIndex(headers, ["نسبة الإنجاز", "نسبة الانجاز"]),
+    governorate: columnIndex(headers, ["المحافظة"]),
+    directorate: columnIndex(headers, ["المديرية"]),
+    branch: columnIndex(headers, ["الفرع"]),
+    status: columnIndex(headers, ["حالة المشروع"]),
+    sector: columnIndex(headers, ["القطاع"]),
+    siteHandoverDate: columnIndex(headers, ["تاريخ استلام الموقع"]),
+    signatureDate: columnIndex(headers, ["تاريخ التوقيع"]),
+    financialProgress: columnIndex(headers, ["الانجاز المالي", "الإنجاز المالي"]),
+    physicalProgress: columnIndex(headers, ["الانجاز المادي", "الإنجاز المادي"]),
+  }
+  if (columns.number < 0 || (columns.name < 0 && columns.arabicName < 0)) {
+    throw new Error("ملف المشاريع يجب أن يحتوي على رقم المشروع واسم المشروع أو الاسم العربي.")
+  }
+
+  const unique = new Map<string, { project_number: string; project_name: string; branch: string; data: Record<string, string> }>()
+  let emptyRows = 0
+  const duplicateNumbers: string[] = []
+  const invalidRows: number[] = []
+
+  rows.forEach((row, index) => {
+    if (isEmptyRow(row)) { emptyRows++; return }
+    const number = getCell(row, columns.number, )
+    const name = getCell(row, columns.name)
+    const arabicName = getCell(row, columns.arabicName)
+    if (!number || (!name && !arabicName)) { invalidRows.push(index + 2); return }
+    if (unique.has(number)) { duplicateNumbers.push(number); return }
+    const data = {
+      arabicName, sourceName: name, funder: getCell(row, columns.funder),
+      officer: getCell(row, columns.officer), sectorMain: getCell(row, columns.sectorMain),
+      sectorSub: getCell(row, columns.sectorSub), unit: getCell(row, columns.unit),
+      interventionType: getCell(row, columns.intervention), projectType: getCell(row, columns.projectType),
+      agreement: getCell(row, columns.agreement), agreementDate: getCell(row, columns.agreementDate),
+      startDate: getCell(row, columns.startDate), endDate: getCell(row, columns.endDate),
+      progress: getCell(row, columns.progress), governorate: getCell(row, columns.governorate),
+      directorate: getCell(row, columns.directorate), sector: getCell(row, columns.sector),
+      siteHandoverDate: getCell(row, columns.siteHandoverDate), signatureDate: getCell(row, columns.signatureDate),
+      financialProgress: getCell(row, columns.financialProgress), physicalProgress: getCell(row, columns.physicalProgress),
+    }
+    unique.set(number, {
+      project_number: number,
+      project_name: arabicName || name,
+      branch: getCell(row, columns.branch),
+      data,
+    })
+  })
+
+  if (invalidRows.length) throw new Error(`توجد صفوف مشاريع بلا رقم أو اسم مشروع: ${invalidRows.slice(0, 10).join("، ")}.`)
+  if (duplicateNumbers.length) throw new Error(`أرقام مشاريع مكررة: ${[...new Set(duplicateNumbers)].slice(0, 10).join("، ")}.`)
+  if (!unique.size) throw new Error("لم يعثر النظام على مشاريع صالحة للاستيراد.")
+  return { records: [...unique.values()], emptyRows }
+}
+
+export async function POST(request: Request) {
+  const user = await getAuthenticatedUser()
+  const configuredSecret = process.env.CHM_REFERENCE_SYNC_SECRET || ""
+  const suppliedSecret = request.headers.get("x-chm-sync-secret") || ""
+  const isDriveSync = Boolean(configuredSecret && suppliedSecret && safeEqual(configuredSecret, suppliedSecret))
+
+  if (!isDriveSync && (!user || !isSystemAdministrator(user))) {
+    return NextResponse.json({ error: "يقتصر استيراد البيانات المرجعية على مدير النظام أو خدمة المزامنة المعتمدة." }, { status: 403 })
+  }
+
+  try {
+    const raw = await request.text()
+    if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) {
+      return NextResponse.json({ error: "حجم دفعة المزامنة يتجاوز الحد المسموح." }, { status: 413 })
+    }
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("صيغة الطلب غير صحيحة.")
+    const body = parsed as Record<string, unknown>
+    const kind = body.kind as ReferenceKind
+    if (kind !== "locations" && kind !== "projects") throw new Error("نوع المرجع يجب أن يكون locations أو projects.")
+    const headers = Array.isArray(body.headers) ? body.headers.map(value => clean(value, 150)) : []
+    const rows = Array.isArray(body.rows) ? body.rows.filter(Array.isArray) as unknown[][] : []
+    if (!headers.length || !rows.length) throw new Error("لا توجد رؤوس أعمدة أو صفوف بيانات في دفعة المزامنة.")
+
+    const sourceFileName = clean(body.sourceFileName, 180) || `${kind}.xlsx`
+    const sourceFileId = clean(body.sourceFileId, 150)
+    const parsedData = kind === "locations" ? parseLocations(headers, rows) : parseProjects(headers, rows)
+    const importedBy = user?.id || "google-drive-sync"
+    const result = await prisma.$transaction(async tx => {
+      if (kind === "locations") {
+        const records = parsedData.records as ReturnType<typeof parseLocations>["records"]
+        await tx.$executeRaw`UPDATE chm_reference_locations SET active = false, updated_at = now() WHERE active = true`
+        await tx.$executeRaw`
+          INSERT INTO chm_reference_locations (location_key, governorate, directorate, sub_district, village, active, updated_at)
+          SELECT r.location_key, r.governorate, r.directorate, r.sub_district, r.village, true, now()
+          FROM jsonb_to_recordset(${JSON.stringify(records)}::jsonb) AS r(
+            location_key text, governorate text, directorate text, sub_district text, village text
+          )
+          ON CONFLICT (location_key) DO UPDATE SET
+            governorate = EXCLUDED.governorate, directorate = EXCLUDED.directorate,
+            sub_district = EXCLUDED.sub_district, village = EXCLUDED.village,
+            active = true, updated_at = now()
+        `
+      } else {
+        const records = parsedData.records as ReturnType<typeof parseProjects>["records"]
+        await tx.$executeRaw`UPDATE chm_reference_projects SET active = false, updated_at = now() WHERE active = true`
+        await tx.$executeRaw`
+          INSERT INTO chm_reference_projects (project_number, project_name, branch, data, active, updated_at)
+          SELECT r.project_number, r.project_name, r.branch, r.data, true, now()
+          FROM jsonb_to_recordset(${JSON.stringify(records)}::jsonb) AS r(
+            project_number text, project_name text, branch text, data jsonb
+          )
+          ON CONFLICT (project_number) DO UPDATE SET
+            project_name = EXCLUDED.project_name, branch = EXCLUDED.branch,
+            data = EXCLUDED.data, active = true, updated_at = now()
+        `
+      }
+
+      const rowCounts = {
+        kind, receivedRows: rows.length, importedRows: parsedData.records.length,
+        emptyRows: parsedData.emptyRows, duplicateRows: "duplicateRows" in parsedData ? parsedData.duplicateRows : 0,
+        sourceFileId, sourceFileName, syncSource: isDriveSync ? "google-drive" : "manual-admin",
+      }
+      const log = await tx.chmReferenceImport.create({
+        data: { fileName: sourceFileName, importedBy, rowCounts },
+        select: { id: true, createdAt: true },
+      })
+      return { ...rowCounts, importId: log.id, importedAt: log.createdAt }
+    }, { maxWait: 10000, timeout: 55000 })
+
+    return NextResponse.json({ success: true, ...result }, { status: 200, headers: { "Cache-Control": "no-store" } })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "تعذر استيراد البيانات المرجعية."
+    console.error("Reference import failed", { message })
+    return NextResponse.json({ success: false, error: message }, { status: 422, headers: { "Cache-Control": "no-store" } })
+  }
+}
