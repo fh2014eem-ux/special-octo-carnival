@@ -1,6 +1,7 @@
 "use client"
 
 import React from "react"
+import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -871,16 +872,24 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                   multiple
                   onChange={(event) => {
                     const incoming = Array.from(event.target.files || [])
+                    const valid = incoming.filter(file => file.size <= 4 * 1024 * 1024)
+                    if (valid.length !== incoming.length) toast.error("حجم الملف الواحد يجب ألا يتجاوز 4 ميجابايت.")
                     setAttachmentFiles(current => {
-                      const combined = [...current, ...incoming]
+                      const combined = [...current, ...valid]
                       const unique = combined.filter((file, index) => combined.findIndex(other => other.name === file.name && other.size === file.size && other.lastModified === file.lastModified) === index)
+                      const withinLimit = unique.reduce((sum, file) => sum + file.size, 0) <= 4 * 1024 * 1024
+                      if (unique.length > 8) toast.error("الحد الأقصى للمرفقات هو 8 ملفات.")
+                      if (!withinLimit) {
+                        toast.error("إجمالي المرفقات يجب ألا يتجاوز 4 ميجابايت.")
+                        return current
+                      }
                       return unique.slice(0, 8)
                     })
                     event.target.value = ""
                   }}
                   className="text-xs bg-white w-full"
                 />
-                <p className="mt-1 text-[11px] text-slate-600">المسموح: PDF وJPG وPNG. بحد أقصى 8 ملفات، و8 ميجابايت للملف، و25 ميجابايت إجمالاً.</p>
+                <p className="mt-1 text-[11px] text-slate-600">المسموح: PDF وJPG وPNG. بحد أقصى 8 ملفات، و4 ميجابايت للملف، و4 ميجابايت إجمالاً.</p>
                 {attachmentFiles.length > 0 && (
                   <ul className="mt-2 space-y-1 text-[11px]">
                     {attachmentFiles.map((file, index) => (
