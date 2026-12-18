@@ -140,6 +140,9 @@ export async function GET(request: Request) {
           sector: projectDataText(data, ["sector", "sectorMain", "القطاع", "القطاع الرئيسي"]),
           unit: projectDataText(data, ["unit", "الوحدة", "الوحده"]),
           funder: projectDataText(data, ["funder", "الممول"]),
+          details: data.sourceColumns && typeof data.sourceColumns === "object" && !Array.isArray(data.sourceColumns)
+            ? data.sourceColumns
+            : data,
         }
       })
       return NextResponse.json({ items })
