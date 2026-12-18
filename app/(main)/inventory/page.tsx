@@ -10,6 +10,8 @@ type Balance = { id: string; branch: string; itemName: string; unit: string; qua
 type InventoryRequest = {
   id: string; requestNumber: string; branch: string; requestedAt: string; itemName: string; unit: string
   requestedQuantity: number; approvedQuantity: number | null; purpose: string; status: string
+  expectedReceiptAt?: string | null; receivedAt?: string | null; recipientName?: string | null
+  approvedByName?: string | null; approvedAt?: string | null
   projectNumber: string | null; projectName: string | null; createdByName: string; notes: string | null
 }
 type Movement = {
