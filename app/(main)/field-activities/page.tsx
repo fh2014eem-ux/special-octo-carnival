@@ -394,8 +394,8 @@ export default function FieldManagementPage() {
       {/* رأس الصفحة الرئيسي */}
       <div className="bg-white p-4 rounded-xl shadow-sm border flex flex-col md:flex-row justify-between items-center gap-3 border-l-4 border-l-blue-900">
         <div>
-          <h1 className="text-lg font-black text-slate-900">الإدارة الميدانية وتوثيق التوعية</h1>
-          <p className="text-[11px] text-slate-500">مؤشرات إحاطة التوعية للمشاريع، التوعية الأساسية وتكرار التوعية</p>
+          <h1 className="text-lg font-black text-slate-900">الإدارة الميدانية والتوعية الميدانية</h1>
+          <p className="text-[11px] text-slate-500">متابعة أنشطة التوعية الميدانية للمشاريع، والتوعية الأساسية والجلسات المتكررة</p>
         </div>
         
         <div className="flex items-center gap-2">
