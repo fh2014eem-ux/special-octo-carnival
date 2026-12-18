@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
+import { canManageBranchComplaints, getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
 import { STATUS } from "@/lib/data/constants"
 
 export const runtime = "nodejs"
@@ -104,4 +104,96 @@ export async function GET(
   }
 
   return NextResponse.json({ operation: op })
+}
+
+
+function textField(value: unknown, maxLength = 10000) {
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : undefined
+}
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  if (!canManageBranchComplaints(user)) {
+    return NextResponse.json({ error: "لا تملك صلاحية معالجة هذه العملية." }, { status: 403 })
+  }
+  if (!isSystemAdministrator(user) && !user.branch) {
+    return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+  }
+
+  let body: Record<string, unknown>
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: "صيغة الطلب غير صحيحة." }, { status: 400 })
+  }
+
+  const { id } = await params
+  const branchFilter = isSystemAdministrator(user) ? {} : { branch: user.branch }
+  const existing = await prisma.complaintOperation.findFirst({
+    where: { OR: [{ id }, { operationNumber: id }], ...branchFilter },
+    select: { id: true, additionalData: true, status: true },
+  })
+  if (!existing) return NextResponse.json({ error: "العملية غير موجودة أو خارج نطاق فرعك." }, { status: 404 })
+
+  const allowedStatuses: Record<string, string> = {
+    [STATUS.RECEIVED]: "RECEIVED",
+    [STATUS.NEW]: "NEW",
+    [STATUS.PROCESSING]: "IN_PROGRESS",
+    [STATUS.WAITING]: "WAITING",
+    [STATUS.CLOSED]: "CLOSED",
+  }
+  if (body.status !== undefined && (typeof body.status !== "string" || !allowedStatuses[body.status])) {
+    return NextResponse.json({ error: "حالة العملية غير صحيحة." }, { status: 422 })
+  }
+
+  const additionalData = parseAdditionalData(existing.additionalData)
+  const nextAdditionalData = { ...additionalData }
+  const fields = ["responder", "internalReply", "finalClosingText", "closingChannel", "replyMessage", "finalEvaluation", "requiresAnalysis"]
+  for (const field of fields) {
+    if (body[field] !== undefined) {
+      const value = textField(body[field])
+      if (value !== undefined) nextAdditionalData[field] = value
+    }
+  }
+  if (body.replyChannels !== undefined) {
+    if (!Array.isArray(body.replyChannels) || body.replyChannels.some((value) => typeof value !== "string")) {
+      return NextResponse.json({ error: "قنوات الرد غير صحيحة." }, { status: 422 })
+    }
+    nextAdditionalData.replyChannels = body.replyChannels
+  }
+
+  const data: Record<string, unknown> = {}
+  if (body.status !== undefined) data.status = allowedStatuses[String(body.status)]
+  if (body.mainClass !== undefined) data.primaryCategory = textField(body.mainClass, 200) ?? ""
+  if (body.subClass !== undefined) data.subCategory = textField(body.subClass, 200) ?? ""
+  if (body.sensitivity !== undefined) data.sensitivity = textField(body.sensitivity, 100) || null
+  if (body.minutesNo !== undefined) data.minutesNo = textField(body.minutesNo, 120) || null
+  if (body.finalEvaluation !== undefined) data.finalEvaluation = textField(body.finalEvaluation, 100) || null
+  if (body.requiresAnalysis !== undefined) data.needsAnalysis = textField(body.requiresAnalysis, 20) || null
+  if (body.replyMessage !== undefined) data.responseMessage = textField(body.replyMessage) || null
+  if (body.replyChannels !== undefined) data.responseChannels = (body.replyChannels as string[]).join("، ")
+  data.additionalData = JSON.stringify(nextAdditionalData)
+  if (body.status === STATUS.CLOSED) data.closedAt = new Date()
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.complaintOperation.update({ where: { id: existing.id }, data })
+    await tx.auditLog.create({
+      data: {
+        operationId: row.id,
+        action: "PROCESSING_UPDATE",
+        performedBy: user.name,
+        details: JSON.stringify({ fields: Object.keys(body).filter((key) => key !== "id") }),
+      },
+    })
+    return row
+  })
+
+  return NextResponse.json({
+    success: true,
+    operation: { id: updated.id, operationNo: updated.operationNumber, status: updated.status, updatedAt: updated.updatedAt.toISOString() },
+  })
 }
