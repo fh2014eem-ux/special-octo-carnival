@@ -89,7 +89,7 @@ export async function listComplaints(
     where: {
       ...(filters.branch ? { branch: filters.branch } : {}),
       ...(filters.status ? { status: filters.status } : {}),
-      ...(filters.category ? { primaryCategory: filters.category } : {}),
+      ...(filters.category ? { type: filters.category } : {}),
       ...(filters.q
         ? {
             OR: [
