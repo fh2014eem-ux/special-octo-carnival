@@ -4,12 +4,14 @@ import { pool } from "@/lib/db"
 
 export const auth = betterAuth({
   database: pool,
+  // VERCEL_URL is deployment-specific. Prefer it so Preview auth never
+  // builds callback URLs against the Production domain.
   baseURL:
     process.env.BETTER_AUTH_URL ??
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
+    (process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
         : process.env.V0_RUNTIME_URL),
   user: {
     additionalFields: {
@@ -50,6 +52,7 @@ export const auth = betterAuth({
           ...(process.env.V0_SANDBOX_URL ? [process.env.V0_SANDBOX_URL] : []),
         ]
       : []),
+    ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
     ...(process.env.NODE_ENV === "production"
       ? [
           ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
