@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useAuth } from "@/lib/auth-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -89,7 +90,12 @@ export function LoginScreen() {
               </Button>
             </form>
 
-            <p className="mt-6 text-center text-xs text-muted-foreground">
+            <div className="mt-4 text-center">
+              <Link href="/forgot-password" className="text-sm font-medium text-primary hover:underline">
+                نسيت اسم المستخدم أو كلمة المرور؟
+              </Link>
+            </div>
+            <p className="mt-4 text-center text-xs text-muted-foreground">
               استخدم بيانات الحساب المعتمد من مسؤول النظام.
             </p>
           </CardContent>
