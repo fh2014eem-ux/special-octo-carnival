@@ -98,6 +98,24 @@ The classification worksheet was inspected for comparison only. The approved cla
 - The audit-document-only commit after that code revision does not change runtime code.
 
 
+
+## Extended isolated HTTP validation
+
+GitHub Actions run `50246117389` completed successfully on code revision `c96e5899f6448c125f362149e3d05b44a02e50b5`. The workflow now starts a disposable PostgreSQL 16 service inside the GitHub runner, applies the Prisma schema with `prisma db push` to that CI-only database, builds the production app, and runs HTTP smoke checks. All steps passed:
+- dependency installation, Prisma validation and client generation;
+- disposable CI PostgreSQL schema preparation;
+- static authentication-guard scan of 29 API route files;
+- TypeScript check and Next.js production build;
+- HTTP `GET /` returns 200;
+- unauthenticated `GET /api/complaints` and `GET /api/reference-data?kind=categories` return 401;
+- public complaint intake returns 503 when no intake branch is configured (fail-closed behavior).
+
+This is an isolated CI test only. It did not connect to or modify Neon, Vercel, or production data. It does not yet test valid user sessions, branch isolation, or successful complaint creation.
+
+## Project workbook header mismatch protection
+
+The 26 November operating-workbook snapshot has a 111-column `مرجع_المشاريع` sheet with fields such as project number, project name, English name, project officer, sectors, branch, and funder. A separate older bundled workbook copy showed a suspicious mismatch: values resembling branch names appeared under the `اسم المشروع بالعربي` header while the explicit `الفرع` column was mostly empty. The import parser now detects this pattern and rejects the file before any write, instead of silently saving a branch name as the project name. This safeguard is defensive; it does not certify the current Drive workbook or authorize an import.
+
 ## Prisma migration-chain limitation
 
 The repository currently has four dated incremental migration folders and no initial baseline migration. At least the referrals migration depends on the pre-existing `ComplaintOperation` table, and the field-awareness attachment migration depends on `FieldAwareness`. Therefore `prisma migrate deploy` against a completely empty PostgreSQL database is not yet a valid clean-install test. The existing Neon runtime test branch also has these objects from direct SQL and has no matching `_prisma_migrations` history, so replaying the incremental migrations there would risk duplicate-object errors. A safe migration baseline/reconciliation plan is required before official migration deployment is tested.
