@@ -1,0 +1,64 @@
+name: CHM-SFD Windows validation and package
+
+on:
+  push:
+    branches:
+      - chm-ui-implementation-pass1-2026-12-17
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-validation:
+    name: Windows 10/11 install, typecheck, build, and package
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout isolated development branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Setup pinned pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+
+      - name: Prepare local-only validation environment
+        shell: pwsh
+        run: |
+          @(
+            'DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/chm_sfd_test?schema=public"'
+            'PRISMA_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/chm_sfd_test?schema=public"'
+            'BETTER_AUTH_SECRET="windows-ci-only-not-a-production-secret-CHM-SFD-2026"'
+          ) | Set-Content -Path .env.local -Encoding ascii
+
+      - name: Run the repository Windows verification script
+        shell: pwsh
+        run: pnpm run verify:local
+
+      - name: Package clean source ZIP (no node_modules or secrets)
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "CHM-SFD-Windows.zip"
+          git archive --format=zip --prefix=CHM-SFD/ HEAD -o $archive
+          if (-not (Test-Path $archive)) {
+            throw "Windows source package was not created."
+          }
+          Write-Host ("Package size: " + (Get-Item $archive).Length + " bytes")
+          "CHM_SFD_PACKAGE_PATH=$archive" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Upload Windows-tested package and validation log
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHM-SFD-Windows-Test-Package
+          path: |
+            ${{ env.CHM_SFD_PACKAGE_PATH }}
+            artifacts/local-validation-*.log
+          if-no-files-found: error
+          retention-days: 14
