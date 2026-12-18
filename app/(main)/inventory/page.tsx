@@ -30,7 +30,14 @@ export default function InventoryPage() {
   const [quantity, setQuantity] = useState("")
   const [purpose, setPurpose] = useState("")
   const [projectNumber, setProjectNumber] = useState("")
-  const [notes, setNotes] = useState("")\n  const [recipientName, setRecipientName] = useState("")\n  const [issueItemName, setIssueItemName] = useState("")\n  const [issueUnit, setIssueUnit] = useState("")\n  const [issueQuantity, setIssueQuantity] = useState("")\n  const [issueRecipient, setIssueRecipient] = useState("")\n  const [issueProjectNumber, setIssueProjectNumber] = useState("")\n  const [issueNotes, setIssueNotes] = useState("")
+  const [notes, setNotes] = useState("")
+  const [recipientName, setRecipientName] = useState("")
+  const [issueItemName, setIssueItemName] = useState("")
+  const [issueUnit, setIssueUnit] = useState("")
+  const [issueQuantity, setIssueQuantity] = useState("")
+  const [issueRecipient, setIssueRecipient] = useState("")
+  const [issueProjectNumber, setIssueProjectNumber] = useState("")
+  const [issueNotes, setIssueNotes] = useState("")
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -60,7 +67,32 @@ export default function InventoryPage() {
     }
   }
 
-  async function receiveRequest(id: string) {\n    if (!recipientName.trim()) { toast.error("أدخل اسم مستلم المواد أولاً."); return }\n    try {\n      const response = await fetch(`/api/inventory/requests/${id}/receive`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipientName }) })\n      const result = await response.json()\n      if (!response.ok) throw new Error(result.error || "تعذر إثبات الاستلام.")\n      toast.success(result.message || "تم إثبات الاستلام.")\n      setRecipientName("")\n      await refresh()\n    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر إثبات الاستلام.") }\n  }\n\n  async function issueStock() {\n    const parsed = Number(issueQuantity)\n    if (!issueItemName.trim() || !issueUnit.trim() || !issueRecipient.trim() || !Number.isSafeInteger(parsed) || parsed < 1) { toast.error("أدخل الصنف والوحدة والمستلم وكمية صحيحة موجبة."); return }\n    try {\n      const response = await fetch("/api/inventory/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemName: issueItemName, unit: issueUnit, quantity: parsed, recipient: issueRecipient, projectNumber: issueProjectNumber, notes: issueNotes }) })\n      const result = await response.json()\n      if (!response.ok) throw new Error(result.error || "تعذر صرف المواد.")\n      toast.success(result.message || "تم الصرف.")\n      setIssueItemName(""); setIssueUnit(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setIssueNotes("")\n      await refresh()\n    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر صرف المواد.") }\n  }\n\n  async function createRequest() {
+  async function receiveRequest(id: string) {
+    if (!recipientName.trim()) { toast.error("أدخل اسم مستلم المواد أولاً."); return }
+    try {
+      const response = await fetch(`/api/inventory/requests/${id}/receive`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipientName }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || "تعذر إثبات الاستلام.")
+      toast.success(result.message || "تم إثبات الاستلام.")
+      setRecipientName("")
+      await refresh()
+    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر إثبات الاستلام.") }
+  }
+
+  async function issueStock() {
+    const parsed = Number(issueQuantity)
+    if (!issueItemName.trim() || !issueUnit.trim() || !issueRecipient.trim() || !Number.isSafeInteger(parsed) || parsed < 1) { toast.error("أدخل الصنف والوحدة والمستلم وكمية صحيحة موجبة."); return }
+    try {
+      const response = await fetch("/api/inventory/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemName: issueItemName, unit: issueUnit, quantity: parsed, recipient: issueRecipient, projectNumber: issueProjectNumber, notes: issueNotes }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || "تعذر صرف المواد.")
+      toast.success(result.message || "تم الصرف.")
+      setIssueItemName(""); setIssueUnit(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setIssueNotes("")
+      await refresh()
+    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر صرف المواد.") }
+  }
+
+  async function createRequest() {
     const parsedQuantity = Number(quantity)
     if (!itemName.trim() || !unit.trim() || !purpose.trim() || !Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
       toast.error("أدخل الصنف والوحدة والغرض وكمية صحيحة أكبر من صفر.")
@@ -100,7 +132,8 @@ export default function InventoryPage() {
           <label className="space-y-1 text-sm"><span>رقم المشروع (اختياري)</span><Input value={projectNumber} onChange={e => setProjectNumber(e.target.value)} placeholder="رقم المشروع من المرجع المركزي" /></label>
           <label className="space-y-1 text-sm md:col-span-2"><span>الغرض من الطلب *</span><Input value={purpose} onChange={e => setPurpose(e.target.value)} /></label>
           <label className="space-y-1 text-sm md:col-span-2"><span>ملاحظات</span><Input value={notes} onChange={e => setNotes(e.target.value)} /></label>
-          <label className="space-y-1 text-sm md:col-span-2"><span>اسم المستلم عند إثبات الاستلام (يدخل عند الاستلام)</span><Input value={recipientName} onChange={e => setRecipientName(e.target.value)} /></label>\n          <div className="md:col-span-2"><Button onClick={createRequest} disabled={saving}>{saving ? "جارٍ الحفظ..." : "إرسال الطلب للمراجعة"}</Button></div>
+          <label className="space-y-1 text-sm md:col-span-2"><span>اسم المستلم عند إثبات الاستلام (يدخل عند الاستلام)</span><Input value={recipientName} onChange={e => setRecipientName(e.target.value)} /></label>
+          <div className="md:col-span-2"><Button onClick={createRequest} disabled={saving}>{saving ? "جارٍ الحفظ..." : "إرسال الطلب للمراجعة"}</Button></div>
         </CardContent>
       </Card>
 
