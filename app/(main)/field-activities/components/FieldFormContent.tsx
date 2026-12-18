@@ -92,6 +92,8 @@ interface FieldFormContentProps {
   setCurrentView: (view: "dashboard" | "form") => void
   handleFinalSave: () => void
   isSaving: boolean
+  attachmentFiles: File[]
+  setAttachmentFiles: React.Dispatch<React.SetStateAction<File[]>>
   awarenessDescription: string
   setAwarenessDescription: (val: string) => void
   activitySubject: string
@@ -165,7 +167,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
     hasMinutesBook, setHasMinutesBook, noMinutesBookReason, setNoMinutesBookReason,
     receiverName, setReceiverName, receiverRole, setReceiverRole,
     receiverPhone, setReceiverPhone, minutesBookNotes, setMinutesBookNotes,
-    setCurrentView, handleFinalSave, isSaving
+    setCurrentView, handleFinalSave, isSaving, attachmentFiles, setAttachmentFiles
   } = props
 
   return (
@@ -299,13 +301,11 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                   </div>
                   <div>
                     <label className="block font-semibold mb-1">📸 إرفاق صور تعليق الملصقات وتوزيع البروشورات:</label>
-                    <Input type="file" accept="image/*" multiple className="text-[11px]" />
                   </div>
                 </div>
 
                 <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-lg flex items-center justify-between">
                   <span className="font-bold text-indigo-900">📄 تحميل استمارة تكرار التوعية:</span>
-                  <Input type="file" accept=".pdf, .doc, .docx" className="text-[11px] w-64 bg-white" />
                 </div>
               </CardContent>
             </Card>
@@ -425,7 +425,6 @@ export default function FieldFormContent(props: FieldFormContentProps) {
 
                           <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg flex items-center justify-between">
                             <span className="font-bold text-blue-900">📸 إرفاق صور تدريب اللجنة المجتمعية:</span>
-                            <Input type="file" accept="image/*" multiple className="text-[11px] w-64 bg-white" />
                           </div>
 
                           <div className="bg-slate-900 text-white p-3 rounded-lg flex justify-between items-center text-[11px] font-bold">
@@ -689,7 +688,6 @@ export default function FieldFormContent(props: FieldFormContentProps) {
 
                   <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between">
                     <span className="font-bold text-emerald-900">📷 إدراج صور التوعية للمستفيدين:</span>
-                    <Input type="file" accept="image/*" multiple className="text-[11px] w-64 bg-white" />
                   </div>
                 </CardContent>
               </Card>
@@ -719,7 +717,6 @@ export default function FieldFormContent(props: FieldFormContentProps) {
 
                   <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg flex items-center justify-between">
                     <span className="font-bold text-purple-900">📸 إرفاق صور تعليق الملصقات وتوزيع البروشورات:</span>
-                    <Input type="file" accept="image/*" multiple className="text-[11px] w-64 bg-white" />
                   </div>
                 </CardContent>
               </Card>
@@ -808,7 +805,6 @@ export default function FieldFormContent(props: FieldFormContentProps) {
 
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center justify-between">
                     <span className="font-bold text-amber-900">📸 صور تعليق صندوق الشكاوى واللوحة الإرشادية:</span>
-                    <Input type="file" accept="image/*" multiple className="text-[11px] w-64 bg-white" />
                   </div>
 
                   {/* تسليم دفتر المحاضر */}
@@ -855,7 +851,6 @@ export default function FieldFormContent(props: FieldFormContentProps) {
 
                       <div className="p-3 bg-white border rounded-lg flex items-center justify-between">
                         <span className="font-bold text-slate-800">📸 صور أثناء تسليم دفتر المحاضر:</span>
-                        <Input type="file" accept="image/*" multiple className="text-[11px] w-64 bg-white" />
                       </div>
                     </CardContent>
                   </Card>
@@ -869,9 +864,33 @@ export default function FieldFormContent(props: FieldFormContentProps) {
           <Card className="border bg-white shadow-sm">
             <CardContent className="p-4 flex flex-col md:flex-row items-center justify-between gap-3">
               <div className="w-full md:w-auto flex-1">
-                <label className="block font-bold text-slate-800 mb-1">📎 مرفق استمارة / تقرير التوعية (PDF / Word):</label>
-                <Input type="file" accept=".pdf, .doc, .docx" disabled className="text-xs bg-slate-100 w-full" />
-                <p className="mt-1 text-[11px] text-amber-700">رفع المرفقات غير مفعّل في هذه المرحلة؛ لن يتم إرسال أي ملف أو اعتباره محفوظاً.</p>
+                <label className="block font-bold text-slate-800 mb-1">📎 إرفاق أدلة وتقارير نشاط التوعية:</label>
+                <Input
+                  type="file"
+                  accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
+                  multiple
+                  onChange={(event) => {
+                    const incoming = Array.from(event.target.files || [])
+                    setAttachmentFiles(current => {
+                      const combined = [...current, ...incoming]
+                      const unique = combined.filter((file, index) => combined.findIndex(other => other.name === file.name && other.size === file.size && other.lastModified === file.lastModified) === index)
+                      return unique.slice(0, 8)
+                    })
+                    event.target.value = ""
+                  }}
+                  className="text-xs bg-white w-full"
+                />
+                <p className="mt-1 text-[11px] text-slate-600">المسموح: PDF وJPG وPNG. بحد أقصى 8 ملفات، و8 ميجابايت للملف، و25 ميجابايت إجمالاً.</p>
+                {attachmentFiles.length > 0 && (
+                  <ul className="mt-2 space-y-1 text-[11px]">
+                    {attachmentFiles.map((file, index) => (
+                      <li key={index} className="flex items-center justify-between gap-2 rounded border bg-white px-2 py-1">
+                        <span className="truncate">{file.name} — {(file.size / (1024 * 1024)).toFixed(2)} MB</span>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setAttachmentFiles(current => current.filter((_, fileIndex) => fileIndex !== index))}>إزالة</Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
               <div className="pt-2 md:pt-6 flex gap-2">
                 <Button onClick={() => setCurrentView("dashboard")} variant="outline" className="text-xs">
