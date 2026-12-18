@@ -13,10 +13,7 @@ export async function GET() {
     return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
   }
 
-  const users = await listUsers()
-  const visibleUsers = isSystemAdministrator(user)
-    ? users
-    : users.filter((item) => item.branch === user.branch)
+  const users = await listUsers(isSystemAdministrator(user) ? undefined : user.branch)
 
-  return NextResponse.json({ users: visibleUsers })
+  return NextResponse.json({ users })
 }
