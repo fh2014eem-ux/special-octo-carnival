@@ -60,7 +60,7 @@ function parseLocations(headers: string[], rows: unknown[][]) {
 
   rows.forEach((row, index) => {
     if (isEmptyRow(row)) { emptyRows++; return }
-    const governorate = getCell(row, columns.governorate, )
+    const governorate = getCell(row, columns.governorate)
     const directorate = getCell(row, columns.directorate)
     const subDistrict = getCell(row, columns.subDistrict)
     const village = getCell(row, columns.village)
@@ -114,7 +114,7 @@ function parseProjects(headers: string[], rows: unknown[][]) {
 
   rows.forEach((row, index) => {
     if (isEmptyRow(row)) { emptyRows++; return }
-    const number = getCell(row, columns.number, )
+    const number = getCell(row, columns.number)
     const name = getCell(row, columns.name)
     const arabicName = getCell(row, columns.arabicName)
     if (!number || (!name && !arabicName)) { invalidRows.push(index + 2); return }
