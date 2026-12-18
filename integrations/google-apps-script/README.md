@@ -1,0 +1,31 @@
+# CHM-SFD Drive reference sync
+
+This Apps Script integration reads the two approved Excel workbooks independently and sends their rows to the isolated CHM-SFD API. It does not edit either source workbook.
+
+## Source files
+
+- Locations: `1ffqU0Jn5q6n9rHIxX7pLzfZO-PILQsgs`
+- Projects: `1ShVONcFSl-bqRxBdiKd-SWcfUojFrQY2`
+
+## Setup
+
+1. Create or open the dedicated Apps Script project `CHM-SFD-Drive-Sync`.
+2. Copy `CHM-SFD-Drive-Sync.gs` into its script editor.
+3. In **Services**, add the Advanced Google service **Drive API** (v3). If prompted, enable Google Drive API in the linked Google Cloud project.
+4. In **Project Settings → Script Properties**, set:
+   - `CHM_REFERENCE_SYNC_URL`: the exact HTTPS URL of the CHM-SFD Preview deployment plus `/api/reference-import`.
+   - `CHM_REFERENCE_SYNC_SECRET`: a long random secret generated for this integration.
+5. Add the same secret as the Vercel Preview environment variable `CHM_REFERENCE_SYNC_SECRET`. Do not put the secret in source code, GitHub, or a chat message.
+6. Run `syncAllReferences` manually and review the execution log and API response for both files.
+7. Only after a successful preview import and data review, consider enabling `installDailyReferenceSyncTrigger`. Do not point this script at Production until the application and data migration have been separately approved.
+
+## Safety and behavior
+
+- The original Drive workbooks are read-only from this script. A temporary converted Google Sheet is created for parsing and then moved to trash.
+- Locations and projects are separate import batches.
+- The API validates headers and required values before writing.
+- Each import transaction marks the prior reference rows inactive, upserts the new validated snapshot, and writes a `ChmReferenceImport` log record. The transaction is atomic: a failed batch does not deactivate the existing active snapshot.
+- Importing a new snapshot makes the new source authoritative for that reference type. Confirm the workbook is the intended complete snapshot before enabling scheduled synchronization.
+- The API accepts requests only from a signed-in system administrator or a request carrying the configured shared secret.
+- Current API body limit is 4 MiB. If the complete workbook data exceeds this limit, synchronization fails without changing the database; do not split batches until a staged-import design is implemented.
+- The current implementation does not import classifications. Their authoritative source remains the approved Word classification reference, not either of these two workbooks.
