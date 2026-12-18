@@ -51,6 +51,7 @@ export default function FieldManagementPage() {
   const [projectsList, setProjectsList] = useState<Array<{ id: string; name: string; sector: string; funder: string; officer: string; status: string; date: string }>>([])
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [projectsError, setProjectsError] = useState("")
+  const [awarenessReports, setAwarenessReports] = useState<Array<{ projectNumber: string; activityDate: string; awarenessType: string }>>([])
 
   const [awarenessExecuter, setAwarenessExecuter] = useState("فريق الشكاوى والامتثال")
   const [awarenessDate, setAwarenessDate] = useState("2026-10-30")
@@ -140,6 +141,25 @@ export default function FieldManagementPage() {
     return () => { cancelled = true }
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/field-awareness", { cache: "no-store", credentials: "same-origin" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر جلب تقارير التوعية.")
+        return Array.isArray(result.items) ? result.items : []
+      })
+      .then(items => {
+        if (!cancelled) setAwarenessReports(items.map((item: any) => ({
+          projectNumber: String(item.projectNumber || ""),
+          activityDate: String(item.activityDate || ""),
+          awarenessType: String(item.awarenessType || ""),
+        })))
+      })
+      .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر جلب تقارير التوعية.") })
+    return () => { cancelled = true }
+  }, [])
+
   const filteredProjects = projectsList.filter(p => {
     const matchNo = searchNo ? p.id.includes(searchNo) : true
     const matchName = searchName ? p.name.includes(searchName) : true
@@ -218,6 +238,15 @@ export default function FieldManagementPage() {
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "تعذر حفظ تقرير التوعية.")
       localStorage.removeItem("field-management-current-draft-v1")
+      const reportsResponse = await fetch("/api/field-awareness", { cache: "no-store", credentials: "same-origin" })
+      if (reportsResponse.ok) {
+        const reportsResult = await reportsResponse.json()
+        setAwarenessReports((reportsResult.items || []).map((item: any) => ({
+          projectNumber: String(item.projectNumber || ""),
+          activityDate: String(item.activityDate || ""),
+          awarenessType: String(item.awarenessType || ""),
+        })))
+      }
       toast.success(`تم حفظ تقرير التوعية مركزياً. رقم السجل: ${result.item?.id || "تم التأكيد"}`)
       setCurrentView("dashboard")
     } catch (error) {
@@ -340,7 +369,11 @@ export default function FieldManagementPage() {
     minutesBookNotes, setMinutesBookNotes, setCurrentView, handleFinalSave,
   }
 
-  const filteredProjectsList = projectsList
+  const filteredProjectsList = projectsList.map(project => {
+    const reports = awarenessReports.filter(report => report.projectNumber === project.id)
+    const latest = reports.sort((a, b) => b.activityDate.localeCompare(a.activityDate))[0]
+    return { ...project, status: latest ? (reports.length > 1 ? "تم تسجيل توعية متكررة" : "تم تسجيل توعية أساسية") : "لم تسجل التوعية بعد", date: latest?.activityDate || "-" }
+  })
 
   return (
     <div className="max-w-6xl mx-auto p-4 space-y-4 dir-rtl text-right font-sans text-xs">
@@ -373,7 +406,7 @@ export default function FieldManagementPage() {
       {currentView === "dashboard" ? (
         <div className="space-y-4">
           <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] text-blue-900">
-            تُعرض هنا المشاريع النشطة من سجل المشاريع المركزي. لم تُربط حالة التوعية والإحصاءات بعد، لذلك لا تُعرض أرقام تقديرية.
+            تُعرض المشاريع النشطة وتقارير التوعية المسجلة فعلياً في قاعدة البيانات المركزية ضمن نطاق صلاحية حسابك.
           </div>
           <Card className="border bg-white shadow-sm">
             <CardHeader className="bg-slate-50 border-b py-3 flex flex-row justify-between items-center">
