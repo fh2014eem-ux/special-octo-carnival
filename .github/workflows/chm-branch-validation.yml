@@ -28,6 +28,20 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: chm_ci
+          POSTGRES_PASSWORD: chm_ci
+          POSTGRES_DB: chm_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U chm_ci -d chm_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql://chm_ci:chm_ci@127.0.0.1:5432/chm_ci?schema=public
       PRISMA_DATABASE_URL: postgresql://chm_ci:chm_ci@127.0.0.1:5432/chm_ci?schema=public
@@ -56,6 +70,9 @@ jobs:
 
       - name: Generate Prisma Client
         run: pnpm run db:generate
+
+      - name: Prepare isolated CI PostgreSQL schema
+        run: pnpm exec prisma db push --skip-generate
 
       - name: Verify API route authentication guards
         run: pnpm run verify:api-security
