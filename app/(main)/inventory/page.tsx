@@ -94,7 +94,7 @@ export default function InventoryPage() {
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "تعذر صرف المواد.")
       toast.success(result.message || "تم الصرف.")
-      setIssueBranch(""); setIssueItemName(""); setIssueUnit(""); setIssueBranch(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setIssueNotes("")
+      setIssueBranch(""); setIssueItemName(""); setIssueUnit(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setIssueNotes("")
       await refresh()
     } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر صرف المواد.") }
   }
