@@ -135,7 +135,7 @@ function parseProjects(headers: string[], rows: unknown[][]) {
     const name = getCell(row, columns.name)
     const arabicName = getCell(row, columns.arabicName)
     nonEmptyProjectRows++
-    if (/^فرع\\s+/u.test(arabicName)) branchLikeArabicNameValues++
+    if (/^فرع\s+/u.test(arabicName)) branchLikeArabicNameValues++
     if (getCell(row, columns.branch)) populatedBranchColumn++
     if (!number || (!name && !arabicName)) { invalidRows.push(index + 2); return }
     if (unique.has(number)) { duplicateNumbers.push(number); return }
