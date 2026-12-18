@@ -341,7 +341,7 @@ export default function FieldManagementPage() {
       try {
         localStorage.setItem(
           "field-management-current-draft-v1",
-          JSON.stringify({ ...buildFieldPayload(), savedAt: new Date().toISOString(), status: "مسودة" }),
+          JSON.stringify({ ...buildFieldPayload(), requestKey, savedAt: new Date().toISOString(), status: "مسودة" }),
         )
       } catch {
         // لا نعرض تنبيهاً متكرراً أثناء الكتابة.
