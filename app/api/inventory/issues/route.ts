@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   const projectNumber = typeof payload.projectNumber === "string" ? payload.projectNumber.trim().slice(0, 100) : ""
   const quantity = typeof payload.quantity === "number" ? payload.quantity : Number(payload.quantity)
   const branch = canonicalBranch(isSystemAdministrator(user) && typeof payload.branch === "string" ? payload.branch.trim().slice(0, 100) : (user.branch || ""))
-  if (!branch || !itemName || !unit || !recipient || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) {
+  if (!Object.values(BRANCHES).some(item => item.key === branch) || !itemName || !unit || !recipient || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) {
     return NextResponse.json({ error: "أدخل الفرع والصنف والوحدة والمستلم وكمية صحيحة موجبة." }, { status: 422 })
   }
   if (!isSystemAdministrator(user) && !branchNames(user.branch || "").includes(branch)) {
