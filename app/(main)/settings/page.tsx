@@ -4,7 +4,6 @@ import React, { useState } from "react"
 import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 
 export default function SettingsPage() {
   const [projectFile, setProjectFile] = useState<File | null>(null)
