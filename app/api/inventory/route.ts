@@ -106,8 +106,8 @@ export async function POST(request: Request) {
   const projectNumber = clean(payload.projectNumber, 100)
   const rawQuantity = payload.requestedQuantity
   const requestedQuantity = typeof rawQuantity === "number" ? rawQuantity : Number(rawQuantity)
-  if (!itemName || !unit || !purpose || !Number.isSafeInteger(requestedQuantity) || requestedQuantity < 1 || requestedQuantity > 1000000) {
-    return NextResponse.json({ error: "أدخل الصنف والوحدة والغرض وكمية صحيحة أكبر من صفر." }, { status: 422 })
+  if (!itemName || !unit || !purpose || !projectNumber || !Number.isSafeInteger(requestedQuantity) || requestedQuantity < 1 || requestedQuantity > 1000000) {
+    return NextResponse.json({ error: "أدخل المشروع المعتمد والصنف والوحدة والغرض وكمية صحيحة أكبر من صفر." }, { status: 422 })
   }
 
   let projectName: string | null = null
