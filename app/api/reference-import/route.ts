@@ -141,7 +141,7 @@ function parseProjects(headers: string[], rows: unknown[][]) {
       agreement: getCell(row, columns.agreement), agreementDate: getCell(row, columns.agreementDate),
       startDate: getCell(row, columns.startDate), endDate: getCell(row, columns.endDate),
       progress: getCell(row, columns.progress), governorate: getCell(row, columns.governorate),
-      directorate: getCell(row, columns.directorate), sector: getCell(row, columns.sector),
+      directorate: getCell(row, columns.directorate), sector: getCell(row, columns.sector) || getCell(row, columns.sectorMain),
       siteHandoverDate: getCell(row, columns.siteHandoverDate), signatureDate: getCell(row, columns.signatureDate),
       financialProgress: getCell(row, columns.financialProgress), physicalProgress: getCell(row, columns.physicalProgress),
     }
