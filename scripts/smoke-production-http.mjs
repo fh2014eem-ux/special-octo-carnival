@@ -30,6 +30,12 @@ try {
   const homePage = await waitForServer()
   if (homePage.status !== 200) throw new Error(`GET / expected 200, received ${homePage.status}`)
 
+  const protectedComplaints = await fetch(`${baseUrl}/api/complaints`)
+  if (protectedComplaints.status !== 401) throw new Error(`GET /api/complaints without a session expected 401, received ${protectedComplaints.status}`)
+
+  const protectedReferences = await fetch(`${baseUrl}/api/reference-data?kind=categories`)
+  if (protectedReferences.status !== 401) throw new Error(`GET /api/reference-data without a session expected 401, received ${protectedReferences.status}`)
+
   const publicIntake = await fetch(`${baseUrl}/api/complaints`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -43,7 +49,7 @@ try {
   })
   if (publicIntake.status !== 503) throw new Error(`Public intake without a configured branch expected fail-closed 503, received ${publicIntake.status}`)
 
-  console.log("Production HTTP smoke checks passed: the home page returns 200; public intake fails closed with 503 when no intake branch is configured.")
+  console.log("Production HTTP smoke checks passed: the home page returns 200; protected complaint/reference APIs return 401 without a session; public intake fails closed with 503 when no intake branch is configured.")
 } catch (error) {
   console.error(error)
   console.error(output)
