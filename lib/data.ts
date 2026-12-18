@@ -50,7 +50,7 @@ function fromOperation(row: any): Complaint {
     referenceNo: row.operationNumber,
     title: row.subject,
     description: row.description,
-    category: row.type || "شكوى",
+    category: row.primaryCategory || "أخرى",
     priority: row.priority as ComplaintPriority,
     status: row.status as ComplaintStatus,
     channel: row.channel,
@@ -91,7 +91,7 @@ export async function listComplaints(
     where: {
       ...(filters.branch ? { branch: filters.branch } : {}),
       ...(filters.status ? { status: filters.status } : {}),
-      ...(filters.category ? { type: filters.category } : {}),
+      ...(filters.category ? { primaryCategory: filters.category } : {}),
       ...(filters.q
         ? {
             OR: [
