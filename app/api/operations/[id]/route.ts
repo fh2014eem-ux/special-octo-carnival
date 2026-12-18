@@ -76,6 +76,7 @@ export async function GET(
     subject: operation.subject,
     description: operation.description,
     attachments: operation.attachments.map((item) => item.fileName),
+    attachmentRecords: operation.attachments.map((item) => ({ id: item.id, stage: item.stage, fileName: item.fileName, mimeType: item.mimeType, fileSize: item.fileSize, createdAt: item.createdAt.toISOString() })),
     against: operation.defendant ?? "",
     mainClass: operation.primaryCategory ?? "",
     subClass: operation.subCategory ?? "",
