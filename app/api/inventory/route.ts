@@ -79,7 +79,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
-  if (![DATA_ENTRY_ROLE, COMPLAINTS_MANAGER_ROLE, SYSTEM_ADMIN_ROLE].includes(user.role as typeof DATA_ENTRY_ROLE)) {
+  if (user.role !== DATA_ENTRY_ROLE && !isSystemAdministrator(user)) {
     return NextResponse.json({ error: "لا تملك صلاحية إنشاء طلب مخزون." }, { status: 403 })
   }
 
