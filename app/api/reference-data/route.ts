@@ -31,23 +31,37 @@ export async function GET(request: Request) {
       const level = params.get("level") || "directorates"
       if (!governorate) return NextResponse.json({ error: "المحافظة مطلوبة." }, { status: 422 })
 
-      const where = {
-        active: true,
-        governorate,
-        ...(directorate ? { directorate } : {}),
-        ...(subDistrict ? { subDistrict } : {}),
-        ...(level === "directorates" ? {} : directorate ? {} : { directorate: "__none__" }),
-        ...(level === "villages" ? { village: { not: "" } } : {}),
-        ...(level === "subDistricts" ? { subDistrict: { not: "" } } : {}),
+      let items: string[] = []
+      if (level === "directorates") {
+        const rows = await prisma.chmReferenceLocation.findMany({
+          where: { active: true, governorate },
+          distinct: ["directorate"],
+          select: { directorate: true },
+          orderBy: { directorate: "asc" },
+          take: 20000,
+        })
+        items = rows.map(row => row.directorate).filter(Boolean)
+      } else if (level === "subDistricts" && directorate) {
+        const rows = await prisma.chmReferenceLocation.findMany({
+          where: { active: true, governorate, directorate, subDistrict: { not: "" } },
+          distinct: ["subDistrict"],
+          select: { subDistrict: true },
+          orderBy: { subDistrict: "asc" },
+          take: 20000,
+        })
+        items = rows.map(row => row.subDistrict).filter(Boolean)
+      } else if (level === "villages" && directorate && subDistrict) {
+        const rows = await prisma.chmReferenceLocation.findMany({
+          where: { active: true, governorate, directorate, subDistrict, village: { not: "" } },
+          distinct: ["village"],
+          select: { village: true },
+          orderBy: { village: "asc" },
+          take: 20000,
+        })
+        items = rows.map(row => row.village).filter(Boolean)
+      } else {
+        return NextResponse.json({ error: "مستوى الموقع أو تسلسله غير صحيح." }, { status: 422 })
       }
-      const rows = await prisma.chmReferenceLocation.findMany({
-        where,
-        distinct: level === "directorates" ? ["directorate"] : level === "subDistricts" ? ["subDistrict"] : ["village"],
-        select: level === "directorates" ? { directorate: true } : level === "subDistricts" ? { subDistrict: true } : { village: true },
-        orderBy: level === "directorates" ? { directorate: "asc" } : level === "subDistricts" ? { subDistrict: "asc" } : { village: "asc" },
-        take: 20000,
-      })
-      const items = rows.map((row) => "directorate" in row ? row.directorate : "subDistrict" in row ? row.subDistrict : row.village).filter(Boolean)
       return NextResponse.json({ items }, { headers: { "Cache-Control": "private, max-age=300" } })
     }
 
