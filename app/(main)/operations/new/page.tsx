@@ -23,6 +23,7 @@ export default function NewOperationPage() {
   const [isSaving, setIsSaving] = useState(false)
   const [step, setStep] = useState(1)
   const [categoryHierarchy, setCategoryHierarchy] = useState<Record<string, Record<string, string[]>>>({})
+  const [availableGovernorates, setAvailableGovernorates] = useState<string[]>([])
   const [availableDirectorates, setAvailableDirectorates] = useState<string[]>([])
   const [availableIsolations, setAvailableIsolations] = useState<string[]>([])
   const [availableVillages, setAvailableVillages] = useState<string[]>([])
@@ -38,7 +39,7 @@ export default function NewOperationPage() {
   const [email, setEmail] = useState("")
   const [accusedPerson, setAccusedPerson] = useState("")
 
-  const [province] = useState("تعز")
+  const [province, setProvince] = useState("")
   const [directorate, setDirectorate] = useState("")
   const [isolation, setIsolation] = useState("")
   const [village, setVillage] = useState("")
@@ -84,6 +85,23 @@ export default function NewOperationPage() {
   const filteredProjects = projectResults
 
   useEffect(() => {
+    let cancelled = false
+    fetch("/api/reference-data?kind=branch-context", { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر تحديد محافظات الفرع")
+        if (!cancelled) {
+          const governorates = Array.isArray(result.governorates) ? result.governorates : []
+          setAvailableGovernorates(governorates)
+          setProvince(result.defaultGovernorate || (governorates.length === 1 ? governorates[0] : ""))
+        }
+      })
+      .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر تحديد محافظات الفرع") })
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    if (!province) { setAvailableDirectorates([]); return }
     let cancelled = false
     fetch(`/api/reference-data?kind=locations&level=directorates&governorate=${encodeURIComponent(province)}`, { credentials: "same-origin", cache: "no-store" })
       .then(async response => {
@@ -375,7 +393,14 @@ export default function NewOperationPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg border">
               <div>
                 <label className="block font-semibold mb-1">المحافظة</label>
-                <Input value={province} disabled className="bg-slate-200 font-bold text-blue-900" />
+                {availableGovernorates.length === 1 ? (
+                  <Input value={province} disabled className="bg-slate-200 font-bold text-blue-900" />
+                ) : (
+                  <select value={province} onChange={(e) => { setProvince(e.target.value); setDirectorate(""); setIsolation(""); setVillage(""); }} className="w-full p-2 border rounded-lg bg-white">
+                    <option value="">-- اختر المحافظة --</option>
+                    {availableGovernorates.map(item => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                )}
               </div>
               <div>
                 <label className="block font-semibold mb-1">المديرية *</label>
