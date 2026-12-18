@@ -8,8 +8,8 @@ const required = [
   'app/(main)/reports/page.tsx',
   'app/(main)/alerts/page.tsx',
   'components/app-shell.tsx',
-  'lib/store.ts',
-  'lib/store-context.tsx',
+  'lib/legacy-store.ts',
+  'lib/memory-store.ts',
   'lib/types.ts',
   'lib/data.ts',
   'lib/auth.ts',
@@ -66,9 +66,9 @@ for (const file of activeFiles) {
   }
 }
 
-const storeContext = fs.readFileSync('lib/store-context.tsx', 'utf8')
-if (storeContext.includes('window.localStorage')) {
-  warnings.push('The main StoreProvider still persists operational data in browser localStorage; DB migration/auth integration is not complete.')
+const legacyStore = fs.readFileSync('lib/legacy-store.ts', 'utf8')
+if (legacyStore.includes('window.localStorage')) {
+  warnings.push('The legacy Store implementation still contains browser localStorage persistence; verify that no active operational route depends on it before production.')
 }
 const auth = fs.readFileSync('lib/auth.ts', 'utf8')
 if (auth.includes('from "@/lib/db"')) {
