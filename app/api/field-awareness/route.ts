@@ -37,7 +37,7 @@ export async function GET() {
         id: true, projectNumber: true, projectName: true, governorate: true,
         directorate: true, awarenessType: true, activityDate: true,
         totalBeneficiaries: true, status: true, branch: true, createdAt: true,
-        attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
+        files: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
       },
     })
     return NextResponse.json({ items: records })
