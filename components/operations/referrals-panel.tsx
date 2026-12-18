@@ -240,7 +240,10 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
                 <div key={referral.id} className="rounded-lg border p-3">
                   <button type="button" onClick={() => setExpanded(expanded === referral.id ? null : referral.id)} className="flex w-full flex-wrap items-center justify-between gap-2 text-right">
                     <span className="font-semibold">إحالة رقم {referral.referralNumber} · {referral.referredTo}</span>
-                    <span className="text-xs text-muted-foreground">{statusLabels[referral.status] ?? referral.status} · تاريخ الإحالة: {dateLabel(referral.referredAt)} · موعد الرد: {dateLabel(referral.dueAt)}</span>
+                    <span className={referral.status === "PENDING" && referral.dueAt && new Date(referral.dueAt).getTime() < Date.now() ? "text-xs font-semibold text-red-700" : "text-xs text-muted-foreground"}>
+                      {referral.status === "PENDING" && referral.dueAt && new Date(referral.dueAt).getTime() < Date.now() ? "متأخرة عن موعد الرد" : (statusLabels[referral.status] ?? referral.status)}
+                      {" · تاريخ الإحالة: "}{dateLabel(referral.referredAt)}{" · موعد الرد: "}{dateLabel(referral.dueAt)}
+                    </span>
                   </button>
                   {expanded === referral.id && (
                     <div className="mt-4 space-y-4 border-t pt-3">
