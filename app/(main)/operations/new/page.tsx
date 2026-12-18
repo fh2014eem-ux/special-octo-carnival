@@ -15,97 +15,19 @@ const MASTER_CHANNELS = [
 
 const MASTER_CAPACITIES = ["مستفيد", "استشاري", "أخرى", "مورد", "مقاول", "مثقفة"]
 
-// جميع مديريات محافظة تعز الـ 23 كاملة مع عزلها وقراها
-const TAIZ_DIRECTORATES: Record<string, Record<string, string[]>> = {
-  "ماويه": { "حوامره": ["الشجب- اسيراف", "الشجب- الضواح", "الشجب- الحديده"] },
-  "شرعب السلام": { "الاحماس": ["قرية المحطة", "قرية قريته"] },
-  "شرعب الرونه": { "الاماني": ["القرية العليا", "القرية السفلى"] },
-  "مقبنه": { "الاقحوز": ["قرية الخشيلة", "عزلة الاقحوز"] },
-  "المخاء": { "المدينة": ["حي الساحل", "حي العمودي"] },
-  "باب المندب": { "ذباب": ["قرية ذباب"] },
-  "موزع": { "الاهدول": ["قرية موزع"] },
-  "جبل حبشي": { "بلاد الوافي": ["قرية الجند"] },
-  "مشرعه وحدنان": { "مشرعة": ["قرية المحرس"] },
-  "صبر الموادم": { "تباشعة": ["قرية الموادم"] },
-  "المسراخ": { "حصبان": ["صنمات أعلى", "صنمات سفلى"] },
-  "خدير": { "خدير البرامي": ["قرية الدمنة"] },
-  "الصلو": { "الضبة": ["قرية الضبة"] },
-  "الشمايتين": { "التربة": ["حي التربة", "عزلة الأبقور"] },
-  "الوازعيه": { "الشقيرة": ["قرية الشقيرة"] },
-  "حيفان": { "الأعروق": ["قرية الأعروق"] },
-  "المظفر": { "الحصب": ["حي الروضة", "حي الجمهوري"] },
-  "القاهرة": { "ثعبات": ["حي القاع", "حي الثورة"] },
-  "صاله": { "صاله العالي": ["حي الكلائبة"] },
-  "التعزية": { "هجاع": ["قرية الهشمة"] },
-  "المعافر": { "المشاولة العليا": ["قرية درع", "الخورة", "بركة السوعي"] },
-  "المواسط": { "عينان": ["قرية قدس"] },
-  "سامع": { "بني أحمد": ["قرية سامع"] }
-}
-
-// قاعدة بيانات التصنيفات المترابطة
-const CATEGORY_HIERARCHY: Record<string, Record<string, string[]>> = {
-  "مالية": {
-    "قضايا ذات علاقة بالإستحقاقات المالية": ["تأخر المستحقات المالية", "عدم صرف المستحقات المالية", "الخصم من المستحقات", "قضايا ذات علاقة بخصم مبالغ مالية"],
-    "قضايا من غير العاملين مع الصندوق": ["استحقاقات أخرى متأخرة"]
-  },
-  "قضايا فنية": {
-    "قضايا ذات علاقه بتطوير المشاريع": ["تعديل التصاميم الهندسية", "الدراسات الميدانية"],
-    "قضايا ذات علاقه بتنفيذ المشاريع": ["المساهمات المجتمعية", "استلام الموقع", "جودة التنفيذ"]
-  },
-  "قضايا تعاقدية": {
-    "خلافات عقود المقاولين": ["تأخر تسليم المستخلصات", "تمديد فترة العقد"]
-  },
-  "قضايا الفساد والاحتيال": {
-    "شبهات فساد": ["استغلال النفوذ", "مخالفة معايير الاستهداف"]
-  },
-  "الأثر البيئي والاجتماعي": {
-    "أضرار تنفيذ المشاريع": ["أضرار الأراضي الزراعية", "مخلفات البناء"]
-  },
-  "السلامة المهنية": {
-    "إصابات العمل": ["غياب وسائل الحماية"]
-  },
-  "قضايا إدارية": {
-    "أداء الموظفين": ["تأخر الردود الرسمية"]
-  },
-  "قضايا بعدالة التدخلات": {
-    "استهداف المناطق": ["عدالة التوزيع للمشاريع"]
-  }
-}
-
-// محاكاة محاضر الفتح المسجلة في النظام للربط الإلزامي
-const REGISTERED_MINUTES_DATABASE = [
-  {
-    minutesId: "MIN-2026-001",
-    boxId: "BOX-800-01",
-    projectId: "800-13076",
-    projectName: "بناء جدران حماية واستصلاح أراضي زراعية - مقبنة",
-    sector: "الزراعة والري",
-    funder: "البنك الدولي",
-    officer: "دينا عبدالله علي محمد المسني"
-  },
-  {
-    minutesId: "MIN-2026-002",
-    boxId: "BOX-900-02",
-    projectId: "900-13569",
-    projectName: "حماية الأراضي الزراعية وإنشاء مناسح - التعزية",
-    sector: "الزراعة والري",
-    funder: "منظمة الأغذية والزراعة FAO",
-    officer: "باسم راشد عبدالرؤوف العريقي"
-  }
-]
-
-// عينة شاملة لقواعد المشاريع الـ 508
-const PROJECTS_DATABASE = [
-  { id: "800-13059", name: "مشروع تأهيل المدرجات الزراعية والآبار وتحسين الوضع البيئي والمعيشي لقرية الخشيلة عزلة الاقحوز -مقبنة-تعز", officer: "دينا عبدالله علي محمد المسني" },
-  { id: "800-13350", name: "تأهيل وترميم كرفانات درع والخورة وبركة السوعي لعزلة المشاولة العليا-المعافر-تعز", officer: "باسم راشد عبدالرؤوف العريقي" },
-  { id: "800-13359", name: "تحسين طريق حصبان أعلى صنمات - المسراخ - تعز", officer: "توفيق غالب نعمان العامري" },
-  { id: "800-14020", name: "مشروع رصف الطرق الداخلية وحماية وتصريف السيول - القاهرة والمظفر - تعز", officer: "أحمد مسعد علي" }
-]
+type ReferenceProject = { id: string; name: string; officer: string; sector?: string; unit?: string; funder?: string }
+type ReferenceMinute = { id: string; minuteNumber: string; boxNumber: string; projectNumber: string; projectName: string }
 
 export default function NewOperationPage() {
   const router = useRouter()
   const [isSaving, setIsSaving] = useState(false)
   const [step, setStep] = useState(1)
+  const [categoryHierarchy, setCategoryHierarchy] = useState<Record<string, Record<string, string[]>>>({})
+  const [availableDirectorates, setAvailableDirectorates] = useState<string[]>([])
+  const [availableIsolations, setAvailableIsolations] = useState<string[]>([])
+  const [availableVillages, setAvailableVillages] = useState<string[]>([])
+  const [projectResults, setProjectResults] = useState<ReferenceProject[]>([])
+  const [registeredMinutes, setRegisteredMinutes] = useState<ReferenceMinute[]>([])
   const [type, setType] = useState("")
   const [channel, setChannel] = useState("")
   const [name, setName] = useState("")
@@ -157,18 +79,87 @@ export default function NewOperationPage() {
   const stage1StatusName = attachment1 ? "جديدة" : "مستلمة"
   const stage2StatusName = isReferred ? "التصنيف والإحالة" : "التصنيف والمعالجة"
 
-  const availableDirectorates = Object.keys(TAIZ_DIRECTORATES)
-  const availableIsolations = directorate && TAIZ_DIRECTORATES[directorate] ? Object.keys(TAIZ_DIRECTORATES[directorate]) : []
-  const availableVillages = directorate && isolation && TAIZ_DIRECTORATES[directorate]?.[isolation] ? TAIZ_DIRECTORATES[directorate][isolation] : []
+  const availableSubClasses = mainClass ? Object.keys(categoryHierarchy[mainClass] || {}) : []
+  const availableSubClass2s = mainClass && subClass ? categoryHierarchy[mainClass]?.[subClass] || [] : []
+  const filteredProjects = projectResults
 
-  const availableSubClasses = mainClass && CATEGORY_HIERARCHY[mainClass] ? Object.keys(CATEGORY_HIERARCHY[mainClass]) : []
-  const availableSubClass2s = mainClass && subClass && CATEGORY_HIERARCHY[mainClass]?.[subClass] ? CATEGORY_HIERARCHY[mainClass][subClass] : []
+  useEffect(() => {
+    let cancelled = false
+    fetch(`/api/reference-data?kind=locations&level=directorates&governorate=${encodeURIComponent(province)}`, { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر تحميل المديريات")
+        if (!cancelled) setAvailableDirectorates(result.items || [])
+      })
+      .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر تحميل المديريات") })
 
-  const filteredProjects = PROJECTS_DATABASE.filter(p => {
-    const matchNo = searchNo ? p.id.includes(searchNo) : true
-    const matchName = searchName ? p.name.includes(searchName) : true
-    return matchNo && matchName
-  })
+    fetch("/api/reference-data?kind=categories", { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر تحميل التصنيفات")
+        const tree: Record<string, Record<string, string[]>> = {}
+        for (const item of result.categories || []) {
+          if (!tree[item.primaryCategory]) tree[item.primaryCategory] = {}
+          if (!tree[item.primaryCategory][item.subCategory]) tree[item.primaryCategory][item.subCategory] = []
+          if (item.secondSubCategory && !tree[item.primaryCategory][item.subCategory].includes(item.secondSubCategory)) {
+            tree[item.primaryCategory][item.subCategory].push(item.secondSubCategory)
+          }
+        }
+        if (!cancelled) setCategoryHierarchy(tree)
+      })
+      .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر تحميل التصنيفات") })
+
+    fetch("/api/reference-data?kind=minutes", { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر تحميل محاضر الفتح")
+        if (!cancelled) setRegisteredMinutes(result.items || [])
+      })
+      .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر تحميل محاضر الفتح") })
+    return () => { cancelled = true }
+  }, [province])
+
+  useEffect(() => {
+    if (!directorate) { setAvailableIsolations([]); return }
+    let cancelled = false
+    fetch(`/api/reference-data?kind=locations&level=subDistricts&governorate=${encodeURIComponent(province)}&directorate=${encodeURIComponent(directorate)}`, { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر تحميل العزل")
+        if (!cancelled) setAvailableIsolations(result.items || [])
+      })
+      .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر تحميل العزل") })
+    return () => { cancelled = true }
+  }, [province, directorate])
+
+  useEffect(() => {
+    if (!directorate || !isolation) { setAvailableVillages([]); return }
+    let cancelled = false
+    fetch(`/api/reference-data?kind=locations&level=villages&governorate=${encodeURIComponent(province)}&directorate=${encodeURIComponent(directorate)}&subDistrict=${encodeURIComponent(isolation)}`, { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر تحميل القرى")
+        if (!cancelled) setAvailableVillages(result.items || [])
+      })
+      .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر تحميل القرى") })
+    return () => { cancelled = true }
+  }, [province, directorate, isolation])
+
+  useEffect(() => {
+    const query = searchNo.trim() || searchName.trim()
+    if (!query) { setProjectResults([]); return }
+    let cancelled = false
+    const timer = setTimeout(() => {
+      fetch(`/api/reference-data?kind=projects&q=${encodeURIComponent(query)}`, { credentials: "same-origin", cache: "no-store" })
+        .then(async response => {
+          const result = await response.json()
+          if (!response.ok) throw new Error(result.error || "تعذر البحث عن المشاريع")
+          if (!cancelled) setProjectResults(result.items || [])
+        })
+        .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر البحث عن المشاريع") })
+    }, 250)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [searchNo, searchName])
 
   useEffect(() => {
     if (name) {
@@ -187,12 +178,12 @@ export default function NewOperationPage() {
       return
     }
 
-    const found = REGISTERED_MINUTES_DATABASE.find(m => m.minutesId === minutesId)
+    const found = registeredMinutes.find(m => m.minuteNumber === minutesId || m.id === minutesId)
     if (found) {
       setAutoFetchedMinutesData(found)
-      setSearchNo(found.projectId)
+      setSearchNo(found.projectNumber)
       setSearchName(found.projectName)
-      setReferredTo(found.officer)
+      setReferredTo("")
       toast.success(`تم استجلاب بيانات المشروع والصندوق آلياً عبر المحضر: ${found.minutesId}`)
     }
   }
@@ -242,7 +233,7 @@ export default function NewOperationPage() {
     return true
   }
 
-  const handleSelectProject = (proj: typeof PROJECTS_DATABASE[0]) => {
+  const handleSelectProject = (proj: ReferenceProject) => {
     setSearchNo(proj.id)
     setSearchName(proj.name)
     if (proj.officer) {
@@ -445,7 +436,7 @@ export default function NewOperationPage() {
                   <label className="block font-semibold mb-1">التصنيف الرئيسي *</label>
                   <select value={mainClass} onChange={(e) => { setMainClass(e.target.value); setSubClass(""); setSubClass2(""); }} className="w-full p-2 border rounded-lg bg-white">
                     <option value="">-- اختر الرئيسي --</option>
-                    {Object.keys(CATEGORY_HIERARCHY).map(c => <option key={c} value={c}>{c}</option>)}
+                    {Object.keys(categoryHierarchy).map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
                 <div>
@@ -478,9 +469,9 @@ export default function NewOperationPage() {
                     <label className="block font-semibold mb-1">اختر رقم المحضر من السجل المعتمد *</label>
                     <select value={selectedMinutesId} onChange={(e) => handleSelectMinutes(e.target.value)} className="w-full p-2.5 border rounded-lg bg-white font-bold font-mono text-slate-800">
                       <option value="">-- اختر رقم المحضر المقيد مسبقاً --</option>
-                      {REGISTERED_MINUTES_DATABASE.map(m => (
-                        <option key={m.minutesId} value={m.minutesId}>
-                          {m.minutesId} | صندوق: {m.boxId} | مشروع: {m.projectId} - {m.projectName}
+                      {registeredMinutes.map(m => (
+                        <option key={m.id} value={m.minuteNumber}>
+                          {m.minuteNumber} | صندوق: {m.boxNumber} | مشروع: {m.projectNumber} - {m.projectName}
                         </option>
                       ))}
                     </select>
@@ -488,11 +479,10 @@ export default function NewOperationPage() {
 
                   {autoFetchedMinutesData && (
                     <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg grid grid-cols-2 md:grid-cols-3 gap-2 text-emerald-900 font-semibold">
-                      <div>• رقم المحضر: <span className="font-mono font-bold">{autoFetchedMinutesData.minutesId}</span></div>
-                      <div>• رقم الصندوق: <span className="font-mono font-bold">{autoFetchedMinutesData.boxId}</span></div>
-                      <div>• رقم المشروع: <span className="font-mono font-bold">{autoFetchedMinutesData.projectId}</span></div>
+                      <div>• رقم المحضر: <span className="font-mono font-bold">{autoFetchedMinutesData.minuteNumber}</span></div>
+                      <div>• رقم الصندوق: <span className="font-mono font-bold">{autoFetchedMinutesData.boxNumber}</span></div>
+                      <div>• رقم المشروع: <span className="font-mono font-bold">{autoFetchedMinutesData.projectNumber}</span></div>
                       <div className="col-span-2">• اسم المشروع: <span className="font-bold">{autoFetchedMinutesData.projectName}</span></div>
-                      <div>• ضابط المشروع: <span className="font-bold">{autoFetchedMinutesData.officer}</span></div>
                     </div>
                   )}
                 </div>
