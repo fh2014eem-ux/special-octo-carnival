@@ -85,15 +85,27 @@ interface StoreContextValue extends DataState {
 
 const StoreContext = createContext<StoreContextValue | null>(null)
 
+function sanitizeLocalData(data: DataState): DataState {
+  return {
+    ...data,
+    // Passwords must never be restored from or written to browser storage.
+    users: data.users.map((user) => {
+      const safeUser = { ...user }
+      delete safeUser.password
+      return safeUser
+    }),
+  }
+}
+
 function loadData(): DataState {
   if (typeof window === "undefined") return initialData
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return initialData
+    if (!raw) return sanitizeLocalData(initialData)
     const parsed = JSON.parse(raw)
-    return { ...initialData, ...parsed }
+    return sanitizeLocalData({ ...initialData, ...parsed })
   } catch {
-    return initialData
+    return sanitizeLocalData(initialData)
   }
 }
 
@@ -148,7 +160,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready) return
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeLocalData(data)))
     } catch {
       /* ignore quota */
     }
