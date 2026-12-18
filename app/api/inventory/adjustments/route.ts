@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const direction = body.direction
   const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 2000) : ""
   const quantity = typeof body.quantity === "number" ? body.quantity : Number(body.quantity)
-  if (!branch || !itemName || !unit || !reason || !["INCREASE", "DECREASE"].includes(String(direction)) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) {
+  if (!Object.values(BRANCHES).some(item => item.key === branch) || !itemName || !unit || !reason || !["INCREASE", "DECREASE"].includes(String(direction)) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) {
     return NextResponse.json({ error: "أدخل بيانات التسوية والاتجاه والكمية الصحيحة وسبب التسوية." }, { status: 422 })
   }
   try {
