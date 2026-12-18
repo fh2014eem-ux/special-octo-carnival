@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { useStore } from "@/lib/store"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -105,8 +104,7 @@ const PROJECTS_DATABASE = [
 
 export default function NewOperationPage() {
   const router = useRouter()
-  const { addOperation } = useStore()
-
+  const [isSaving, setIsSaving] = useState(false)
   const [step, setStep] = useState(1)
   const [type, setType] = useState("")
   const [channel, setChannel] = useState("")
@@ -253,23 +251,52 @@ export default function NewOperationPage() {
     }
   }
 
-  const handleFinalSave = () => {
+  const handleFinalSave = async () => {
+    if (isSaving) return
+    setIsSaving(true)
     const computedStatus = type === "إطراء" ? "مغلقة" : stage1StatusName
     const computedEvaluation = isSimpleType ? "محقة" : finalEvaluation
-
-    addOperation({
+    const payload = {
       type, channel, name, gender, capacity, phone, altPhone, email, accusedPerson,
       province, directorate, isolation, village, subject, description,
       mainClass: isSimpleType ? type : mainClass, subClass, subClass2, sensitivity, priority,
-      projectNo: searchNo, projectName: searchName, referredTo, internalReply,
+      projectNo: searchNo, projectName: searchName, minuteId: selectedMinutesId,
+      referredTo, internalReply,
       finalClosingText: isSimpleType ? "معالجة تلقائية عملية مبسطة" : finalClosingText,
       closingChannel: closingChannel || "الرسائل النصية",
-      replyMessage, finalEvaluation: computedEvaluation, requiresAnalysis: isSimpleType ? "لا" : requiresAnalysis,
-      status: computedStatus
-    })
+      replyMessage, finalEvaluation: computedEvaluation,
+      requiresAnalysis: isSimpleType ? "لا" : requiresAnalysis,
+      status: computedStatus,
+    }
 
-    toast.success(`تم حفظ العملية بنجاح! الحالة المسجلة: "${computedStatus}"`)
-    router.push("/operations")
+    const formData = new FormData()
+    formData.append("payload", JSON.stringify(payload))
+    if (attachment1) formData.append("attachment1", attachment1)
+    if (attachment2) formData.append("attachment2", attachment2)
+    if (attachment3) formData.append("attachment3", attachment3)
+
+    try {
+      const response = await fetch("/api/operations", {
+        method: "POST",
+        body: formData,
+        credentials: "same-origin",
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        const details = result?.errors && typeof result.errors === "object"
+          ? Object.values(result.errors).join(" ")
+          : ""
+        throw new Error([result?.error || "تعذر حفظ العملية.", details].filter(Boolean).join(" "))
+      }
+      const operationNumber = result?.operation?.operationNumber
+      if (!operationNumber) throw new Error("لم يُرجع الخادم رقم العملية؛ لم يتم تأكيد الحفظ.")
+      toast.success(`تم حفظ العملية في قاعدة البيانات. رقم العملية: ${operationNumber}`)
+      router.push("/operations")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر حفظ العملية في قاعدة البيانات.")
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -583,8 +610,8 @@ export default function NewOperationPage() {
 
             <div className="flex justify-between pt-4">
               <Button variant="outline" onClick={() => setStep(2)}>السابق</Button>
-              <Button onClick={handleFinalSave} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6">
-                حفظ نهائي وإغلاق العملية ✓
+              <Button onClick={handleFinalSave} disabled={isSaving} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6">
+                {isSaving ? "جارٍ الحفظ..." : "حفظ نهائي وإغلاق العملية ✓"}
               </Button>
             </div>
           </CardContent>
