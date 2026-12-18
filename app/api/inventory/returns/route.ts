@@ -6,6 +6,11 @@ import { BRANCHES } from "@/lib/data/constants"
 
 export const runtime = "nodejs"
 
+function canonicalBranch(branch: string) {
+  const configured = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
+  return configured?.key || branch
+}
+
 function branchNames(branch: string) {
   const configured = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
   return configured ? [configured.key, configured.name] : [branch]
@@ -17,7 +22,7 @@ export async function POST(request: Request) {
   if (!isSystemAdministrator(user)) return NextResponse.json({ error: "تسجيل الإرجاع مخصص لمدير النظام." }, { status: 403 })
   let body: { branch?: unknown; itemName?: unknown; unit?: unknown; quantity?: unknown; fromTo?: unknown; notes?: unknown }
   try { body = await request.json() } catch { return NextResponse.json({ error: "صيغة البيانات غير صحيحة." }, { status: 400 }) }
-  const branch = typeof body.branch === "string" ? body.branch.trim().slice(0, 100) : ""
+  const branch = canonicalBranch(typeof body.branch === "string" ? body.branch.trim().slice(0, 100) : "")
   const itemName = typeof body.itemName === "string" ? body.itemName.trim().slice(0, 200) : ""
   const unit = typeof body.unit === "string" ? body.unit.trim().slice(0, 80) : ""
   const fromTo = typeof body.fromTo === "string" ? body.fromTo.trim().slice(0, 200) : ""
