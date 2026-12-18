@@ -17,7 +17,7 @@ type Movement = {
   itemName: string; unit: string; quantity: number; balanceBefore: number; balanceAfter: number
   projectNumber: string | null; projectName: string | null; createdByName: string
 }
-type InventoryData = { balances: Balance[]; requests: InventoryRequest[]; movements: Movement[]; canDecideRequests?: boolean }
+type InventoryData = { balances: Balance[]; requests: InventoryRequest[]; movements: Movement[]; canDecideRequests?: boolean; canReceiveRequests?: boolean; canIssueStock?: boolean }
 
 const EMPTY: InventoryData = { balances: [], requests: [], movements: [] }
 
@@ -30,7 +30,7 @@ export default function InventoryPage() {
   const [quantity, setQuantity] = useState("")
   const [purpose, setPurpose] = useState("")
   const [projectNumber, setProjectNumber] = useState("")
-  const [notes, setNotes] = useState("")
+  const [notes, setNotes] = useState("")\n  const [recipientName, setRecipientName] = useState("")\n  const [issueItemName, setIssueItemName] = useState("")\n  const [issueUnit, setIssueUnit] = useState("")\n  const [issueQuantity, setIssueQuantity] = useState("")\n  const [issueRecipient, setIssueRecipient] = useState("")\n  const [issueProjectNumber, setIssueProjectNumber] = useState("")\n  const [issueNotes, setIssueNotes] = useState("")
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -60,7 +60,7 @@ export default function InventoryPage() {
     }
   }
 
-  async function createRequest() {
+  async function receiveRequest(id: string) {\n    if (!recipientName.trim()) { toast.error("أدخل اسم مستلم المواد أولاً."); return }\n    try {\n      const response = await fetch(`/api/inventory/requests/${id}/receive`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipientName }) })\n      const result = await response.json()\n      if (!response.ok) throw new Error(result.error || "تعذر إثبات الاستلام.")\n      toast.success(result.message || "تم إثبات الاستلام.")\n      setRecipientName("")\n      await refresh()\n    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر إثبات الاستلام.") }\n  }\n\n  async function issueStock() {\n    const parsed = Number(issueQuantity)\n    if (!issueItemName.trim() || !issueUnit.trim() || !issueRecipient.trim() || !Number.isSafeInteger(parsed) || parsed < 1) { toast.error("أدخل الصنف والوحدة والمستلم وكمية صحيحة موجبة."); return }\n    try {\n      const response = await fetch("/api/inventory/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemName: issueItemName, unit: issueUnit, quantity: parsed, recipient: issueRecipient, projectNumber: issueProjectNumber, notes: issueNotes }) })\n      const result = await response.json()\n      if (!response.ok) throw new Error(result.error || "تعذر صرف المواد.")\n      toast.success(result.message || "تم الصرف.")\n      setIssueItemName(""); setIssueUnit(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setIssueNotes("")\n      await refresh()\n    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر صرف المواد.") }\n  }\n\n  async function createRequest() {
     const parsedQuantity = Number(quantity)
     if (!itemName.trim() || !unit.trim() || !purpose.trim() || !Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
       toast.error("أدخل الصنف والوحدة والغرض وكمية صحيحة أكبر من صفر.")
@@ -100,7 +100,7 @@ export default function InventoryPage() {
           <label className="space-y-1 text-sm"><span>رقم المشروع (اختياري)</span><Input value={projectNumber} onChange={e => setProjectNumber(e.target.value)} placeholder="رقم المشروع من المرجع المركزي" /></label>
           <label className="space-y-1 text-sm md:col-span-2"><span>الغرض من الطلب *</span><Input value={purpose} onChange={e => setPurpose(e.target.value)} /></label>
           <label className="space-y-1 text-sm md:col-span-2"><span>ملاحظات</span><Input value={notes} onChange={e => setNotes(e.target.value)} /></label>
-          <div className="md:col-span-2"><Button onClick={createRequest} disabled={saving}>{saving ? "جارٍ الحفظ..." : "إرسال الطلب للمراجعة"}</Button></div>
+          <label className="space-y-1 text-sm md:col-span-2"><span>اسم المستلم عند إثبات الاستلام (يدخل عند الاستلام)</span><Input value={recipientName} onChange={e => setRecipientName(e.target.value)} /></label>\n          <div className="md:col-span-2"><Button onClick={createRequest} disabled={saving}>{saving ? "جارٍ الحفظ..." : "إرسال الطلب للمراجعة"}</Button></div>
         </CardContent>
       </Card>
 
@@ -118,8 +118,8 @@ export default function InventoryPage() {
         <CardHeader><CardTitle>سجل طلبات المخزون</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto">
           {data.requests.length === 0 ? <p className="p-4 text-sm text-gray-500">لا توجد طلبات مسجلة.</p> : (
-            <table className="w-full text-sm"><thead><tr className="border-b bg-gray-50"><th className="p-3">رقم الطلب</th><th className="p-3">الفرع</th><th className="p-3">الصنف</th><th className="p-3">الكمية</th><th className="p-3">المشروع</th><th className="p-3">الحالة</th><th className="p-3">تاريخ الطلب</th>{data.canDecideRequests && <th className="p-3">الإجراء</th>}</tr></thead>
-              <tbody>{data.requests.map(row => <tr key={row.id} className="border-b"><td className="p-3 font-mono">{row.requestNumber}</td><td className="p-3">{row.branch}</td><td className="p-3">{row.itemName} ({row.unit})</td><td className="p-3">{row.requestedQuantity}</td><td className="p-3">{row.projectNumber || "—"} {row.projectName || ""}</td><td className="p-3">{row.status === "PENDING" ? "قيد المراجعة" : row.status}</td><td className="p-3">{new Date(row.requestedAt).toLocaleDateString("ar-YE")}</td>{data.canDecideRequests && <td className="p-3"><div className="flex gap-2"><Button size="sm" onClick={() => void decideRequest(row.id, "APPROVE")} disabled={row.status !== "PENDING"}>اعتماد</Button><Button size="sm" variant="outline" onClick={() => void decideRequest(row.id, "REJECT")} disabled={row.status !== "PENDING"}>رفض</Button></div></td>}</tr>)}</tbody></table>
+            <table className="w-full text-sm"><thead><tr className="border-b bg-gray-50"><th className="p-3">رقم الطلب</th><th className="p-3">الفرع</th><th className="p-3">الصنف</th><th className="p-3">الكمية</th><th className="p-3">المشروع</th><th className="p-3">الحالة</th><th className="p-3">تاريخ الطلب</th>{(data.canDecideRequests || data.canReceiveRequests) && <th className="p-3">الإجراء</th>}</tr></thead>
+              <tbody>{data.requests.map(row => <tr key={row.id} className="border-b"><td className="p-3 font-mono">{row.requestNumber}</td><td className="p-3">{row.branch}</td><td className="p-3">{row.itemName} ({row.unit})</td><td className="p-3">{row.requestedQuantity}</td><td className="p-3">{row.projectNumber || "—"} {row.projectName || ""}</td><td className="p-3">{row.status === "PENDING" ? "قيد المراجعة" : row.status}</td><td className="p-3">{new Date(row.requestedAt).toLocaleDateString("ar-YE")}</td>{(data.canDecideRequests || data.canReceiveRequests) && <td className="p-3"><div className="flex flex-wrap gap-2">{data.canDecideRequests && <><Button size="sm" onClick={() => void decideRequest(row.id, "APPROVE")} disabled={row.status !== "PENDING"}>اعتماد</Button><Button size="sm" variant="outline" onClick={() => void decideRequest(row.id, "REJECT")} disabled={row.status !== "PENDING"}>رفض</Button></>}{data.canReceiveRequests && <Button size="sm" variant="outline" onClick={() => void receiveRequest(row.id)} disabled={row.status !== "APPROVED"}>إثبات الاستلام</Button>}</div></td>}</tr>)}</tbody></table>
           )}
         </CardContent>
       </Card>
