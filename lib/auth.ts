@@ -49,15 +49,28 @@ export const auth = betterAuth({
         throw new Error("Password reset email delivery is not configured.")
       }
 
-      const accountUsername = (user as typeof user & { username?: string }).username
-      const username = accountUsername ? `اسم المستخدم: ${accountUsername}` : ""
+      // Better Auth's reset callback type omits fields added by the username plugin.
+      // Read the username from the same authenticated PostgreSQL user record instead
+      // of relying on an unsafe type assertion.
+      let usernameLine = ""
+      try {
+        const usernameResult = await pool.query<{ username: string }>(
+          'SELECT "username" FROM "user" WHERE "email" = $1 LIMIT 1',
+          [user.email],
+        )
+        const accountUsername = usernameResult.rows[0]?.username
+        if (accountUsername) usernameLine = `اسم المستخدم: ${accountUsername}`
+      } catch {
+        // Password recovery must still work if the optional username lookup fails.
+      }
+
       const text = [
         `مرحباً ${user.name}،`,
-        username,
+        usernameLine,
         "تلقينا طلباً لاستعادة حسابك في نظام الشكاوى والبلاغات.",
         `لإعادة تعيين كلمة المرور افتح الرابط التالي خلال ساعة واحدة: ${url}`,
         "إذا لم تطلب هذه الرسالة، فتجاهلها. لن تتغير كلمة المرور دون استخدام الرابط.",
-      ].filter(Boolean).join("\\n")
+      ].filter(Boolean).join("\n")
 
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
