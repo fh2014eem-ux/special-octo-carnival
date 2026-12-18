@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SENSITIVITY, STATUS, STATUS_LIST, RESPONSE_CHANNELS, MESSAGE_CHANNELS, EVALUATIONS } from "@/lib/data/constants"
 
 export function ProcessingPanel({ op }: { op: Operation }) {
-  const { updateOperation, responders } = useStore()
+  const { responders } = useStore()
 
   const [mainClass, setMainClass] = useState(op.mainClass ?? "")
   const [subClass, setSubClass] = useState(op.subClass ?? "")
@@ -25,17 +25,31 @@ export function ProcessingPanel({ op }: { op: Operation }) {
   // شرط إظهار رقم المحضر فقط مع قناة "صندوق الشكاوى"
   const isComplaintBox = op.channel === "صندوق الشكاوى"
 
-  function saveProcessing() {
-    updateOperation(op.id, {
-      mainClass,
-      subClass,
-      sensitivity,
-      minutesNo: isComplaintBox ? (minutesNo.trim() || undefined) : undefined,
-      officerReply: officerReply.trim() || undefined,
-      responder: responder || undefined,
-      status: status === STATUS.NEW ? STATUS.PROCESSING : status,
-    })
-    toast.success("تم حفظ بيانات المعالجة والتصنيف")
+  async function saveProcessing() {
+    try {
+      const response = await fetch(`/api/operations/${encodeURIComponent(op.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mainClass,
+          subClass,
+          sensitivity,
+          minutesNo: isComplaintBox ? minutesNo.trim() : "",
+          internalReply: officerReply.trim(),
+          responder,
+          status: status === STATUS.NEW ? STATUS.PROCESSING : status,
+        }),
+      })
+      const result = await response.json()
+      if (!response.ok) {
+        toast.error(typeof result.error === "string" ? result.error : "تعذر حفظ بيانات المعالجة.")
+        return
+      }
+      if (status === STATUS.NEW) setStatus(STATUS.PROCESSING)
+      toast.success("تم حفظ بيانات المعالجة في قاعدة البيانات")
+    } catch {
+      toast.error("تعذر الاتصال بالخادم؛ لم يتم تأكيد حفظ المعالجة.")
+    }
   }
 
   const [closure, setClosure] = useState(op.closure ?? "")
@@ -63,17 +77,33 @@ export function ProcessingPanel({ op }: { op: Operation }) {
       return
     }
 
-    updateOperation(op.id, {
-      closure: closure.trim(),
-      replyChannels,
-      message: message.trim() || undefined,
-      evaluation: evaluation || undefined,
-      status: STATUS.CLOSED,
-    })
-    toast.success("تم إغلاق العملية بنجاح")
+    void (async () => {
+      try {
+        const response = await fetch(`/api/operations/${encodeURIComponent(op.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            finalClosingText: closure.trim(),
+            replyChannels,
+            replyMessage: message.trim(),
+            finalEvaluation: evaluation,
+            status: STATUS.CLOSED,
+          }),
+        })
+        const result = await response.json()
+        if (!response.ok) {
+          toast.error(typeof result.error === "string" ? result.error : "تعذر إغلاق العملية.")
+          return
+        }
+        setStatus(STATUS.CLOSED)
+        toast.success("تم حفظ الإغلاق في قاعدة البيانات")
+      } catch {
+        toast.error("تعذر الاتصال بالخادم؛ لم يتم تأكيد إغلاق العملية.")
+      }
+    })()
   }
 
-  const isClosed = op.status === STATUS.CLOSED
+  const isClosed = op.status === STATUS.CLOSED || status === STATUS.CLOSED
 
   return (
     <div className="flex flex-col gap-6">
