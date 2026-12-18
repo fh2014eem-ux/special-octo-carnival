@@ -42,10 +42,12 @@ export default function FieldMonitoringPage() {
   const [result, setResult] = useState("")
 
   const handleAdd = async () => {
+    if (saving) return
     if (!selectedProject || selectedProject.id !== projectNo.trim() || !result.trim() || !officer.trim()) {
       toast.error("اختر مشروعاً معتمداً من قائمة المرجع المركزي، وأدخل اسم المنفذ ونتائج المتابعة.")
       return
     }
+    setSaving(true)
     setSaving(true)
     try {
       const response = await fetch("/api/field-monitoring", {
