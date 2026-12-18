@@ -1,0 +1,164 @@
+import { NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
+import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
+import { BRANCHES, COMPLAINTS_MANAGER_ROLE, DATA_ENTRY_ROLE, SYSTEM_ADMIN_ROLE } from "@/lib/data/constants"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+
+function branchNames(branch: string) {
+  const configured = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
+  return configured ? [configured.key, configured.name] : [branch]
+}
+function text(input: unknown, max = 2000) {
+  return typeof input === "string" ? input.trim().slice(0, max) : ""
+}
+function count(input: unknown) {
+  const value = Number(input)
+  return Number.isInteger(value) && value >= 0 && value <= 1000000 ? value : -1
+}
+function validDate(input: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(input) && !Number.isNaN(Date.parse(input))
+}
+function delayStatus(expected: string, actual: string) {
+  const days = Math.ceil((Date.parse(actual) - Date.parse(expected)) / 86400000)
+  return days <= 0 ? "ضمن المدة" : days <= 3 ? "تأخير بسيط" : "متأخر"
+}
+function allowed(user: { role?: string }) {
+  return [DATA_ENTRY_ROLE, COMPLAINTS_MANAGER_ROLE, SYSTEM_ADMIN_ROLE].includes(user.role as typeof DATA_ENTRY_ROLE)
+}
+
+export async function GET(request: Request) {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  if (!isSystemAdministrator(user) && !user.branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+  const kind = new URL(request.url).searchParams.get("kind")
+  const where = isSystemAdministrator(user) ? {} : { branch: { in: branchNames(user.branch || "") } }
+  try {
+    if (kind === "boxes") {
+      const items = await prisma.fieldBox.findMany({
+        where, orderBy: { createdAt: "desc" }, take: 1000,
+        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, status: true, branch: true, createdAt: true },
+      })
+      return NextResponse.json({ items })
+    }
+    if (kind === "minutes") {
+      const items = await prisma.boxOpeningMinute.findMany({
+        where, orderBy: { createdAt: "desc" }, take: 1000,
+        select: { id: true, minuteNumber: true, boxNumber: true, projectNumber: true, projectName: true, openingDate: true, minutesDate: true, deliveryDate: true, entryDate: true, expectedDate: true, totalOperations: true, complaintsCount: true, reportsCount: true, requestsCount: true, proposalsCount: true, inquiriesCount: true, praisesCount: true, acceptedAttachments: true, rejectedAttachments: true, rejectionReasons: true, delayStatus: true, branch: true, createdAt: true },
+      })
+      return NextResponse.json({ items })
+    }
+    return NextResponse.json({ error: "حدد نوع السجل: boxes أو minutes." }, { status: 400 })
+  } catch (error) {
+    console.error("Complaint box listing failed", error)
+    return NextResponse.json({ error: "تعذر جلب سجلات الصناديق ومحاضر الفتح." }, { status: 500 })
+  }
+}
+
+export async function POST(request: Request) {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  if (!allowed(user)) return NextResponse.json({ error: "لا تملك صلاحية تسجيل هذه البيانات." }, { status: 403 })
+  const branch = user.branch || (isSystemAdministrator(user) ? "الإدارة العامة" : "")
+  if (!branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+
+  let payload: Record<string, unknown>
+  try {
+    const body: unknown = await request.json()
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid")
+    payload = body as Record<string, unknown>
+  } catch {
+    return NextResponse.json({ error: "صيغة البيانات غير صحيحة." }, { status: 400 })
+  }
+
+  const kind = text(payload.kind, 20)
+  const projectNumber = text(payload.projectNumber, 100)
+  if (!projectNumber) return NextResponse.json({ error: "رقم المشروع مطلوب." }, { status: 422 })
+  const project = await prisma.chmReferenceProject.findUnique({
+    where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true },
+  })
+  if (!project || !project.active) return NextResponse.json({ error: "المشروع غير موجود أو غير نشط في المرجع المركزي." }, { status: 422 })
+  if (!isSystemAdministrator(user) && project.branch && !branchNames(branch).includes(project.branch)) {
+    return NextResponse.json({ error: "المشروع لا يتبع نطاق فرعك." }, { status: 403 })
+  }
+
+  try {
+    if (kind === "box") {
+      const boxNumber = text(payload.boxNumber, 100)
+      const installDate = text(payload.installDate, 10)
+      const boxCount = count(payload.boxCount)
+      const installLocation = text(payload.installLocation, 500)
+      const reasonForPlace = text(payload.reasonForPlace, 1000)
+      const chosenBy = text(payload.chosenBy, 300)
+      if (!boxNumber || !validDate(installDate) || boxCount < 1 || !installLocation || !reasonForPlace || !chosenBy) {
+        return NextResponse.json({ error: "أكمل رقم الصندوق والتاريخ والعدد ومكان التعليق وسبب اختياره ومن اختار المكان." }, { status: 422 })
+      }
+      const item = await prisma.$transaction(async tx => {
+        const created = await tx.fieldBox.create({
+          data: { boxNumber, projectNumber, projectName: project.projectName, installLocation, installDate, reasonForPlace, chosenBy, boxCount, branch, status: "يحتاج فتح" },
+        })
+        await tx.auditLog.create({
+          data: { operationId: created.id, action: "FIELD_BOX_CREATED", performedBy: user.id, details: JSON.stringify({ boxNumber, projectNumber }) },
+        })
+        return created
+      })
+      return NextResponse.json({ message: "تم تسجيل الصندوق.", item }, { status: 201 })
+    }
+
+    if (kind === "minute") {
+      const boxNumber = text(payload.boxNumber, 100)
+      const openingDate = text(payload.openingDate, 10)
+      const expectedDate = text(payload.expectedDate, 10)
+      const minutesDate = text(payload.minutesDate, 10)
+      const deliveryDate = text(payload.deliveryDate, 10)
+      const entryDate = text(payload.entryDate, 10) || new Date().toISOString().slice(0, 10)
+      const totalOperations = count(payload.totalAccepted)
+      const accepted = {
+        complaints: count(payload.complaints), reports: count(payload.reports), requests: count(payload.requests),
+        proposals: count(payload.proposals), inquiries: count(payload.inquiries), praises: count(payload.praises),
+      }
+      const rejected = count(payload.totalRejected)
+      const distributed = Object.values(accepted).reduce((sum, value) => sum + value, 0)
+      if (!boxNumber || ![openingDate, expectedDate, minutesDate, deliveryDate, entryDate].every(validDate) ||
+          [totalOperations, rejected, ...Object.values(accepted)].some(value => value < 0) ||
+          distributed !== totalOperations || !text(payload.openingCommittee, 1000)) {
+        return NextResponse.json({ error: "تحقق من الصندوق والتواريخ وأعداد العمليات ومجموع المقبول واسم لجنة الفتح." }, { status: 422 })
+      }
+      const box = await prisma.fieldBox.findFirst({
+        where: { boxNumber, ...(isSystemAdministrator(user) ? {} : { branch: { in: branchNames(branch) } }) },
+        select: { boxNumber: true, projectNumber: true, projectName: true, branch: true },
+      })
+      if (!box) return NextResponse.json({ error: "الصندوق غير موجود ضمن نطاق فرعك." }, { status: 404 })
+      if (box.projectNumber !== projectNumber) return NextResponse.json({ error: "المشروع المحدد لا يطابق مشروع الصندوق." }, { status: 422 })
+
+      const item = await prisma.$transaction(async tx => {
+        const minuteNumber = `MIN-${new Date().getUTCFullYear()}-${Date.now().toString().slice(-8)}`
+        const created = await tx.boxOpeningMinute.create({
+          data: {
+            minuteNumber, boxNumber, projectNumber: box.projectNumber, projectName: box.projectName,
+            openingDate, expectedDate, deliveryDate, entryDate, minutesDate,
+            openingCommittee: text(payload.openingCommittee, 1000), branch,
+            totalOperations, complaintsCount: accepted.complaints, reportsCount: accepted.reports,
+            requestsCount: accepted.requests, proposalsCount: accepted.proposals, inquiriesCount: accepted.inquiries,
+            praisesCount: accepted.praises, acceptedAttachments: totalOperations,
+            rejectedAttachments: rejected, rejectionReasons: text(payload.rejectionReason, 2000) || null,
+            delayStatus: delayStatus(expectedDate, openingDate),
+          },
+        })
+        await tx.auditLog.create({
+          data: { operationId: created.id, action: "BOX_OPENING_MINUTE_CREATED", performedBy: user.id, details: JSON.stringify({ minuteNumber, boxNumber, projectNumber }) },
+        })
+        return created
+      })
+      return NextResponse.json({ message: "تم حفظ محضر الفتح.", item }, { status: 201 })
+    }
+    return NextResponse.json({ error: "نوع العملية غير معروف." }, { status: 400 })
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      return NextResponse.json({ error: "رقم الصندوق أو المحضر مسجل مسبقاً." }, { status: 409 })
+    }
+    console.error("Complaint box save failed", error)
+    return NextResponse.json({ error: "تعذر حفظ البيانات في قاعدة البيانات." }, { status: 500 })
+  }
+}
