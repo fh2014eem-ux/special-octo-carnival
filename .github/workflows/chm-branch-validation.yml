@@ -10,6 +10,7 @@ on:
       - "components/**"
       - "lib/**"
       - "scripts/**"
+      - "docs/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "tsconfig.json"
