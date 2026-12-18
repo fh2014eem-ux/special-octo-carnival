@@ -88,6 +88,15 @@ The classification worksheet was inspected for comparison only. The approved cla
 
 **No reference rows have been imported or replaced as part of this workbook inspection.** Existing active category count on the isolated Neon runtime branch was 191, which differs from the 158 unique triples in this saved workbook snapshot. This reinforces the need to preserve the authoritative Word source and not replace active categories using this workbook.
 
+
+## Follow-up implementation validation
+
+- Project import now stores all 111 source columns in the project JSON snapshot instead of discarding fields outside the initial display subset.
+- The authenticated project reference API returns the preserved source-column map, and the project picker provides an expandable view of all non-empty imported fields.
+- The approved Word classification reference remains authoritative; no Excel classification replacement path was added.
+- GitHub Actions run `50245144678` passed on code revision `fef7dec0df93828037ec2c947fd7678a20c2a84c`, including dependency install, Prisma validation/client generation, API route static guard check, TypeScript, and production build.
+- The audit-document-only commit after that code revision does not change runtime code.
+
 ## Release decision
 
 The source revision passes CI build/static checks, but the application is **not yet release-ready**. Remaining blockers include legacy Store consumers, HTTP/runtime authorization testing, official migration-path validation, current Excel reconciliation/import, and a successful local Windows run. No final ZIP or Vercel deployment should be produced until these blockers are cleared.
