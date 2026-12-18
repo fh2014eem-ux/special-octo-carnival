@@ -60,7 +60,7 @@ export async function POST(request: Request) {
   if (!branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
 
   let payload: Record<string, unknown>
-  let uploadedFiles: Array<{ fileName: string; mimeType: string; fileSize: number; fileContent: Buffer }> = []
+  let uploadedFiles: Array<{ fileName: string; mimeType: string; fileSize: number; fileContent: Uint8Array<ArrayBuffer> }> = []
   try {
     const formData = await request.formData()
     const rawPayload = formData.get("payload")
@@ -81,7 +81,9 @@ export async function POST(request: Request) {
       const isPng = file.type === "image/png" && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
       if (!isPdf && !isJpeg && !isPng) return NextResponse.json({ error: "نوع ملف غير مدعوم أو لا يطابق محتوى الملف. المسموح: PDF وJPG وPNG." }, { status: 415 })
       const fileName = file.name.replace(/[\\/\r\n\0]/g, "_").slice(0, 180) || "attachment"
-      uploadedFiles.push({ fileName, mimeType: isPdf ? "application/pdf" : isJpeg ? "image/jpeg" : "image/png", fileSize: bytes.length, fileContent: bytes })
+      const fileContent = new Uint8Array(bytes.length)
+      fileContent.set(bytes)
+      uploadedFiles.push({ fileName, mimeType: isPdf ? "application/pdf" : isJpeg ? "image/jpeg" : "image/png", fileSize: bytes.length, fileContent })
     }
   } catch {
     return NextResponse.json({ error: "بيانات التقرير أو المرفقات غير مكتملة أو بصيغة غير صحيحة." }, { status: 400 })
