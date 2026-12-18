@@ -5,6 +5,7 @@ import Link from "next/link"
 import type { Operation } from "@/lib/types"
 import { StatusBadge, TypeBadge } from "@/components/shared"
 import { ProcessingPanel } from "@/components/operations/processing-panel"
+import { ReferralsPanel } from "@/components/operations/referrals-panel"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
@@ -133,6 +134,7 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
       ) : null}
 
       <ProcessingPanel op={op} />
+      <ReferralsPanel operationId={op.id} />
     </div>
   )
 }
