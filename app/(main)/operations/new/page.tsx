@@ -150,7 +150,7 @@ export default function NewOperationPage() {
     if (!query) { setProjectResults([]); return }
     let cancelled = false
     const timer = setTimeout(() => {
-      fetch(`/api/reference-data?kind=projects&q=${encodeURIComponent(query)}`, { credentials: "same-origin", cache: "no-store" })
+      fetch(`/api/reference-data?kind=projects&number=${encodeURIComponent(searchNo.trim())}&name=${encodeURIComponent(searchName.trim())}`, { credentials: "same-origin", cache: "no-store" })
         .then(async response => {
           const result = await response.json()
           if (!response.ok) throw new Error(result.error || "تعذر البحث عن المشاريع")
