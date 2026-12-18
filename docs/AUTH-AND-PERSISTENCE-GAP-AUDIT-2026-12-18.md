@@ -75,3 +75,17 @@ GitHub Actions run `50157154909` completed successfully on commit `892bc236cd036
 ## Safety boundary
 
 No Better Auth data migration, SQL migration, `db push`, Neon connection, production change, or deployment was performed.
+
+## Follow-up: Preview login failure and recovery feature (2026-12-18)
+
+A read-only Neon test-branch query confirmed the requested faheem account exists, is active, has the administrator role, and has a credential account row with a non-empty password hash. The query did not retrieve or expose the hash and did not attempt to verify a password. The account email is not marked verified; the current Better Auth configuration does not require email verification for password sign-in, so that flag alone does not explain the rejection.
+
+Source review found that the Preview Better Auth base URL preferred VERCEL_PROJECT_PRODUCTION_URL over the deployment-specific VERCEL_URL. This could make a Preview instance construct auth URLs against the Production domain. The order was corrected to prefer VERCEL_URL, and the explicit BETTER_AUTH_URL is included among trusted origins.
+
+Added:
+- /forgot-password: accepts the account's registered email and returns a non-enumerating response.
+- /reset-password: validates the one-time token and allows password reset; reset tokens expire after one hour and existing sessions are revoked.
+- The reset email includes the account username and reset link, so one verified mailbox can recover both the username and password.
+- Resend delivery is configured server-side only through RESEND_API_KEY and EMAIL_FROM. These secrets are not currently present in the branch-scoped Vercel Preview environment, so actual email delivery remains disabled until the user configures a verified sender and API key. No reset email was sent and no password was changed.
+
+The Preview environment continues to use only the isolated Neon test branch. No production environment or data was changed.
