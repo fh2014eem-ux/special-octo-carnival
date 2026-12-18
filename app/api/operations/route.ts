@@ -110,6 +110,9 @@ export async function POST(request: Request) {
 
   const projectNumber = textValue(payload.projectNo, 100)
   let projectName = textValue(payload.projectName, 500)
+  if (!projectNumber) {
+    return NextResponse.json({ error: "اختيار مشروع معتمد إلزامي قبل حفظ العملية." }, { status: 422 })
+  }
   if (projectNumber) {
     const project = await prisma.chmReferenceProject.findUnique({
       where: { projectNumber },
