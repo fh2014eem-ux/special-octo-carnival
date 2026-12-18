@@ -354,6 +354,80 @@ model InventoryItem {
   createdAt     DateTime @default(now()) @db.Timestamp(3)
 }
 
+
+model InventoryBalance {
+  id             String   @id @default(uuid())
+  branch         String
+  itemName       String
+  unit           String
+  quantityOnHand Int      @default(0)
+  createdAt      DateTime @default(now()) @db.Timestamp(3)
+  updatedAt      DateTime @updatedAt @db.Timestamp(3)
+
+  @@unique([branch, itemName, unit])
+  @@index([branch, itemName])
+}
+
+model InventoryMovement {
+  id              String   @id @default(uuid())
+  movementNumber  String   @unique
+  branch          String
+  movementDate    DateTime @db.Timestamp(3)
+  movementType    String
+  itemName        String
+  unit            String
+  quantity        Int
+  balanceBefore   Int
+  balanceAfter    Int
+  fromTo          String?
+  projectNumber   String?
+  projectName     String?
+  requestId       String?
+  notes           String?
+  createdById     String
+  createdByName   String
+  createdAt       DateTime @default(now()) @db.Timestamp(3)
+
+  request InventoryRequest? @relation(fields: [requestId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([branch, movementDate])
+  @@index([branch, itemName, unit])
+  @@index([projectNumber])
+  @@index([requestId])
+}
+
+model InventoryRequest {
+  id                 String    @id @default(uuid())
+  requestNumber      String    @unique
+  branch             String
+  requestedAt        DateTime  @default(now()) @db.Timestamp(3)
+  itemName           String
+  unit               String
+  requestedQuantity  Int
+  approvedQuantity   Int?
+  purpose            String
+  status             String    @default("PENDING")
+  expectedReceiptAt  DateTime? @db.Timestamp(3)
+  receivedAt         DateTime? @db.Timestamp(3)
+  recipientName      String?
+  projectNumber      String?
+  projectName        String?
+  approvedById       String?
+  approvedByName     String?
+  approvedAt         DateTime? @db.Timestamp(3)
+  createdById        String
+  createdByName      String
+  notes              String?
+  createdAt          DateTime  @default(now()) @db.Timestamp(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamp(3)
+
+  movements InventoryMovement[]
+
+  @@index([branch, status, requestedAt])
+  @@index([projectNumber])
+  @@index([itemName, unit])
+}
+
 model ChmReferenceLocation {
   locationKey  String   @id @map("location_key")
   governorate  String
