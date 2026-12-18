@@ -75,20 +75,18 @@ export async function GET(request: Request) {
     }
 
     if (kind === "projects") {
-      const q = (params.get("q") || "").trim()
+      const number = (params.get("number") || "").trim()
+      const name = (params.get("name") || params.get("q") || "").trim()
+      const searchConditions = [
+        ...(number ? [{ projectNumber: { contains: number, mode: "insensitive" as const } }] : []),
+        ...(name ? [{ projectName: { contains: name, mode: "insensitive" as const } }] : []),
+      ]
       const where = {
         active: true,
         ...(isSystemAdministrator(user)
           ? {}
           : { OR: [{ branch: { in: names } }, { branch: "" }] }),
-        ...(q ? {
-          AND: [{
-            OR: [
-              { projectNumber: { contains: q, mode: "insensitive" as const } },
-              { projectName: { contains: q, mode: "insensitive" as const } },
-            ],
-          }],
-        } : {}),
+        ...(searchConditions.length ? { AND: searchConditions } : {}),
       }
       const projects = await prisma.chmReferenceProject.findMany({
         where,
