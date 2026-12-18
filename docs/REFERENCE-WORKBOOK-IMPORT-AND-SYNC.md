@@ -78,10 +78,12 @@ The Drive connector is still disabled by administrator policy, so this was a con
 
 ## Safe rollout
 
-1. CI passed on commit `3d840d9e850dda65ddb489f21b34fabff2ab7bfb`: install, Prisma schema/client, API guards, legacy Store audit, TypeScript, Next.js production build, and HTTP smoke checks.
-2. Vercel Preview was isolated with branch-scoped sensitive `DATABASE_URL`, `PRISMA_DATABASE_URL`, and `BETTER_AUTH_SECRET`, all targeting only `chm-ui-implementation-pass1-2026-12-17` and the dedicated Neon test branch.
-3. Dry-run and real test-branch imports completed for all three workbooks; post-import counts and audit records were reconciled.
-4. Vercel Preview build for the import fix reached `READY` on commit `3d840d9e850dda65ddb489f21b34fabff2ab7bfb`.
-5. Remaining: verify application workflows and hierarchical dropdowns against the imported references, perform local Windows install/run verification, and prepare the final local ZIP.
-6. Configure recurring Drive automation only after the connector or an approved service identity is available and tested.
-7. Keep Neon `main`, Vercel Production, and GitHub `main` unchanged until separate approval.
+1. Linux CI on the reference-import implementation passed all checks (install, Prisma schema/client, API guards, legacy Store audit, TypeScript, Next.js production build, and HTTP smoke checks).
+2. Windows runner validation run `50351725507` completed successfully on commit `72b1ecf7359321c03d5ab72dbdd7ef7f4a49059c`. The Windows job ran the repository's `verify:local` script, including Prisma validation/generation, TypeScript, static project checks, and Next.js production build; it then packaged and uploaded the source ZIP.
+3. The Windows script was hardened for Windows PowerShell 5.1 UTF-8 handling and now validates both `DATABASE_URL` and `PRISMA_DATABASE_URL` are local-only before running. The static verifier was aligned with the current `lib/legacy-store.ts` / `lib/memory-store.ts` layout.
+4. Vercel Preview latest deployment for commit `72b1ecf7359321c03d5ab72dbdd7ef7f4a49059c` reached `READY`. The package build script now runs `prisma generate && next build` so a restored Vercel build cache cannot leave a stale Prisma Client.
+5. Preview has branch-scoped sensitive `DATABASE_URL`, `PRISMA_DATABASE_URL`, and `BETTER_AUTH_SECRET`, restricted to the development branch and the isolated Neon test branch. The temporary reference-import service credential was disabled after the import.
+6. A clean Windows-test ZIP was prepared at 1.4 MB, SHA-256 `03e2dfa5926bf9b692d2989307ac8daa272b0e8ad67481a0719f7f6f3f576ede`. It excludes `node_modules`, `.env.local`, build caches, and archived recovery-source duplicates; no database credentials are bundled.
+7. Remaining: the user must run the ZIP on the actual Windows 10 laptop with a separate local PostgreSQL database, then manually verify login, Arabic RTL screens, reference dropdown hierarchy, and complaint/operation workflows. This local-device test is not claimed complete.
+8. Configure recurring Drive automation only after an approved connector/service identity, cadence, monitoring, and rollback are established.
+9. Keep Neon `main`, Vercel Production, and GitHub `main` unchanged until separate approval.
