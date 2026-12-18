@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "لا تملك صلاحية إنشاء طلب مخزون." }, { status: 403 })
   }
 
-  const branch = clean(user.branch, 100)
+  const branch = clean(user.branch || (isSystemAdministrator(user) ? "الإدارة العامة" : ""), 100)
   if (!branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
 
   let payload: Record<string, unknown>
