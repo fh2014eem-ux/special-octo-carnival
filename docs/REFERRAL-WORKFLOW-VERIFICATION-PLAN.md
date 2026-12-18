@@ -33,7 +33,8 @@ This checklist documents the verification required before enabling referral work
 - Missing destination or reason is rejected.
 - Invalid due dates and unsupported file types are rejected.
 - Empty files and files larger than 8 MiB are rejected.
-- A response cannot be marked RESPONDED without a non-empty response summary.
+- A response cannot be marked RESPONDED without a non-empty response summary, including when a previous response summary exists and the update attempts to clear it.
+- Email addresses supplied for initial respondents or subsequently added respondents must pass validation.
 - Invalid respondent names and malformed email addresses are rejected.
 
 ### Data integrity and concurrency
