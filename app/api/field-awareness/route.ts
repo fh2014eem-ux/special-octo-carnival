@@ -72,9 +72,9 @@ export async function POST(request: Request) {
     if (files.length > 8) return NextResponse.json({ error: "الحد الأقصى للمرفقات هو 8 ملفات." }, { status: 413 })
     let totalBytes = 0
     for (const file of files) {
-      if (file.size > 8 * 1024 * 1024) return NextResponse.json({ error: "حجم الملف الواحد يجب ألا يتجاوز 8 ميجابايت." }, { status: 413 })
+      if (file.size > 4 * 1024 * 1024) return NextResponse.json({ error: "حجم الملف الواحد يجب ألا يتجاوز 4 ميجابايت." }, { status: 413 })
       totalBytes += file.size
-      if (totalBytes > 25 * 1024 * 1024) return NextResponse.json({ error: "إجمالي أحجام المرفقات يجب ألا يتجاوز 25 ميجابايت." }, { status: 413 })
+      if (totalBytes > 4 * 1024 * 1024) return NextResponse.json({ error: "إجمالي أحجام المرفقات يجب ألا يتجاوز 4 ميجابايت." }, { status: 413 })
       const bytes = Buffer.from(await file.arrayBuffer())
       const isPdf = file.type === "application/pdf" && bytes.subarray(0, 5).toString("ascii") === "%PDF-"
       const isJpeg = file.type === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
