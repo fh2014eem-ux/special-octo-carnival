@@ -9,6 +9,7 @@ on:
       - "app/**"
       - "components/**"
       - "lib/**"
+      - "scripts/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "tsconfig.json"
@@ -55,6 +56,9 @@ jobs:
 
       - name: Generate Prisma Client
         run: pnpm run db:generate
+
+      - name: Verify API route authentication guards
+        run: pnpm run verify:api-security
 
       - name: TypeScript check
         run: pnpm run typecheck
