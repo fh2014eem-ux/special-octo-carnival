@@ -44,6 +44,10 @@ export async function GET(request: Request) {
       const subDistrict = (params.get("subDistrict") || "").trim()
       const level = params.get("level") || "directorates"
       if (!governorate) return NextResponse.json({ error: "المحافظة مطلوبة." }, { status: 422 })
+      const allowedGovernorates = branchConfig(branch)?.provinces || []
+      if (!isSystemAdministrator(user) && !allowedGovernorates.includes(governorate)) {
+        return NextResponse.json({ error: "لا تملك صلاحية الوصول إلى بيانات هذه المحافظة." }, { status: 403 })
+      }
 
       let items: string[] = []
       if (level === "directorates") {
