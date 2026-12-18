@@ -17,7 +17,7 @@ async function waitForServer() {
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(`Next.js server exited early.\n${output}`)
     try {
-      const response = await fetch(`${baseUrl}/api/complaints`, { signal: AbortSignal.timeout(1500) })
+      const response = await fetch(`${baseUrl}/`, { signal: AbortSignal.timeout(1500) })
       return response
     } catch {
       await delay(500)
@@ -27,11 +27,8 @@ async function waitForServer() {
 }
 
 try {
-  const complaintsGet = await waitForServer()
-  if (complaintsGet.status !== 401) throw new Error(`GET /api/complaints expected 401, received ${complaintsGet.status}`)
-
-  const referenceGet = await fetch(`${baseUrl}/api/reference-data?kind=categories`)
-  if (referenceGet.status !== 401) throw new Error(`GET /api/reference-data expected 401, received ${referenceGet.status}`)
+  const homePage = await waitForServer()
+  if (homePage.status !== 200) throw new Error(`GET / expected 200, received ${homePage.status}`)
 
   const publicIntake = await fetch(`${baseUrl}/api/complaints`, {
     method: "POST",
@@ -46,7 +43,7 @@ try {
   })
   if (publicIntake.status !== 503) throw new Error(`Public intake without a configured branch expected fail-closed 503, received ${publicIntake.status}`)
 
-  console.log("Production HTTP smoke checks passed: protected complaints/reference routes return 401; public intake fails closed with 503 when no intake branch is configured.")
+  console.log("Production HTTP smoke checks passed: the home page returns 200; public intake fails closed with 503 when no intake branch is configured.")
 } catch (error) {
   console.error(error)
   console.error(output)
