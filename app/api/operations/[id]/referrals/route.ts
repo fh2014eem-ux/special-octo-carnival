@@ -29,7 +29,7 @@ async function findOperation(id: string, user: NonNullable<Awaited<ReturnType<ty
       OR: [{ id }, { operationNumber: id }],
       ...(isSystemAdministrator(user) ? {} : { branch: user.branch }),
     },
-    select: { id: true, operationNumber: true, branch: true },
+    select: { id: true, operationNumber: true, branch: true, projectNumber: true, projectName: true },
   })
 }
 
@@ -106,7 +106,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   const dueAt = parseDate(body.dueAt)
   const referredAt = body.referredAt === undefined ? new Date() : parseDate(body.referredAt)
   if (!referredTo || !reason || dueAt === undefined || referredAt === undefined) {
-    return NextResponse.json({ error: "الجهة المحال إليها والسبب وتواريخ الإحالة صحيحة مطلوبة." }, { status: 422 })
+    return NextResponse.json({ error: "يرجى إدخال الجهة المحال إليها وسبب الإحالة وتواريخ صحيحة." }, { status: 422 })
   }
 
   const rawRespondents = body.respondents === undefined ? [] : body.respondents
@@ -118,8 +118,8 @@ export async function POST(request: Request, { params }: RouteContext) {
     return {
       name: cleanText(person.name, 200),
       email: cleanText(person.email, 254) || null,
-      projectNumber: cleanText(person.projectNumber, 100) || operation.operationNumber,
-      projectName: cleanText(person.projectName, 300) || null,
+      projectNumber: cleanText(person.projectNumber, 100) || operation.projectNumber,
+      projectName: cleanText(person.projectName, 300) || operation.projectName,
       notes: cleanText(person.notes, 2000) || null,
     }
   })
