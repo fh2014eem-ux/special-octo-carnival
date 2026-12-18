@@ -805,3 +805,14 @@
 - ملفات Drive الأصلية المعروفة سابقاً هي ملف المواقع `1ffqU0Jn5q6n9rHIxX7pLzfZO-PILQsgs` وملف المشاريع `1ShVONcFSl-bqRxBdiKd-SWcfUojFrQY2`. موصل Google Drive غير متاح حالياً، لذلك لم نتحقق من النسخ الحية داخل Drive مقابل نسخ المكتبة الأحدث.
 - الإجراء الآمن: عدم تشغيل `chmImportRunNext` أو `exportCHMImportFiles` حالياً؛ إصلاح Neon Function أولاً، ثم تحديث قراءة المصدر من ملفي Excel الأصليين، والتحقق من مفاتيح المواقع ومقارنة عدد المشاريع الفعلي قبل أي مزامنة. لا يغير ذلك الملفات الأصلية.
 - لم تُجرَ أي كتابة على فرع Neon الافتراضي، ولم تُنفذ دفعات استيراد من Apps Script خلال هذه المراجعة.
+
+
+## 36. إعداد فحص محلي آمن على Windows — 18 ديسمبر 2026
+
+- أضيف `scripts/verify-local-windows.ps1` وأمر `pnpm run verify:local`.
+- يتحقق السكربت من Node.js 20.9+ وpnpm 12.3.4، ويثبت الاعتماديات بملف القفل، ثم ينفذ Prisma validate/generate وTypeScript والفحص الساكن وNext.js build.
+- يتحقق من أن `DATABASE_URL` في `.env.local` يشير إلى `localhost` أو `127.0.0.1` أو `::1` فقط؛ ويرفض Neon أو أي مضيف بعيد قبل بدء الفحص.
+- لا ينفذ `db:migrate` أو `db:deploy` أو `db:push`، وينشئ سجل النتيجة في `artifacts`.
+- حدث دليل `RUN_ON_WINDOWS.md` لشرح الإعداد والتشغيل الآمن.
+- Workflow Run: 50218656249 على commit `01a0fd04db49f213c0d19e0b28dd78b872620987`؛ النتيجة success، ونجحت خطوات Prisma validation/generate وTypeScript وNext.js build.
+- لم ينفذ السكربت بعد على جهاز المستخدم؛ الاختبار المحلي الفعلي ما زال مطلوباً قبل إعداد ZIP.
