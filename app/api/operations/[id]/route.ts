@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { canManageBranchComplaints, getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
 import { STATUS } from "@/lib/data/constants"
@@ -166,7 +167,7 @@ export async function PATCH(
     nextAdditionalData.replyChannels = body.replyChannels
   }
 
-  const data: Record<string, unknown> = {}
+  const data: Prisma.ComplaintOperationUpdateInput = {}
   if (body.status !== undefined) data.status = allowedStatuses[String(body.status)]
   if (body.mainClass !== undefined) data.primaryCategory = textField(body.mainClass, 200) ?? ""
   if (body.subClass !== undefined) data.subCategory = textField(body.subClass, 200) ?? ""
