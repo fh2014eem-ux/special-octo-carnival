@@ -214,6 +214,7 @@ export default function NewOperationPage() {
     if (!gender) newErrors.gender = true
     if (!capacity) newErrors.capacity = true
     if (!phone || phone.length !== 9) newErrors.phone = true
+    if (!province || !availableGovernorates.includes(province)) newErrors.province = true
     if (!directorate) newErrors.directorate = true
     if (!isolation) newErrors.isolation = true
     if (!village) newErrors.village = true
