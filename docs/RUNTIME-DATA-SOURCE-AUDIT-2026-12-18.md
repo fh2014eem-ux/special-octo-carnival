@@ -127,7 +127,7 @@ GitHub Actions run `50247666303` passed on revision `2a078512f54a75da5562648f8cc
 
 ## Release decision
 
-The source revision passes CI build/static checks, but the application is **not yet release-ready**. Remaining blockers include legacy Store consumers, HTTP/runtime authorization testing, official migration-path validation, current Excel reconciliation/import, and a successful local Windows run. No final ZIP or Vercel deployment should be produced until these blockers are cleared.
+The source revision passes CI build, static checks, and unauthenticated HTTP smoke checks, but the application is **not yet release-ready**. Remaining blockers are valid-session/role/cross-branch HTTP integration tests, official Prisma migration-path validation, reading and reconciling the current live Excel files before import, and a successful local Windows run. Active dashboard and alert data now come from authenticated APIs, and operational localStorage/seed hydration has been removed from StoreProvider; the remaining Store references are session/role bridges and preserved orphaned legacy components. No final ZIP or Vercel deployment should be produced until the release blockers are cleared.
 
 
 
