@@ -1,557 +1,258 @@
 "use client"
 
-import React, { useState, useMemo } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
-import { ALL_PROJECTS_DATABASE } from "@/lib/appData"
 
-interface ComplaintBoxItem {
-  boxId: string
-  projectId: string
-  projectName: string
-  location: string
-  installDate: string
-  chosenBy: string
-  reason: string
-  boxCount: number
-  status: "نشط" | "يحتاج فتح" | "متأخر"
+type Project = { id: string; name: string; branch?: string }
+type Box = {
+  boxNumber: string; projectNumber: string; projectName: string; installLocation: string
+  installDate: string; reasonForPlace: string; chosenBy: string; boxCount: number
+  status: string; createdAt: string
 }
-
-interface OpeningMinutesItem {
-  minutesId: string
-  boxId: string
-  projectId: string
-  projectName: string
-  openingDate: string
-  minutesDate: string
-  deliveryDate: string
-  entryDate: string
-  expectedDate: string
-  totalAccepted: number
-  totalRejected: number
-  rejectionReason?: string
-  complaints: number
-  reports: number
-  requests: number
-  suggestions: number
-  inquiries: number
-  compliments: number
-  delayStatus: "🟢 ضمن المدة" | "🟡 تأخير بسيط" | "🔴 متأخر"
+type Minute = {
+  id: string; minuteNumber: string; boxNumber: string; projectNumber: string; projectName: string
+  openingDate: string; expectedDate: string; minutesDate: string; deliveryDate: string; entryDate: string
+  totalOperations: number; complaintsCount: number; reportsCount: number; requestsCount: number
+  proposalsCount: number; inquiriesCount: number; praisesCount: number; rejectedAttachments: number
+  rejectionReasons?: string | null; delayStatus: string; createdAt: string
 }
 
 export default function ComplaintBoxesPage() {
   const [activeTab, setActiveTab] = useState<"boxes" | "minutes">("boxes")
-
+  const [filterQuery, setFilterQuery] = useState("")
+  const [projects, setProjects] = useState<Project[]>([])
   const [searchProjectNo, setSearchProjectNo] = useState("")
   const [searchProjectName, setSearchProjectName] = useState("")
-  const [selectedProject, setSelectedProject] = useState<any | null>(null)
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null)
+  const [boxes, setBoxes] = useState<Box[]>([])
+  const [minutes, setMinutes] = useState<Minute[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
 
-  const [boxNumber, setBoxNumber] = useState("BOX-800-01")
-  const [boxesCount, setBoxesCount] = useState<number>(1)
-  const [installDate, setInstallDate] = useState("2026-10-25")
-  const [boxLocation, setBoxLocation] = useState("المدخل الرئيسي لموقع المشروع")
-  const [boxReason, setBoxReason] = useState("مكان بارز وآمن ومناسب لجميع المستفيدين")
-  const [boxChosenBy, setBoxChosenBy] = useState("ضابط التوعية الميدانية واللجنة")
+  const [boxNumber, setBoxNumber] = useState("")
+  const [boxesCount, setBoxesCount] = useState(1)
+  const [installDate, setInstallDate] = useState("")
+  const [boxLocation, setBoxLocation] = useState("")
+  const [boxReason, setBoxReason] = useState("")
+  const [boxChosenBy, setBoxChosenBy] = useState("")
 
-  // الاحتفاظ بكافة البيانات المسجلة السابقة
-  const [registeredBoxes, setRegisteredBoxes] = useState<ComplaintBoxItem[]>([
-    {
-      boxId: "BOX-800-01",
-      projectId: "800-13076",
-      projectName: "بناء جدران حماية واستصلاح أراضي زراعية - مقبنة",
-      location: "المدخل الرئيسي للموقع",
-      installDate: "2026-10-15",
-      chosenBy: "ضابط التوعية واللجنة",
-      reason: "مكان بارز وسهل الوصول",
-      boxCount: 1,
-      status: "يحتاج فتح"
-    },
-    {
-      boxId: "BOX-900-02",
-      projectId: "900-13569",
-      projectName: "حماية الأراضي الزراعية وإنشاء مناسح - التعزية",
-      location: "مقر اللجنة المجتمعية",
-      installDate: "2026-09-20",
-      chosenBy: "المهندس المقيم واللجنة",
-      reason: "مقر مرتفع وآمن",
-      boxCount: 1,
-      status: "نشط"
-    }
-  ])
-
-  const filteredProjects = ALL_PROJECTS_DATABASE.filter(p => {
-    const matchNo = searchProjectNo ? p.id.includes(searchProjectNo) : true
-    const matchName = searchProjectName ? p.name.includes(searchProjectName) : true
-    return matchNo && matchName
-  })
-
-  const handleSelectProject = (p: typeof ALL_PROJECTS_DATABASE[0]) => {
-    setSelectedProject(p)
-    setSearchProjectNo(p.id)
-    setSearchProjectName(p.name)
-    toast.success(`تم استجلاب بيانات المشروع: ${p.id}`)
-  }
-
-  const handleSaveBox = () => {
-    if (!selectedProject) {
-      toast.error("يرجى اختيار المشروع المرتبط بالصندوق أولاً.")
-      return
-    }
-    const newBox: ComplaintBoxItem = {
-      boxId: boxNumber,
-      projectId: selectedProject.id,
-      projectName: selectedProject.name,
-      location: boxLocation,
-      installDate,
-      chosenBy: boxChosenBy,
-      reason: boxReason,
-      boxCount: boxesCount,
-      status: "نشط"
-    }
-    setRegisteredBoxes([newBox, ...registeredBoxes])
-    toast.success("تم تسجيل بيانات صندوق الشكاوى الميداني وتثبيته بنجاح!")
-  }
-
-  // ===================== محاضر فتح الصناديق =====================
   const [selectedBoxId, setSelectedBoxId] = useState("")
-  const [selectedBoxObj, setSelectedBoxObj] = useState<ComplaintBoxItem | null>(null)
-
-  const [minutesOpeningDate, setMinutesOpeningDate] = useState("2026-10-30")
-  const [minutesDate, setMinutesDate] = useState("2026-10-30")
-  const [deliveryDate, setDeliveryDate] = useState("2026-10-30")
-  const [entryDate] = useState("2026-10-30")
-  const [expectedDate, setExpectedDate] = useState("2026-10-28")
-
-  const [totalAccepted, setTotalAccepted] = useState<number>(5)
-  const [totalRejected, setTotalRejected] = useState<number>(0)
+  const selectedBox = boxes.find(box => box.boxNumber === selectedBoxId) || null
+  const [minutesOpeningDate, setMinutesOpeningDate] = useState("")
+  const [minutesDate, setMinutesDate] = useState("")
+  const [deliveryDate, setDeliveryDate] = useState("")
+  const [expectedDate, setExpectedDate] = useState("")
+  const [openingCommittee, setOpeningCommittee] = useState("")
+  const [totalAccepted, setTotalAccepted] = useState(0)
+  const [totalRejected, setTotalRejected] = useState(0)
   const [rejectionReason, setRejectionReason] = useState("")
+  const [complaints, setComplaints] = useState(0)
+  const [reports, setReports] = useState(0)
+  const [requests, setRequests] = useState(0)
+  const [suggestions, setSuggestions] = useState(0)
+  const [inquiries, setInquiries] = useState(0)
+  const [compliments, setCompliments] = useState(0)
 
-  const [complaints, setComplaints] = useState<number>(2)
-  const [reports, setReports] = useState<number>(1)
-  const [requests, setRequests] = useState<number>(1)
-  const [suggestions, setSuggestions] = useState<number>(1)
-  const [inquiries, setInquiries] = useState<number>(0)
-  const [compliments, setCompliments] = useState<number>(0)
-
-  const calculatedSum = useMemo(() => {
-    return Number(complaints) + Number(reports) + Number(requests) + Number(suggestions) + Number(inquiries) + Number(compliments)
-  }, [complaints, reports, requests, suggestions, inquiries, compliments])
-
-  const isValidSum = calculatedSum === Number(totalAccepted)
-
-  // البيانات والمحاضر القديمة محفوظة بالكامل
-  const [registeredMinutes, setRegisteredMinutes] = useState<OpeningMinutesItem[]>([
-    {
-      minutesId: "MIN-2026-001",
-      boxId: "BOX-800-01",
-      projectId: "800-13076",
-      projectName: "بناء جدران حماية - مقبنة",
-      openingDate: "2026-10-28",
-      minutesDate: "2026-10-28",
-      deliveryDate: "2026-10-29",
-      entryDate: "2026-10-30",
-      expectedDate: "2026-10-28",
-      totalAccepted: 5,
-      totalRejected: 1,
-      rejectionReason: "ورقة غير واضحة",
-      complaints: 2,
-      reports: 1,
-      requests: 1,
-      suggestions: 1,
-      inquiries: 0,
-      compliments: 0,
-      delayStatus: "🟢 ضمن المدة"
+  const loadRecords = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [boxResponse, minuteResponse] = await Promise.all([
+        fetch("/api/complaint-boxes?kind=boxes", { cache: "no-store" }),
+        fetch("/api/complaint-boxes?kind=minutes", { cache: "no-store" }),
+      ])
+      const [boxData, minuteData] = await Promise.all([boxResponse.json(), minuteResponse.json()])
+      if (!boxResponse.ok) throw new Error(boxData.error || "تعذر جلب الصناديق.")
+      if (!minuteResponse.ok) throw new Error(minuteData.error || "تعذر جلب المحاضر.")
+      setBoxes(Array.isArray(boxData.items) ? boxData.items : [])
+      setMinutes(Array.isArray(minuteData.items) ? minuteData.items : [])
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر تحميل السجلات.")
+    } finally {
+      setLoading(false)
     }
-  ])
+  }, [])
 
-  const handleSelectBoxForMinutes = (boxId: string) => {
-    setSelectedBoxId(boxId)
-    const box = registeredBoxes.find(b => b.boxId === boxId)
-    if (box) {
-      setSelectedBoxObj(box)
-      toast.success(`تم استجلاب بيانات الصندوق رقم ${box.boxId}`)
+  useEffect(() => { void loadRecords() }, [loadRecords])
+
+  useEffect(() => {
+    const number = searchProjectNo.trim()
+    const name = searchProjectName.trim()
+    if (!number && !name) { setProjects([]); return }
+    const params = new URLSearchParams({ kind: "projects" })
+    if (number) params.set("number", number)
+    if (name) params.set("name", name)
+    let active = true
+    const load = async () => {
+      try {
+        const response = await fetch(`/api/reference-data?${params.toString()}`, { cache: "no-store" })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || "تعذر البحث عن المشاريع.")
+        if (active) setProjects(Array.isArray(data.items) ? data.items : [])
+      } catch (error) {
+        if (active) toast.error(error instanceof Error ? error.message : "تعذر البحث عن المشاريع.")
+      }
     }
-  }
+    void load()
+    return () => { active = false }
+  }, [searchProjectNo, searchProjectName])
 
-  const calculateDelay = (): "🟢 ضمن المدة" | "🟡 تأخير بسيط" | "🔴 متأخر" => {
-    if (!expectedDate || !minutesOpeningDate) return "🟢 ضمن المدة"
-    const exp = new Date(expectedDate).getTime()
-    const act = new Date(minutesOpeningDate).getTime()
-    const diffDays = Math.ceil((act - exp) / (1000 * 3600 * 24))
-
-    if (diffDays <= 0) return "🟢 ضمن المدة"
-    if (diffDays <= 3) return "🟡 تأخير بسيط"
-    return "🔴 متأخر"
-  }
-
-  const handleSaveMinutes = () => {
-    if (!selectedBoxObj) {
-      toast.error("يرجى اختيار صندوق الشكاوى أولاً.")
-      return
-    }
-
-    if (!isValidSum) {
-      toast.error(`❌ مجموع أنواع العمليات (${calculatedSum}) لا يساوي الإجمالي المقبول بالمحضر (${totalAccepted}).`)
-      return
-    }
-
-    const autoGeneratedMinutesId = `MIN-2026-00${registeredMinutes.length + 1}`
-    const newMinutes: OpeningMinutesItem = {
-      minutesId: autoGeneratedMinutesId,
-      boxId: selectedBoxObj.boxId,
-      projectId: selectedBoxObj.projectId,
-      projectName: selectedBoxObj.projectName,
-      openingDate: minutesOpeningDate,
-      minutesDate,
-      deliveryDate,
-      entryDate,
-      expectedDate,
-      totalAccepted,
-      totalRejected,
-      rejectionReason,
-      complaints,
-      reports,
-      requests,
-      suggestions,
-      inquiries,
-      compliments,
-      delayStatus: calculateDelay()
-    }
-
-    setRegisteredMinutes([newMinutes, ...registeredMinutes])
-    toast.success(`تم حفظ وتوليد المحضر رقم (${autoGeneratedMinutesId}) بنجاح!`)
-  }
-
-  const [filterQuery, setFilterQuery] = useState("")
-
-  const filteredBoxesList = registeredBoxes.filter(b => 
-    b.boxId.includes(filterQuery) || b.projectId.includes(filterQuery) || b.projectName.includes(filterQuery)
+  const calculatedSum = useMemo(
+    () => complaints + reports + requests + suggestions + inquiries + compliments,
+    [complaints, reports, requests, suggestions, inquiries, compliments],
   )
-
-  const filteredMinutesList = registeredMinutes.filter(m => 
-    m.minutesId.includes(filterQuery) || m.boxId.includes(filterQuery) || m.projectId.includes(filterQuery) || m.projectName.includes(filterQuery)
+  const isValidSum = calculatedSum === totalAccepted
+  const filteredBoxes = boxes.filter(item =>
+    [item.boxNumber, item.projectNumber, item.projectName].some(value => value.toLowerCase().includes(filterQuery.toLowerCase())),
   )
+  const filteredMinutes = minutes.filter(item =>
+    [item.minuteNumber, item.boxNumber, item.projectNumber, item.projectName].some(value => value.toLowerCase().includes(filterQuery.toLowerCase())),
+  )
+  const delay = useMemo(() => {
+    if (!expectedDate || !minutesOpeningDate) return "—"
+    const days = Math.ceil((Date.parse(minutesOpeningDate) - Date.parse(expectedDate)) / 86400000)
+    return days <= 0 ? "ضمن المدة" : days <= 3 ? "تأخير بسيط" : "متأخر"
+  }, [expectedDate, minutesOpeningDate])
+
+  async function saveBox() {
+    if (!selectedProject) { toast.error("يرجى اختيار المشروع من المرجع المركزي."); return }
+    setSaving(true)
+    try {
+      const response = await fetch("/api/complaint-boxes", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "box", projectNumber: selectedProject.id, boxNumber, boxCount: boxesCount,
+          installDate, installLocation: boxLocation, reasonForPlace: boxReason, chosenBy: boxChosenBy,
+        }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || "تعذر حفظ الصندوق.")
+      toast.success("تم حفظ الصندوق في قاعدة البيانات.")
+      setBoxNumber(""); setBoxesCount(1); setInstallDate(""); setBoxLocation(""); setBoxReason(""); setBoxChosenBy("")
+      await loadRecords()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر حفظ الصندوق.")
+    } finally { setSaving(false) }
+  }
+
+  async function saveMinute() {
+    if (!selectedBox) { toast.error("يرجى اختيار صندوق مسجل."); return }
+    if (!isValidSum) { toast.error("مجموع أنواع العمليات يجب أن يساوي إجمالي المقبول."); return }
+    setSaving(true)
+    try {
+      const response = await fetch("/api/complaint-boxes", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "minute", projectNumber: selectedBox.projectNumber, boxNumber: selectedBox.boxNumber,
+          openingDate: minutesOpeningDate, expectedDate, minutesDate, deliveryDate,
+          entryDate: new Date().toISOString().slice(0, 10), openingCommittee,
+          totalAccepted, totalRejected, rejectionReason, complaints, reports, requests,
+          proposals: suggestions, inquiries, praises: compliments,
+        }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || "تعذر حفظ المحضر.")
+      toast.success(`تم حفظ المحضر رقم ${data.item.minuteNumber}.`)
+      setSelectedBoxId(""); setOpeningCommittee(""); setTotalAccepted(0); setTotalRejected(0)
+      setComplaints(0); setReports(0); setRequests(0); setSuggestions(0); setInquiries(0); setCompliments(0)
+      setRejectionReason("")
+      await loadRecords()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر حفظ المحضر.")
+    } finally { setSaving(false) }
+  }
 
   return (
     <div className="max-w-7xl mx-auto p-6 space-y-6 dir-rtl text-right font-sans">
       <div className="bg-white p-6 rounded-2xl shadow-sm border flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-l-4 border-l-blue-900">
         <div>
-          <h1 className="text-xl font-black text-slate-900">المحور الثالث — صناديق الشكاوى ومحاضر الفتح 📦</h1>
-          <p className="text-xs text-slate-500 mt-1">تثبيت الصناديق الميدانية، تحرير محاضر الفتح، والتحقق الآلي</p>
+          <h1 className="text-xl font-black text-slate-900">المحور الثالث — صناديق الشكاوى ومحاضر الفتح</h1>
+          <p className="text-xs text-slate-500 mt-1">السجلات المعروضة والمحفوظة من قاعدة البيانات المركزية</p>
         </div>
-
         <div className="flex flex-wrap gap-2 text-xs font-bold">
-          <Button variant={activeTab === "boxes" ? "default" : "outline"} onClick={() => setActiveTab("boxes")} className={activeTab === "boxes" ? "bg-blue-900 text-white" : ""}>
-            📦 صناديق الشكاوى
-          </Button>
-          <Button variant={activeTab === "minutes" ? "default" : "outline"} onClick={() => setActiveTab("minutes")} className={activeTab === "minutes" ? "bg-blue-900 text-white" : ""}>
-            📑 محاضر الفتح
-          </Button>
+          <Button variant={activeTab === "boxes" ? "default" : "outline"} onClick={() => setActiveTab("boxes")}>صناديق الشكاوى</Button>
+          <Button variant={activeTab === "minutes" ? "default" : "outline"} onClick={() => setActiveTab("minutes")}>محاضر الفتح</Button>
         </div>
       </div>
 
-      <Card className="border bg-slate-50/50 shadow-sm">
-        <CardContent className="p-4 flex flex-col md:flex-row gap-3 items-center text-xs">
-          <div className="flex-1 w-full flex items-center gap-2">
-            <span className="font-bold text-slate-700">🔍 بحث:</span>
-            <Input value={filterQuery} onChange={(e) => setFilterQuery(e.target.value)} placeholder="ابحث برقم الصندوق أو المحضر أو اسم المشروع..." className="bg-white" />
-          </div>
-        </CardContent>
-      </Card>
+      <Card className="border bg-slate-50/50 shadow-sm"><CardContent className="p-4 flex gap-3 items-center text-xs">
+        <span className="font-bold text-slate-700">بحث:</span>
+        <Input value={filterQuery} onChange={event => setFilterQuery(event.target.value)} placeholder="رقم الصندوق أو المحضر أو المشروع..." className="bg-white" />
+        <Button variant="outline" onClick={() => void loadRecords()} disabled={loading}>تحديث</Button>
+      </CardContent></Card>
 
-      {activeTab === "boxes" && (
-        <div className="space-y-6">
-          <Card className="border bg-white shadow-sm">
-            <CardHeader className="bg-slate-50 border-b py-3">
-              <CardTitle className="text-sm font-bold text-slate-900">تسجيل صندوق شكاوى ميداني جديد</CardTitle>
-            </CardHeader>
-            <CardContent className="p-6 space-y-4 text-xs">
-              <div className="bg-slate-50 p-4 rounded-xl border space-y-3">
-                <span className="font-bold text-blue-900">1. اختيار المشروع:</span>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold mb-1">رقم المشروع:</label>
-                    <Input value={searchProjectNo} onChange={(e) => setSearchProjectNo(e.target.value)} placeholder="800-..." className="bg-white font-mono" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">اسم المشروع:</label>
-                    <Input value={searchProjectName} onChange={(e) => setSearchProjectName(e.target.value)} placeholder="ابحث بالاسم..." className="bg-white" />
-                  </div>
-                </div>
-
-                {(searchProjectNo || searchProjectName) && filteredProjects.length > 0 && !selectedProject && (
-                  <div className="max-h-36 overflow-y-auto border bg-white rounded-lg p-2 space-y-1">
-                    {filteredProjects.slice(0, 8).map(p => (
-                      <div key={p.id} onClick={() => handleSelectProject(p)} className="p-2 hover:bg-blue-50 cursor-pointer rounded flex justify-between items-center text-[11px]">
-                        <span className="font-bold font-mono text-blue-900">{p.id}</span>
-                        <span className="truncate max-w-md">{p.name}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+      {activeTab === "boxes" && <div className="space-y-6">
+        <Card className="border bg-white shadow-sm">
+          <CardHeader className="bg-slate-50 border-b py-3"><CardTitle className="text-sm font-bold">تسجيل صندوق شكاوى ميداني جديد</CardTitle></CardHeader>
+          <CardContent className="p-6 space-y-4 text-xs">
+            <div className="bg-slate-50 p-4 rounded-xl border space-y-3">
+              <span className="font-bold text-blue-900">اختيار المشروع من المرجع المركزي</span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div><label className="block font-semibold mb-1">رقم المشروع</label><Input value={searchProjectNo} onChange={event => { setSearchProjectNo(event.target.value); setSelectedProject(null) }} placeholder="ابحث برقم المشروع" /></div>
+                <div><label className="block font-semibold mb-1">اسم المشروع</label><Input value={searchProjectName} onChange={event => { setSearchProjectName(event.target.value); setSelectedProject(null) }} placeholder="ابحث باسم المشروع" /></div>
               </div>
+              {!selectedProject && projects.length > 0 && <div className="max-h-40 overflow-y-auto border bg-white rounded-lg p-2 space-y-1">
+                {projects.map(project => <button type="button" key={project.id} onClick={() => { setSelectedProject(project); setSearchProjectNo(project.id); setSearchProjectName(project.name); setProjects([]) }} className="w-full p-2 hover:bg-blue-50 rounded flex justify-between gap-3 text-right">
+                  <span className="font-bold font-mono text-blue-900">{project.id}</span><span>{project.name}</span>
+                </button>)}
+              </div>}
+              {selectedProject && <div className="p-3 bg-blue-50 border rounded-lg text-blue-900">المشروع المحدد: <b>{selectedProject.id} — {selectedProject.name}</b> <Button variant="ghost" size="sm" onClick={() => setSelectedProject(null)}>تغيير</Button></div>}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div><label className="block font-semibold mb-1">رقم الصندوق *</label><Input value={boxNumber} onChange={event => setBoxNumber(event.target.value)} /></div>
+              <div><label className="block font-semibold mb-1">عدد الصناديق *</label><Input type="number" min="1" value={boxesCount} onChange={event => setBoxesCount(Number(event.target.value))} /></div>
+              <div><label className="block font-semibold mb-1">تاريخ التعليق *</label><Input type="date" value={installDate} onChange={event => setInstallDate(event.target.value)} /></div>
+              <div><label className="block font-semibold mb-1">مكان التعليق *</label><Input value={boxLocation} onChange={event => setBoxLocation(event.target.value)} /></div>
+              <div><label className="block font-semibold mb-1">سبب اختيار المكان *</label><Input value={boxReason} onChange={event => setBoxReason(event.target.value)} /></div>
+              <div><label className="block font-semibold mb-1">من اختار المكان؟ *</label><Input value={boxChosenBy} onChange={event => setBoxChosenBy(event.target.value)} /></div>
+            </div>
+            <p className="text-amber-700">رفع صور الصندوق غير مفعّل بعد؛ لن تظهر رسالة توحي بحفظ مرفقات قبل ربط خدمة التخزين.</p>
+            <div className="flex justify-end"><Button onClick={() => void saveBox()} disabled={saving}>{saving ? "جارٍ الحفظ..." : "حفظ الصندوق"}</Button></div>
+          </CardContent>
+        </Card>
+        <Card><CardHeader><CardTitle className="text-sm">سجل صناديق الشكاوى الميدانية</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
+          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم الصندوق","رقم المشروع","اسم المشروع","مكان التعليق","تاريخ التركيب","من اختار المكان","الحالة"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
+            {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{box.boxNumber}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}</td></tr>)}
+            {!filteredBoxes.length && <tr><td colSpan={7} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
+          </tbody></table>}
+        </CardContent></Card>
+      </div>}
 
-              {selectedProject && (
-                <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-lg flex justify-between items-center text-xs text-blue-900">
-                  <div>• المشروع المحدد: <span className="font-bold font-mono">{selectedProject.id}</span> - <span className="font-bold">{selectedProject.name}</span></div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                <div>
-                  <label className="block font-semibold mb-1">رقم الصندوق *</label>
-                  <Input value={boxNumber} onChange={(e) => setBoxNumber(e.target.value)} className="font-mono font-bold" />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">عدد الصناديق *</label>
-                  <Input type="number" value={boxesCount} onChange={(e) => setBoxesCount(Number(e.target.value))} />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">تاريخ التعليق *</label>
-                  <Input type="date" value={installDate} onChange={(e) => setInstallDate(e.target.value)} />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block font-semibold mb-1">مكان التعليق *</label>
-                  <Input value={boxLocation} onChange={(e) => setBoxLocation(e.target.value)} />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">سبب اختيار المكان *</label>
-                  <Input value={boxReason} onChange={(e) => setBoxReason(e.target.value)} />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">من اختار المكان *</label>
-                  <Input value={boxChosenBy} onChange={(e) => setBoxChosenBy(e.target.value)} />
-                </div>
-              </div>
-
-              <div className="border p-3 rounded-lg bg-slate-50">
-                <label className="block font-semibold mb-1">📷 إدراج صور تعليق الصندوق واللوحة الإرشادية:</label>
-                <Input type="file" multiple className="text-xs bg-white" />
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <Button onClick={handleSaveBox} className="bg-blue-900 text-white font-bold px-8">حفظ الصندوق الميداني ✓</Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border bg-white shadow-sm">
-            <CardHeader className="bg-slate-50 border-b py-3">
-              <CardTitle className="text-sm font-bold text-slate-900">سجل صناديق الشكاوى الميدانية المسجلة</CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 overflow-x-auto text-xs">
-              <table className="w-full text-right">
-                <thead className="bg-slate-100 border-b">
-                  <tr>
-                    <th className="p-2 border-l">رقم الصندوق</th>
-                    <th className="p-2 border-l">رقم المشروع</th>
-                    <th className="p-2 border-l">اسم المشروع</th>
-                    <th className="p-2 border-l">مكان التعليق</th>
-                    <th className="p-2 border-l">تاريخ التركيب</th>
-                    <th className="p-2 border-l">من اختار المكان</th>
-                    <th className="p-2">الحالة</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredBoxesList.map(b => (
-                    <tr key={b.boxId} className="border-b hover:bg-slate-50">
-                      <td className="p-2 border-l font-bold font-mono text-blue-900">{b.boxId}</td>
-                      <td className="p-2 border-l font-mono">{b.projectId}</td>
-                      <td className="p-2 border-l">{b.projectName}</td>
-                      <td className="p-2 border-l">{b.location}</td>
-                      <td className="p-2 border-l">{b.installDate}</td>
-                      <td className="p-2 border-l">{b.chosenBy}</td>
-                      <td className="p-2">
-                        <span className={`px-2 py-1 rounded text-[10px] font-bold ${b.status === "يحتاج فتح" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
-                          {b.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {activeTab === "minutes" && (
-        <div className="space-y-6">
-          <Card className="border bg-white shadow-sm">
-            <CardHeader className="bg-slate-50 border-b py-3">
-              <CardTitle className="text-sm font-bold text-slate-900">تسجيل محضر فتح صندوق شكاوى (الربط التلقائي والتحقق)</CardTitle>
-            </CardHeader>
-            <CardContent className="p-6 space-y-6 text-xs">
-              <div className="bg-slate-50 p-4 rounded-xl border space-y-3">
-                <span className="font-bold text-blue-900">1. اختيار صندوق الشكاوى الميداني:</span>
-                <select value={selectedBoxId} onChange={(e) => handleSelectBoxForMinutes(e.target.value)} className="w-full p-2 border rounded-lg bg-white font-bold text-slate-800">
-                  <option value="">-- اختر رقم الصندوق --</option>
-                  {registeredBoxes.map(b => (
-                    <option key={b.boxId} value={b.boxId}>
-                      {b.boxId} | مشروع: {b.projectId} - {b.projectName}
-                    </option>
-                  ))}
-                </select>
-
-                {selectedBoxObj && (
-                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl grid grid-cols-2 md:grid-cols-4 gap-3 text-emerald-900 font-semibold">
-                    <div>• رقم الصندوق: <span className="font-mono font-bold">{selectedBoxObj.boxId}</span></div>
-                    <div>• رقم المشروع: <span className="font-mono font-bold">{selectedBoxObj.projectId}</span></div>
-                    <div>• اسم المشروع: <span className="font-bold">{selectedBoxObj.projectName}</span></div>
-                    <div>• موقع التثبيت: <span className="font-bold">{selectedBoxObj.location}</span></div>
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <span className="font-bold text-slate-900">2. تواريخ المحضر وتتبع التأخير ⏱️:</span>
-                <div className="grid grid-cols-1 md:grid-cols-5 gap-3 bg-slate-50 p-4 rounded-xl border">
-                  <div>
-                    <label className="block font-semibold mb-1">تاريخ الفتح المتوقع *</label>
-                    <Input type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">تاريخ الفتح *</label>
-                    <Input type="date" value={minutesOpeningDate} onChange={(e) => setMinutesOpeningDate(e.target.value)} />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">تاريخ المحضر *</label>
-                    <Input type="date" value={minutesDate} onChange={(e) => setMinutesDate(e.target.value)} />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">تاريخ التسليم *</label>
-                    <Input type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">تاريخ إدخال النظام</label>
-                    <Input type="date" value={entryDate} disabled className="bg-slate-200 font-mono" />
-                  </div>
-                </div>
-
-                <div className="flex justify-between items-center p-3 bg-slate-900 text-white rounded-xl font-bold">
-                  <span>حالة الالتزام بموعد الفتح وتسليم المحضر:</span>
-                  <span className="text-sm">{calculateDelay()}</span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border">
-                <div>
-                  <label className="block font-bold text-emerald-800 mb-1">إجمالي المقبول *</label>
-                  <Input type="number" value={totalAccepted} onChange={(e) => setTotalAccepted(Number(e.target.value))} className="font-bold text-lg bg-white border-emerald-300 text-emerald-900" />
-                </div>
-                <div>
-                  <label className="block font-bold text-rose-800 mb-1">المرفوض</label>
-                  <Input type="number" value={totalRejected} onChange={(e) => setTotalRejected(Number(e.target.value))} className="font-bold text-lg bg-white border-rose-300 text-rose-900" />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">سبب الرفض</label>
-                  <Input value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} placeholder="أسباب الرفض..." className="bg-white" />
-                </div>
-              </div>
-
-              <div className="space-y-3 bg-blue-50/30 p-5 rounded-2xl border border-blue-200">
-                <div className="flex justify-between items-center border-b border-blue-200 pb-2">
-                  <span className="font-bold text-blue-900 text-sm">4. توزيع العمليات المقبولة حسب النوع:</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold">المجموع الموزع:</span>
-                    <span className={`font-mono text-sm font-black px-3 py-1 rounded-lg ${isValidSum ? "bg-emerald-600 text-white" : "bg-rose-600 text-white animate-pulse"}`}>
-                      {calculatedSum} / {totalAccepted}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 md:grid-cols-6 gap-3 pt-2">
-                  <div>
-                    <label className="block font-semibold mb-1 text-slate-800">الشكاوى</label>
-                    <Input type="number" value={complaints} onChange={(e) => setComplaints(Number(e.target.value))} className="bg-white text-center font-bold" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1 text-slate-800">البلاغات</label>
-                    <Input type="number" value={reports} onChange={(e) => setReports(Number(e.target.value))} className="bg-white text-center font-bold" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1 text-slate-800">الطلبات</label>
-                    <Input type="number" value={requests} onChange={(e) => setRequests(Number(e.target.value))} className="bg-white text-center font-bold" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1 text-slate-800">المقترحات</label>
-                    <Input type="number" value={suggestions} onChange={(e) => setSuggestions(Number(e.target.value))} className="bg-white text-center font-bold" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1 text-slate-800">الاستعلامات</label>
-                    <Input type="number" value={inquiries} onChange={(e) => setInquiries(Number(e.target.value))} className="bg-white text-center font-bold" />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1 text-slate-800">الإطراءات</label>
-                    <Input type="number" value={compliments} onChange={(e) => setCompliments(Number(e.target.value))} className="bg-white text-center font-bold" />
-                  </div>
-                </div>
-
-                {!isValidSum && (
-                  <div className="p-3 bg-rose-100 border border-rose-300 text-rose-800 rounded-xl text-center font-bold text-xs">
-                    🛑 تنبيه: مجموع الأعداد الموزعة ({calculatedSum}) لا يطابق الإجمالي المقبول بالمحضر ({totalAccepted}).
-                  </div>
-                )}
-              </div>
-
-              {/* 📷 إضافة حقل إدراج صور محضر فتح الصندوق الموقّع / ملف المحضر الورقي */}
-              <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl space-y-2">
-                <label className="block font-bold text-emerald-900 text-xs">📸 إدراج صور محضر فتح الصندوق الموقّع / ملف المحضر الورقي (PDF/Images):</label>
-                <Input type="file" accept="image/*, .pdf" multiple className="bg-white text-xs cursor-pointer" />
-                <p className="text-[10px] text-emerald-700">يمكنك رفعه قبل الضغط على زر الحفظ للتوثيق النهائي.</p>
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <Button onClick={handleSaveMinutes} disabled={!isValidSum} className={`font-bold px-10 py-3 rounded-xl text-xs ${isValidSum ? "bg-blue-900 text-white hover:bg-blue-800" : "bg-slate-300 text-slate-500 cursor-not-allowed"}`}>
-                  حفظ وتوليد محضر فتح الصندوق الآلي ✓
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border bg-white shadow-sm">
-            <CardHeader className="bg-slate-50 border-b py-3">
-              <CardTitle className="text-sm font-bold text-slate-900">سجل محاضر فتح الصناديق المعتمده بالنظام</CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 overflow-x-auto text-xs">
-              <table className="w-full text-right">
-                <thead className="bg-slate-100 border-b">
-                  <tr>
-                    <th className="p-2 border-l">رقم المحضر</th>
-                    <th className="p-2 border-l">رقم الصندوق</th>
-                    <th className="p-2 border-l">رقم المشروع</th>
-                    <th className="p-2 border-l">تاريخ الفتح</th>
-                    <th className="p-2 border-l">المقبول</th>
-                    <th className="p-2 border-l">المرفوض</th>
-                    <th className="p-2 border-l">التوزيع</th>
-                    <th className="p-2">التأخير</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredMinutesList.map(m => (
-                    <tr key={m.minutesId} className="border-b hover:bg-slate-50">
-                      <td className="p-2 border-l font-bold font-mono text-emerald-800">{m.minutesId}</td>
-                      <td className="p-2 border-l font-mono text-blue-900">{m.boxId}</td>
-                      <td className="p-2 border-l font-mono">{m.projectId}</td>
-                      <td className="p-2 border-l">{m.openingDate}</td>
-                      <td className="p-2 border-l font-bold text-emerald-700">{m.totalAccepted}</td>
-                      <td className="p-2 border-l text-rose-700">{m.totalRejected}</td>
-                      <td className="p-2 border-l">[{m.complaints} شكوى | {m.reports} بلاغ | {m.requests} طلب]</td>
-                      <td className="p-2 font-bold">{m.delayStatus}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      {activeTab === "minutes" && <div className="space-y-6">
+        <Card className="border bg-white shadow-sm"><CardHeader className="bg-slate-50 border-b py-3"><CardTitle className="text-sm font-bold">تسجيل محضر فتح صندوق شكاوى</CardTitle></CardHeader>
+          <CardContent className="p-6 space-y-5 text-xs">
+            <div><label className="block font-semibold mb-1">اختيار الصندوق *</label><select value={selectedBoxId} onChange={event => setSelectedBoxId(event.target.value)} className="w-full p-2 border rounded-lg bg-white"><option value="">-- اختر صندوقاً مسجلاً --</option>{boxes.map(box => <option key={box.boxNumber} value={box.boxNumber}>{box.boxNumber} | {box.projectNumber} — {box.projectName}</option>)}</select></div>
+            {selectedBox && <p className="p-3 bg-blue-50 rounded-lg">الصندوق: <b>{selectedBox.boxNumber}</b> — المشروع: <b>{selectedBox.projectNumber} / {selectedBox.projectName}</b></p>}
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+              <div><label className="block mb-1">تاريخ الفتح المتوقع *</label><Input type="date" value={expectedDate} onChange={event => setExpectedDate(event.target.value)} /></div>
+              <div><label className="block mb-1">تاريخ الفتح *</label><Input type="date" value={minutesOpeningDate} onChange={event => setMinutesOpeningDate(event.target.value)} /></div>
+              <div><label className="block mb-1">تاريخ المحضر *</label><Input type="date" value={minutesDate} onChange={event => setMinutesDate(event.target.value)} /></div>
+              <div><label className="block mb-1">تاريخ التسليم *</label><Input type="date" value={deliveryDate} onChange={event => setDeliveryDate(event.target.value)} /></div>
+              <div><label className="block mb-1">لجنة الفتح *</label><Input value={openingCommittee} onChange={event => setOpeningCommittee(event.target.value)} placeholder="أسماء/تشكيل اللجنة" /></div>
+            </div>
+            <div className="p-3 bg-slate-900 text-white rounded-lg font-bold">حالة الالتزام بموعد الفتح: {delay}</div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div><label className="block mb-1">إجمالي المقبول *</label><Input type="number" min="0" value={totalAccepted} onChange={event => setTotalAccepted(Number(event.target.value))} /></div>
+              <div><label className="block mb-1">المرفوض</label><Input type="number" min="0" value={totalRejected} onChange={event => setTotalRejected(Number(event.target.value))} /></div>
+              <div><label className="block mb-1">سبب الرفض</label><Input value={rejectionReason} onChange={event => setRejectionReason(event.target.value)} /></div>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+              {([{label:"الشكاوى",value:complaints,set:setComplaints},{label:"البلاغات",value:reports,set:setReports},{label:"الطلبات",value:requests,set:setRequests},{label:"المقترحات",value:suggestions,set:setSuggestions},{label:"الاستعلامات",value:inquiries,set:setInquiries},{label:"الإطراءات",value:compliments,set:setCompliments}] as const).map(item => <div key={item.label}><label className="block mb-1">{item.label}</label><Input type="number" min="0" value={item.value} onChange={event => item.set(Number(event.target.value))} /></div>)}
+            </div>
+            <p className={isValidSum ? "text-emerald-700 font-bold" : "text-rose-700 font-bold"}>مجموع الأنواع: {calculatedSum} / {totalAccepted} {isValidSum ? "— مطابق" : "— غير مطابق"}</p>
+            <p className="text-amber-700">إرفاق صورة/ملف المحضر غير مفعّل بعد، وسيتم ربطه عند استكمال خدمة التخزين المركزي.</p>
+            <div className="flex justify-end"><Button onClick={() => void saveMinute()} disabled={saving || !isValidSum}>{saving ? "جارٍ الحفظ..." : "حفظ محضر الفتح"}</Button></div>
+          </CardContent>
+        </Card>
+        <Card><CardHeader><CardTitle className="text-sm">سجل محاضر فتح الصناديق</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
+          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم المحضر","رقم الصندوق","رقم المشروع","تاريخ الفتح","المقبول","المرفوض","التوزيع","التأخير"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
+            {filteredMinutes.map(minute => <tr key={minute.id} className="border-b"><td className="p-2 font-bold">{minute.minuteNumber}</td><td className="p-2">{minute.boxNumber}</td><td className="p-2">{minute.projectNumber}</td><td className="p-2">{minute.openingDate}</td><td className="p-2">{minute.totalOperations}</td><td className="p-2">{minute.rejectedAttachments}</td><td className="p-2">{minute.complaintsCount} شكوى | {minute.reportsCount} بلاغ | {minute.requestsCount} طلب</td><td className="p-2">{minute.delayStatus}</td></tr>)}
+            {!filteredMinutes.length && <tr><td colSpan={8} className="p-6 text-center text-slate-500">لا توجد محاضر مسجلة في قاعدة البيانات.</td></tr>}
+          </tbody></table>}
+        </CardContent></Card>
+      </div>}
     </div>
   )
 }
