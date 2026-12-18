@@ -234,12 +234,17 @@ export default function NewOperationPage() {
   }
 
   const validateStep2 = () => {
-    if (isSimpleType) return true
+    if (!searchNo.trim()) {
+      toast.error("اختيار مشروع معتمد إلزامي لجميع أنواع العمليات.")
+      return false
+    }
 
     if (isComplaintsBox && !selectedMinutesId) {
       toast.error("قناة الاستقبال هي صندوق الشكاوى، ويجب اختيار رقم محضر معتمد من القائمة!")
       return false
     }
+
+    if (isSimpleType) return true
 
     if (!mainClass || !subClass || !subClass2) {
       toast.error("يرجى استكمال تحديد كافة التصنيفات للشكاوى والبلاغات.")
