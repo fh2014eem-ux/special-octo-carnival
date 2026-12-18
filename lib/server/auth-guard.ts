@@ -1,5 +1,9 @@
 import { headers } from "next/headers"
 import { auth } from "@/lib/auth"
+import {
+  COMPLAINTS_MANAGER_ROLE,
+  SYSTEM_ADMIN_ROLE,
+} from "@/lib/data/constants"
 
 export type AuthenticatedUser = {
   id: string
@@ -19,11 +23,11 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
 }
 
 export function isSystemAdministrator(user: AuthenticatedUser) {
-  return user.role === "مدير النظام"
+  return user.role === SYSTEM_ADMIN_ROLE
 }
 
+// The only branch-level complaint-management role is the canonical role
+// defined in lib/data/constants.ts. Unknown/legacy role labels fail closed.
 export function canManageBranchComplaints(user: AuthenticatedUser) {
-  return isSystemAdministrator(user) ||
-    user.role === "مسؤول الشكاوى" ||
-    user.role === "مسؤول الشكاوى بالفرع"
+  return isSystemAdministrator(user) || user.role === COMPLAINTS_MANAGER_ROLE
 }
