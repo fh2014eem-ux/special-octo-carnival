@@ -18,7 +18,6 @@ type AlertOperation = {
   status: string
   due: Date
   remaining: number
-  level: "متأخرة" | "قريبة الاستحقاق"
 }
 
 export default function AlertsPage() {
@@ -74,7 +73,6 @@ export default function AlertsPage() {
           status: item.status,
           due,
           remaining,
-          level: remaining < 0 ? "متأخرة" : "قريبة الاستحقاق",
         }
       })
       .filter((item) => item.remaining <= 3)
