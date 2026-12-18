@@ -135,7 +135,11 @@ export default function UsersManagementPage() {
             </p>
           )}
 
-          {!loading && !error && users.length > 0 && filteredUsers.length === 0 && (\n            <p className="rounded-lg border bg-gray-50 p-4 text-gray-600">لا توجد نتائج مطابقة لعبارة البحث.</p>\n          )}\n\n          {!loading && !error && filteredUsers.length > 0 && (
+          {!loading && !error && users.length > 0 && filteredUsers.length === 0 && (
+            <p className="rounded-lg border bg-gray-50 p-4 text-gray-600">لا توجد نتائج مطابقة لعبارة البحث.</p>
+          )}
+
+          {!loading && !error && filteredUsers.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse border bg-white">
                 <thead>
