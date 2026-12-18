@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   if (applicantName.length < 2) errors.name = "اسم مقدم العملية مطلوب."
   if (!gender) errors.gender = "الجنس مطلوب."
   if (!textValue(payload.capacity, 100)) errors.capacity = "صفة مقدم العملية مطلوبة."
-  if (!/^\\d{9}$/.test(phone)) errors.phone = "رقم الهاتف يجب أن يتكون من 9 أرقام."
+  if (!/^\d{9}$/.test(phone)) errors.phone = "رقم الهاتف يجب أن يتكون من 9 أرقام."
   if (!governorate || !directorate || !subDistrict || !villageOrNeighborhood) errors.location = "بيانات المحافظة والمديرية والعزلة والقرية مطلوبة."
   if (subject.length < 3) errors.subject = "موضوع العملية مطلوب."
   if (description.length < 10) errors.description = "وصف العملية مطلوب."
