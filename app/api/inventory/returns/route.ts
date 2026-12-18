@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const fromTo = typeof body.fromTo === "string" ? body.fromTo.trim().slice(0, 200) : ""
   const notes = typeof body.notes === "string" ? body.notes.trim().slice(0, 2000) : ""
   const quantity = typeof body.quantity === "number" ? body.quantity : Number(body.quantity)
-  if (!branch || !itemName || !unit || !fromTo || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) {
+  if (!Object.values(BRANCHES).some(item => item.key === branch) || !itemName || !unit || !fromTo || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) {
     return NextResponse.json({ error: "أدخل الفرع والصنف والوحدة والجهة المعيدة وكمية صحيحة موجبة." }, { status: 422 })
   }
   try {
