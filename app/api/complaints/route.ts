@@ -42,6 +42,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "صيغة الطلب غير صحيحة" }, { status: 400 })
   }
 
+  // Public callers cannot choose their branch. Until geographic routing is approved,
+  // use a server-side intake branch; fail closed in production if it is not configured.
+  const intakeBranch = process.env.CHM_PUBLIC_INTAKE_BRANCH?.trim()
+  if (process.env.NODE_ENV === "production" && !intakeBranch) {
+    return NextResponse.json(
+      { error: "استقبال الشكاوى العامة غير مهيأ بعد. يرجى التواصل مع إدارة النظام." },
+      { status: 503 },
+    )
+  }
+
   const title = String(body.title ?? "").trim()
   const description = String(body.description ?? "").trim()
   const category = String(body.category ?? "").trim()
@@ -68,6 +78,7 @@ export async function POST(request: Request) {
     citizenName,
     citizenEmail: body.citizenEmail ? String(body.citizenEmail).trim() : null,
     citizenPhone: body.citizenPhone ? String(body.citizenPhone).trim() : null,
+    ...(intakeBranch ? { branch: intakeBranch } : {}),
   })
 
   return NextResponse.json({ complaint }, { status: 201 })
