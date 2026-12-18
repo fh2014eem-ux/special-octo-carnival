@@ -6,6 +6,11 @@ import { BRANCHES, COMPLAINTS_MANAGER_ROLE } from "@/lib/data/constants"
 
 export const runtime = "nodejs"
 
+function canonicalBranch(branch: string) {
+  const configured = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
+  return configured?.key || branch
+}
+
 function branchNames(branch: string) {
   const configured = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
   return configured ? [configured.key, configured.name] : [branch]
@@ -42,15 +47,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
       const quantity = inventoryRequest.approvedQuantity
       const balance = await tx.inventoryBalance.upsert({
-        where: { branch_itemName_unit: { branch: inventoryRequest.branch, itemName: inventoryRequest.itemName, unit: inventoryRequest.unit } },
-        create: { branch: inventoryRequest.branch, itemName: inventoryRequest.itemName, unit: inventoryRequest.unit, quantityOnHand: quantity },
+        where: { branch_itemName_unit: { branch: canonicalBranch(inventoryRequest.branch), itemName: inventoryRequest.itemName, unit: inventoryRequest.unit } },
+        create: { branch: canonicalBranch(inventoryRequest.branch), itemName: inventoryRequest.itemName, unit: inventoryRequest.unit, quantityOnHand: quantity },
         update: { quantityOnHand: { increment: quantity } },
       })
       const movement = await tx.inventoryMovement.create({
         data: {
           id: randomUUID(),
           movementNumber: `IM-${new Date().getUTCFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`,
-          branch: inventoryRequest.branch, movementDate: new Date(), movementType: "توريد",
+          branch: canonicalBranch(inventoryRequest.branch), movementDate: new Date(), movementType: "توريد",
           itemName: inventoryRequest.itemName, unit: inventoryRequest.unit, quantity,
           balanceBefore: balance.quantityOnHand - quantity, balanceAfter: balance.quantityOnHand,
           fromTo: "استلام طلب مخزون", projectNumber: inventoryRequest.projectNumber,
