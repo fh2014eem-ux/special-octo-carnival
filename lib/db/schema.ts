@@ -9,6 +9,12 @@ export const user = pgTable("user", {
   image: text("image"),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+  // Better Auth username plugin + application authorization fields.
+  username: text("username").notNull().unique(),
+  displayUsername: text("displayUsername"),
+  role: text("role").notNull().default("مدخل بيانات"),
+  branch: text("branch").notNull().default("الإدارة العامة"),
+  active: boolean("active").notNull().default(true),
 })
 
 export const session = pgTable("session", {
