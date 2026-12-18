@@ -143,10 +143,12 @@ export default function OperationsPage() {
             <label className="block text-xs font-semibold mb-1">تصفية حسب نوع العملية:</label>
             <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-full p-2 border rounded-lg text-xs bg-white">
               <option value="الكل">جميع الأنواع</option>
-              <option value="COMPLAINT">شكوى</option>
-              <option value="REPORT">بلاغ</option>
-              <option value="REQUEST">طلب</option>
-              <option value="PROPOSAL">مقترح</option>
+              <option value="شكوى">شكوى</option>
+              <option value="بلاغ">بلاغ</option>
+              <option value="استعلام">استعلام</option>
+              <option value="طلب">طلب</option>
+              <option value="مقترح">مقترح</option>
+              <option value="إطراء">إطراء</option>
             </select>
           </div>
         </CardContent>
