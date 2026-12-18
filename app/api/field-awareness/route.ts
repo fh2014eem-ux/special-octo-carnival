@@ -1,0 +1,157 @@
+import { NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
+import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
+import { BRANCHES, COMPLAINTS_MANAGER_ROLE, DATA_ENTRY_ROLE, SYSTEM_ADMIN_ROLE } from "@/lib/data/constants"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+
+function textValue(value: unknown, max = 5000) {
+  return typeof value === "string" ? value.trim().slice(0, max) : ""
+}
+
+function branchConfig(branch: string) {
+  return BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
+}
+
+function countValue(value: unknown) {
+  const number = Number(value)
+  return Number.isInteger(number) && number >= 0 && number <= 1000000 ? number : 0
+}
+
+export async function GET() {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  if (!isSystemAdministrator(user) && !user.branch) {
+    return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+  }
+
+  try {
+    const branch = user.branch || "الإدارة العامة"
+    const configured = branchConfig(branch)
+    const records = await prisma.fieldAwareness.findMany({
+      where: isSystemAdministrator(user) ? {} : { branch: { in: configured ? [configured.key, configured.name] : [branch] } },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+      select: {
+        id: true, projectNumber: true, projectName: true, governorate: true,
+        directorate: true, awarenessType: true, activityDate: true,
+        totalBeneficiaries: true, status: true, branch: true, createdAt: true,
+      },
+    })
+    return NextResponse.json({ items: records })
+  } catch (error) {
+    console.error("Field awareness listing failed", error)
+    return NextResponse.json({ error: "تعذر جلب تقارير التوعية." }, { status: 500 })
+  }
+}
+
+export async function POST(request: Request) {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+
+  const allowedRoles = [DATA_ENTRY_ROLE, COMPLAINTS_MANAGER_ROLE, SYSTEM_ADMIN_ROLE]
+  if (!user.role || !allowedRoles.includes(user.role as (typeof allowedRoles)[number])) {
+    return NextResponse.json({ error: "لا تملك صلاحية تسجيل تقارير التوعية." }, { status: 403 })
+  }
+
+  const branch = user.branch || (isSystemAdministrator(user) ? "الإدارة العامة" : "")
+  if (!branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+
+  let payload: Record<string, unknown>
+  try {
+    const parsed: unknown = await request.json()
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid")
+    payload = parsed as Record<string, unknown>
+  } catch {
+    return NextResponse.json({ error: "بيانات التقرير غير مكتملة أو بصيغة غير صحيحة." }, { status: 400 })
+  }
+
+  const projectNumber = textValue(payload.searchNo, 100)
+  const activityDate = textValue(payload.awarenessDate, 30)
+  const activityGoal = textValue(payload.activityObjective, 3000)
+  const topic = textValue(payload.activitySubject, 1000)
+  const project = projectNumber ? await prisma.chmReferenceProject.findUnique({
+    where: { projectNumber },
+    select: { projectNumber: true, projectName: true, branch: true, data: true, active: true },
+  }) : null
+
+  if (!project || !project.active) {
+    return NextResponse.json({ error: "يجب اختيار مشروع نشط ومعتمد من السجل المركزي." }, { status: 422 })
+  }
+
+  const configured = branchConfig(branch)
+  const allowedBranches = configured ? [configured.key, configured.name, ""] : [branch, ""]
+  if (!isSystemAdministrator(user) && !allowedBranches.includes(project.branch)) {
+    return NextResponse.json({ error: "المشروع المحدد لا يتبع نطاق فرعك." }, { status: 403 })
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(activityDate) || Number.isNaN(Date.parse(activityDate))) {
+    return NextResponse.json({ error: "تاريخ تنفيذ التوعية غير صحيح." }, { status: 422 })
+  }
+
+  const sessions = Array.isArray(payload.repeatedSessions) ? payload.repeatedSessions : []
+  const sessionTotals = sessions.reduce((totals, session) => {
+    const item = session && typeof session === "object" ? session as Record<string, unknown> : {}
+    totals.men += countValue(item.males)
+    totals.women += countValue(item.females)
+    return totals
+  }, { men: 0, women: 0 })
+  const menCount = sessionTotals.men
+  const womenCount = sessionTotals.women
+  const totalBeneficiaries = menCount + womenCount
+  const direct = countValue(payload.directBeneficiaries)
+  const indirect = countValue(payload.indirectBeneficiaries)
+  const details = {
+    ...payload,
+    awarenessExecuter: textValue(payload.awarenessExecuter, 200),
+    awarenessPlace: textValue(payload.awarenessPlace, 500),
+    awarenessDescription: textValue(payload.awarenessDescription, 10000),
+    projectTeam: Array.isArray(payload.projectTeam) ? payload.projectTeam : [],
+    presentMembers: Array.isArray(payload.presentMembers) ? payload.presentMembers : [],
+    absentMembers: Array.isArray(payload.absentMembers) ? payload.absentMembers : [],
+    repeatedSessions: sessions,
+    submittedBy: { id: user.id, name: user.name, role: user.role },
+  }
+
+  try {
+    const record = await prisma.fieldAwareness.create({
+      data: {
+        projectNumber: project.projectNumber,
+        projectName: project.projectName,
+        sector: textValue((project.data as Record<string, unknown> | null)?.sector, 200),
+        governorate: textValue(payload.governorate, 100),
+        directorate: textValue(payload.directorate, 150),
+        awarenessType: payload.awarenessMode === "تكرار" ? "التوعية المتكررة" : "التوعية الأساسية",
+        projectCategory: textValue(payload.projectType, 100),
+        activityDate,
+        location: textValue(payload.awarenessPlace, 500),
+        targetAudience: textValue(payload.brochuresTarget, 1000),
+        activityGoal,
+        topic,
+        duration: textValue(payload.activityDuration, 100),
+        totalBeneficiaries,
+        menCount,
+        womenCount,
+        directBeneficiaries: direct,
+        indirectBeneficiaries: indirect,
+        description: textValue(payload.awarenessDescription, 10000),
+        attachments: null,
+        status: "مسجل",
+        branch,
+        details: details as never,
+        hasBox: payload.hasBox === "نعم",
+        boxCount: payload.hasBox === "نعم" ? countValue(payload.boxCount) : 0,
+        requestKey: textValue(payload.requestKey, 100) || undefined,
+      },
+      select: { id: true, projectNumber: true, projectName: true, status: true, createdAt: true },
+    })
+    return NextResponse.json({ message: "تم حفظ تقرير التوعية في قاعدة البيانات.", item: record }, { status: 201 })
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      return NextResponse.json({ error: "سبق تسجيل هذا التقرير أو تكرار مفتاح الطلب." }, { status: 409 })
+    }
+    console.error("Field awareness create failed", error)
+    return NextResponse.json({ error: "تعذر حفظ تقرير التوعية في قاعدة البيانات." }, { status: 500 })
+  }
+}
