@@ -9,14 +9,37 @@ import { Input } from "@/components/ui/input"
 export default function SettingsPage() {
   const [projectFile, setProjectFile] = useState<File | null>(null)
   const [locationFile, setLocationFile] = useState<File | null>(null)
-  const [categoryFile, setCategoryFile] = useState<File | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
 
-  const handleUpload = (type: string, file: File | null) => {
+  const handleUpload = async (kind: "projects" | "locations", type: string, file: File | null) => {
     if (!file) {
       toast.error(`يرجى اختيار ملف ${type} أولاً.`)
       return
     }
-    toast.info(`تم اختيار ملف (${file.name}). لم يتم تحديث قاعدة البيانات بعد؛ يلزم ربط خدمة الاستيراد والتحقق من أعمدة الملف قبل اعتماد التحديث.`)
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("حجم الملف يتجاوز 4 ميجابايت. استخدم مزامنة Drive للملفات الأكبر بعد إعدادها.")
+      return
+    }
+    setIsUploading(true)
+    try {
+      const formData = new FormData()
+      formData.append("kind", kind)
+      formData.append("file", file, file.name)
+      const response = await fetch("/api/reference-import", {
+        method: "POST",
+        credentials: "same-origin",
+        body: formData,
+      })
+      const result = await response.json()
+      if (!response.ok || !result.success) throw new Error(result.error || "تعذر تحديث البيانات المرجعية.")
+      toast.success(`تم تحديث ${type}: ${result.importedRows} سجل. رقم دفعة الاستيراد: ${result.importId}`)
+      if (kind === "projects") setProjectFile(null)
+      if (kind === "locations") setLocationFile(null)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر تحديث البيانات المرجعية.")
+    } finally {
+      setIsUploading(false)
+    }
   }
 
   return (
@@ -34,8 +57,8 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="p-4 space-y-3 text-xs">
             <input type="file" accept=".xlsx, .csv" onChange={(e) => setProjectFile(e.target.files?.[0] || null)} className="w-full text-xs" />
-            <Button onClick={() => handleUpload("المشاريع", projectFile)} className="bg-blue-900 text-white font-bold">
-              فحص ملف المشاريع وتجهيزه للاستيراد
+            <Button onClick={() => void handleUpload("projects", "المشاريع", projectFile)} disabled={isUploading} className="bg-blue-900 text-white font-bold">
+              استيراد ملف المشاريع وتحديث المرجع
             </Button>
           </CardContent>
         </Card>
@@ -47,22 +70,20 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="p-4 space-y-3 text-xs">
             <input type="file" accept=".xlsx, .csv" onChange={(e) => setLocationFile(e.target.files?.[0] || null)} className="w-full text-xs" />
-            <Button onClick={() => handleUpload("المواقع", locationFile)} className="bg-blue-900 text-white font-bold">
-              فحص ملف المواقع وتجهيزه للاستيراد
+            <Button onClick={() => void handleUpload("locations", "المواقع", locationFile)} disabled={isUploading} className="bg-blue-900 text-white font-bold">
+              استيراد ملف المواقع وتحديث المرجع
             </Button>
           </CardContent>
         </Card>
 
-        {/* تحديث التصنيفات */}
+        {/* مصدر التصنيفات المعتمد */}
         <Card className="bg-white border">
           <CardHeader className="bg-slate-50 border-b py-3">
-            <CardTitle className="text-xs font-bold">🏷️ تحديث التصنيفات (التصنيفات.xlsx)</CardTitle>
+            <CardTitle className="text-xs font-bold">🏷️ مرجع تصنيفات الشكاوى</CardTitle>
           </CardHeader>
-          <CardContent className="p-4 space-y-3 text-xs">
-            <input type="file" accept=".xlsx, .csv" onChange={(e) => setCategoryFile(e.target.files?.[0] || null)} className="w-full text-xs" />
-            <Button onClick={() => handleUpload("التصنيفات", categoryFile)} className="bg-blue-900 text-white font-bold">
-              فحص ملف التصنيفات وتجهيزه للاستيراد
-            </Button>
+          <CardContent className="p-4 space-y-2 text-xs text-slate-700">
+            <p>مصدر التصنيفات المعتمد هو ملف Word المرجعي الذي تمت مراجعته، وليس ملف Excel مستقلًا.</p>
+            <p>يتم عرض التصنيفات النشطة من قاعدة البيانات. لن يتم استيراد ملف Excel غير معتمد أو استبدال التصنيفات تلقائيًا.</p>
           </CardContent>
         </Card>
       </div>
