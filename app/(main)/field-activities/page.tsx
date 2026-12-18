@@ -60,7 +60,14 @@ export default function FieldManagementPage() {
   const [projectsList, setProjectsList] = useState<Array<{ id: string; name: string; sector: string; funder: string; officer: string; status: string; date: string }>>([])
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [projectsError, setProjectsError] = useState("")
-  const [awarenessReports, setAwarenessReports] = useState<Array<{ projectNumber: string; activityDate: string; awarenessType: string }>>([])
+  const [awarenessReports, setAwarenessReports] = useState<Array<{
+    id: string
+    projectNumber: string
+    projectName?: string
+    activityDate: string
+    awarenessType: string
+    attachments: Array<{ id: string; fileName: string; mimeType: string; fileSize: number }>
+  }>>([])
 
   const [awarenessExecuter, setAwarenessExecuter] = useState("فريق الشكاوى والامتثال")
   const [awarenessDate, setAwarenessDate] = useState("2026-10-30")
@@ -160,9 +167,15 @@ export default function FieldManagementPage() {
       })
       .then(items => {
         if (!cancelled) setAwarenessReports(items.map((item: any) => ({
+          id: String(item.id || ""),
           projectNumber: String(item.projectNumber || ""),
+          projectName: String(item.projectName || ""),
           activityDate: String(item.activityDate || ""),
           awarenessType: String(item.awarenessType || ""),
+          attachments: Array.isArray(item.attachments) ? item.attachments.map((file: any) => ({
+            id: String(file.id || ""), fileName: String(file.fileName || ""),
+            mimeType: String(file.mimeType || ""), fileSize: Number(file.fileSize || 0),
+          })) : [],
         })))
       })
       .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر جلب تقارير التوعية.") })
@@ -255,9 +268,15 @@ export default function FieldManagementPage() {
       if (reportsResponse.ok) {
         const reportsResult = await reportsResponse.json()
         setAwarenessReports((reportsResult.items || []).map((item: any) => ({
+          id: String(item.id || ""),
           projectNumber: String(item.projectNumber || ""),
+          projectName: String(item.projectName || ""),
           activityDate: String(item.activityDate || ""),
           awarenessType: String(item.awarenessType || ""),
+          attachments: Array.isArray(item.attachments) ? item.attachments.map((file: any) => ({
+            id: String(file.id || ""), fileName: String(file.fileName || ""),
+            mimeType: String(file.mimeType || ""), fileSize: Number(file.fileSize || 0),
+          })) : [],
         })))
       }
       setRequestKey(createAwarenessRequestKey())
@@ -471,6 +490,32 @@ export default function FieldManagementPage() {
                   ))}
                 </tbody>
               </table>
+            </CardContent>
+          </Card>
+          <Card className="border bg-white shadow-sm">
+            <CardHeader className="bg-slate-50 border-b py-3">
+              <CardTitle className="text-xs font-bold text-slate-900">تقارير التوعية والمرفقات المحفوظة</CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 space-y-3">
+              {awarenessReports.length === 0 && <p className="text-slate-500">لا توجد تقارير محفوظة حتى الآن.</p>}
+              {awarenessReports.map(report => (
+                <div key={report.id} className="rounded-lg border p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-bold text-slate-800">{report.projectNumber} — {report.projectName || "المشروع"}</div>
+                    <div className="text-slate-500">{report.activityDate} · {report.awarenessType}</div>
+                  </div>
+                  {report.attachments.length > 0 ? (
+                    <ul className="space-y-1">
+                      {report.attachments.map(file => (
+                        <li key={file.id} className="text-[11px]">
+                          <a className="text-blue-800 underline" href={`/api/field-awareness/${report.id}/attachments/${file.id}`}>{file.fileName}</a>
+                          <span className="mr-2 text-slate-500">({(file.fileSize / (1024 * 1024)).toFixed(2)} MB)</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="text-[11px] text-slate-500">لا توجد مرفقات لهذا التقرير.</p>}
+                </div>
+              ))}
             </CardContent>
           </Card>
         </div>
