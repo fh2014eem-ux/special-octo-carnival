@@ -60,6 +60,19 @@ try {
     throw "أوقف الفحص حفاظاً على البيانات: DATABASE_URL يجب أن يشير إلى PostgreSQL محلي فقط، وليس Neon أو قاعدة الإنتاج."
   }
 
+  $PrismaDatabaseLine = Get-Content (Join-Path $ProjectRoot ".env.local") |
+    Where-Object { $_ -match '^\s*PRISMA_DATABASE_URL\s*=' } |
+    Select-Object -First 1
+  if (-not $PrismaDatabaseLine) {
+    throw "PRISMA_DATABASE_URL غير موجود في .env.local."
+  }
+  $PrismaDatabaseValue = ($PrismaDatabaseLine -replace '^\s*PRISMA_DATABASE_URL\s*=\s*', '').Trim().Trim('"').Trim("'")
+  $env:PRISMA_DATABASE_URL = $PrismaDatabaseValue
+  $PrismaDatabaseUri = [uri]$PrismaDatabaseValue
+  if ($PrismaDatabaseUri.Host -notin @("localhost", "127.0.0.1", "::1")) {
+    throw "أوقف الفحص حفاظاً على البيانات: PRISMA_DATABASE_URL يجب أن يشير إلى PostgreSQL محلي فقط، وليس Neon أو قاعدة الإنتاج."
+  }
+
   Write-Host ("Node.js: " + $NodeVersionText)
   Write-Host ("pnpm: " + $PnpmVersion)
   Write-Host "قاعدة البيانات: محلية فقط (لم يتم تشغيل أي migration)."
