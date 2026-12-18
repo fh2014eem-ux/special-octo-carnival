@@ -40,6 +40,42 @@ export const auth = betterAuth({
     // Accounts are provisioned by authorized administrators; public self-registration is disabled.
     disableSignUp: true,
     autoSignIn: true,
+    revokeSessionsOnPasswordReset: true,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    sendResetPassword: async ({ user, url }) => {
+      const apiKey = process.env.RESEND_API_KEY
+      const from = process.env.EMAIL_FROM
+      if (!apiKey || !from) {
+        throw new Error("Password reset email delivery is not configured.")
+      }
+
+      const username = user.username ? `اسم المستخدم: ${user.username}` : ""
+      const text = [
+        `مرحباً ${user.name}،`,
+        username,
+        "تلقينا طلباً لاستعادة حسابك في نظام الشكاوى والبلاغات.",
+        `لإعادة تعيين كلمة المرور افتح الرابط التالي خلال ساعة واحدة: ${url}`,
+        "إذا لم تطلب هذه الرسالة، فتجاهلها. لن تتغير كلمة المرور دون استخدام الرابط.",
+      ].filter(Boolean).join("\\n")
+
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from,
+          to: [user.email],
+          subject: "استعادة حساب نظام الشكاوى والبلاغات",
+          text,
+        }),
+        cache: "no-store",
+      })
+      if (!response.ok) {
+        throw new Error("Password reset email delivery failed.")
+      }
+    },
   },
   plugins: [username()],
   trustedOrigins: [
