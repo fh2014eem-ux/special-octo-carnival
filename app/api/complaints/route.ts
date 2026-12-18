@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
 import { createComplaint, listComplaints } from "@/lib/data"
 import { CATEGORIES, PRIORITY_ORDER, STATUS_ORDER } from "@/lib/types"
 import type { ComplaintPriority, ComplaintStatus } from "@/lib/types"
@@ -50,6 +51,18 @@ export async function POST(request: Request) {
       { error: "استقبال الشكاوى العامة غير مهيأ بعد. يرجى التواصل مع إدارة النظام." },
       { status: 503 },
     )
+  }
+  if (process.env.NODE_ENV === "production" && intakeBranch) {
+    const configuredBranch = await prisma.user.findFirst({
+      where: { branch: intakeBranch, active: true },
+      select: { id: true },
+    })
+    if (!configuredBranch) {
+      return NextResponse.json(
+        { error: "فرع استقبال الشكاوى المحدد غير معرّف بحساب نشط. يرجى مراجعة إعدادات النظام." },
+        { status: 503 },
+      )
+    }
   }
 
   const title = String(body.title ?? "").trim()
