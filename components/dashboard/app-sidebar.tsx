@@ -47,7 +47,7 @@ const navItems: {
     icon: MessageSquareWarning,
     badge: "5",
   },
-  { key: "field", title: "الإدارة الميدانية والتوعية", icon: Megaphone },
+  { key: "field", title: "الإدارة الميدانية والتوعية الميدانية", icon: Megaphone },
   { key: "boxes", title: "صناديق الشكاوى ومحاضر الفتح", icon: PackageOpen },
   { key: "inventory", title: "إدارة المخزون", icon: Boxes, badge: "2" },
   { key: "sla", title: "مراقبة التأخير والتنبيهات", icon: Clock },
