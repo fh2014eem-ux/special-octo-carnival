@@ -49,7 +49,8 @@ export const auth = betterAuth({
         throw new Error("Password reset email delivery is not configured.")
       }
 
-      const username = user.username ? `اسم المستخدم: ${user.username}` : ""
+      const accountUsername = (user as typeof user & { username?: string }).username
+      const username = accountUsername ? `اسم المستخدم: ${accountUsername}` : ""
       const text = [
         `مرحباً ${user.name}،`,
         username,
