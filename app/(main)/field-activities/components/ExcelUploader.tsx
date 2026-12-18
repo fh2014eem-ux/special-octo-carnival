@@ -36,8 +36,6 @@ export default function ExcelUploader({ onDataUpdated }: { onDataUpdated?: (data
         toast.info(`تم فحص الملف وقراءة ${result.count} سجل، لكن لم تُستورد البيانات إلى قاعدة التشغيل بعد.`)
       } else {
         toast.error(result.message || "حدث خطأ أثناء قراءة ملف الأكسل.")
-      } else {
-        toast.error(result.message || "حدث خطأ أثناء قراءة ملف الأكسل.")
       }
     } catch (error) {
       console.error(error)
