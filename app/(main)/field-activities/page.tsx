@@ -217,7 +217,7 @@ export default function FieldManagementPage() {
     try {
       localStorage.setItem(
         "field-management-current-draft-v1",
-        JSON.stringify({ ...buildFieldPayload(), savedAt: new Date().toISOString(), status: "مسودة" }),
+        JSON.stringify({ ...buildFieldPayload(), requestKey, savedAt: new Date().toISOString(), status: "مسودة" }),
       )
       toast.success("تم حفظ المسودة على هذا المتصفح. ستبقى متاحة عند العودة من المتصفح نفسه.")
     } catch {
@@ -279,6 +279,7 @@ export default function FieldManagementPage() {
           if (typeof draft.searchNo === "string") setSearchNo(draft.searchNo)
           if (typeof draft.searchName === "string") setSearchName(draft.searchName)
           if (draft.selectedProject) setSelectedProject(draft.selectedProject)
+          if (typeof draft.requestKey === "string" && draft.requestKey.trim()) setRequestKey(draft.requestKey)
           if (typeof draft.awarenessExecuter === "string") setAwarenessExecuter(draft.awarenessExecuter)
           if (typeof draft.awarenessDate === "string") setAwarenessDate(draft.awarenessDate)
           if (typeof draft.awarenessPlace === "string") setAwarenessPlace(draft.awarenessPlace)
