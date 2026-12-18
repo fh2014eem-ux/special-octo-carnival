@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
@@ -5,6 +6,11 @@ import { BRANCHES, COMPLAINTS_MANAGER_ROLE, DATA_ENTRY_ROLE, SYSTEM_ADMIN_ROLE }
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
+
+const MAX_ATTACHMENT_SIZE = 8 * 1024 * 1024
+const MAX_TOTAL_ATTACHMENT_SIZE = 20 * 1024 * 1024
+const MAX_ATTACHMENTS = 5
+const ALLOWED_ATTACHMENT_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"])
 
 function branchNames(branch: string) {
   const configured = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
@@ -38,14 +44,14 @@ export async function GET(request: Request) {
     if (kind === "boxes") {
       const items = await prisma.fieldBox.findMany({
         where, orderBy: { createdAt: "desc" }, take: 1000,
-        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, status: true, branch: true, createdAt: true },
+        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, status: true, branch: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
       })
       return NextResponse.json({ items })
     }
     if (kind === "minutes") {
       const items = await prisma.boxOpeningMinute.findMany({
         where, orderBy: { createdAt: "desc" }, take: 1000,
-        select: { id: true, minuteNumber: true, boxNumber: true, projectNumber: true, projectName: true, openingDate: true, minutesDate: true, deliveryDate: true, entryDate: true, expectedDate: true, totalOperations: true, complaintsCount: true, reportsCount: true, requestsCount: true, proposalsCount: true, inquiriesCount: true, praisesCount: true, acceptedAttachments: true, rejectedAttachments: true, rejectionReasons: true, delayStatus: true, branch: true, createdAt: true },
+        select: { id: true, minuteNumber: true, boxNumber: true, projectNumber: true, projectName: true, openingDate: true, minutesDate: true, deliveryDate: true, entryDate: true, expectedDate: true, totalOperations: true, complaintsCount: true, reportsCount: true, requestsCount: true, proposalsCount: true, inquiriesCount: true, praisesCount: true, acceptedAttachments: true, rejectedAttachments: true, rejectionReasons: true, delayStatus: true, branch: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
       })
       return NextResponse.json({ items })
     }
@@ -64,12 +70,33 @@ export async function POST(request: Request) {
   if (!branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
 
   let payload: Record<string, unknown>
+  let attachments: File[] = []
   try {
-    const body: unknown = await request.json()
-    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid")
-    payload = body as Record<string, unknown>
+    if ((request.headers.get("content-type") || "").includes("multipart/form-data")) {
+      const form = await request.formData()
+      const rawPayload = form.get("payload")
+      if (typeof rawPayload !== "string") throw new Error("missing payload")
+      const parsed: unknown = JSON.parse(rawPayload)
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid payload")
+      payload = parsed as Record<string, unknown>
+      attachments = form.getAll("attachments").filter((value): value is File => value instanceof File && value.size > 0)
+    } else {
+      const body: unknown = await request.json()
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid")
+      payload = body as Record<string, unknown>
+    }
   } catch {
-    return NextResponse.json({ error: "صيغة البيانات غير صحيحة." }, { status: 400 })
+    return NextResponse.json({ error: "صيغة البيانات أو المرفقات غير صحيحة." }, { status: 400 })
+  }
+  if (attachments.length > MAX_ATTACHMENTS) {
+    return NextResponse.json({ error: `الحد الأقصى للمرفقات هو ${MAX_ATTACHMENTS} ملفات لكل سجل.` }, { status: 422 })
+  }
+  const totalAttachmentSize = attachments.reduce((sum, file) => sum + file.size, 0)
+  if (attachments.some(file => file.size > MAX_ATTACHMENT_SIZE || !ALLOWED_ATTACHMENT_TYPES.has(file.type))) {
+    return NextResponse.json({ error: "المرفقات المسموحة PDF أو JPG أو PNG، وبحد أقصى 8 ميجابايت لكل ملف." }, { status: 422 })
+  }
+  if (totalAttachmentSize > MAX_TOTAL_ATTACHMENT_SIZE) {
+    return NextResponse.json({ error: "إجمالي حجم المرفقات يتجاوز 20 ميجابايت." }, { status: 422 })
   }
 
   const kind = text(payload.kind, 20)
@@ -98,12 +125,19 @@ export async function POST(request: Request) {
         const created = await tx.fieldBox.create({
           data: { boxNumber, projectNumber, projectName: project.projectName, installLocation, installDate, reasonForPlace, chosenBy, boxCount, branch, status: "يحتاج فتح" },
         })
+        const savedAttachments = []
+        for (const file of attachments) {
+          savedAttachments.push(await tx.fieldBoxAttachment.create({
+            data: { boxNumber: created.boxNumber, fileName: file.name.slice(0, 255), mimeType: file.type, fileSize: file.size, fileContent: Buffer.from(await file.arrayBuffer()) },
+            select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true },
+          }))
+        }
         await tx.auditLog.create({
-          data: { operationId: created.id, action: "FIELD_BOX_CREATED", performedBy: user.id, details: JSON.stringify({ boxNumber, projectNumber }) },
+          data: { operationId: created.id, action: "FIELD_BOX_CREATED", performedBy: user.id, details: JSON.stringify({ boxNumber, projectNumber, attachmentCount: savedAttachments.length }) },
         })
-        return created
+        return { ...created, attachments: savedAttachments }
       })
-      return NextResponse.json({ message: "تم تسجيل الصندوق.", item }, { status: 201 })
+      return NextResponse.json({ message: "تم تسجيل الصندوق ومرفقاته.", item }, { status: 201 })
     }
 
     if (kind === "minute") {
@@ -133,7 +167,7 @@ export async function POST(request: Request) {
       if (box.projectNumber !== projectNumber) return NextResponse.json({ error: "المشروع المحدد لا يطابق مشروع الصندوق." }, { status: 422 })
 
       const item = await prisma.$transaction(async tx => {
-        const minuteNumber = `MIN-${new Date().getUTCFullYear()}-${Date.now().toString().slice(-8)}`
+        const minuteNumber = `MIN-${new Date().getUTCFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`
         const created = await tx.boxOpeningMinute.create({
           data: {
             minuteNumber, boxNumber, projectNumber: box.projectNumber, projectName: box.projectName,
@@ -146,12 +180,19 @@ export async function POST(request: Request) {
             delayStatus: delayStatus(expectedDate, openingDate),
           },
         })
+        const savedAttachments = []
+        for (const file of attachments) {
+          savedAttachments.push(await tx.boxOpeningMinuteAttachment.create({
+            data: { minuteId: created.id, fileName: file.name.slice(0, 255), mimeType: file.type, fileSize: file.size, fileContent: Buffer.from(await file.arrayBuffer()) },
+            select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true },
+          }))
+        }
         await tx.auditLog.create({
-          data: { operationId: created.id, action: "BOX_OPENING_MINUTE_CREATED", performedBy: user.id, details: JSON.stringify({ minuteNumber, boxNumber, projectNumber }) },
+          data: { operationId: created.id, action: "BOX_OPENING_MINUTE_CREATED", performedBy: user.id, details: JSON.stringify({ minuteNumber, boxNumber, projectNumber, attachmentCount: savedAttachments.length }) },
         })
-        return created
+        return { ...created, attachments: savedAttachments }
       })
-      return NextResponse.json({ message: "تم حفظ محضر الفتح.", item }, { status: 201 })
+      return NextResponse.json({ message: "تم حفظ محضر الفتح ومرفقاته.", item }, { status: 201 })
     }
     return NextResponse.json({ error: "نوع العملية غير معروف." }, { status: 400 })
   } catch (error) {
