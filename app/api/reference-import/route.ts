@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
+import * as XLSX from "xlsx"
 import { prisma } from "@/lib/prisma"
 import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
 
@@ -40,6 +41,18 @@ function getCell(row: unknown[], index: number) {
 
 function isEmptyRow(row: unknown[]) {
   return row.every(value => clean(value) === "")
+}
+
+function isExpectedHeaderRow(headers: string[], kind: ReferenceKind) {
+  if (kind === "locations") {
+    return columnIndex(headers, ["المحافظة"]) >= 0 &&
+      columnIndex(headers, ["المديرية"]) >= 0 &&
+      columnIndex(headers, ["العزلة", "العزله"]) >= 0 &&
+      columnIndex(headers, ["القرية/الحي", "القرية", "الحي"]) >= 0
+  }
+  return columnIndex(headers, ["رقم المشروع", "رقم_المشروع"]) >= 0 &&
+    (columnIndex(headers, ["اسم المشروع", "اسم المشروع بالانجليزي", "اسم المشروع بالإنجليزية"]) >= 0 ||
+     columnIndex(headers, ["اسم المشروع بالعربي", "اسم المشروع باللغة العربية"]) >= 0)
 }
 
 function parseLocations(headers: string[], rows: unknown[][]) {
@@ -156,13 +169,51 @@ export async function POST(request: Request) {
   }
 
   try {
-    const raw = await request.text()
-    if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) {
-      return NextResponse.json({ error: "حجم دفعة المزامنة يتجاوز الحد المسموح." }, { status: 413 })
+    let body: Record<string, unknown>
+    if (request.headers.get("content-type")?.includes("multipart/form-data")) {
+      const formData = await request.formData()
+      const kindValue = formData.get("kind")
+      const file = formData.get("file")
+      if (kindValue !== "locations" && kindValue !== "projects") throw new Error("نوع المرجع غير صحيح.")
+      if (!(file instanceof File) || file.size === 0) throw new Error("يرجى اختيار ملف Excel أو CSV صالح.")
+      if (file.size > MAX_BODY_BYTES) {
+        return NextResponse.json({ error: "حجم الملف يتجاوز الحد المسموح وهو 4 ميجابايت." }, { status: 413 })
+      }
+      const extension = file.name.split(".").pop()?.toLowerCase()
+      if (extension !== "xlsx" && extension !== "csv") throw new Error("الصيغ المدعومة هي XLSX وCSV فقط.")
+      const workbook = XLSX.read(Buffer.from(await file.arrayBuffer()), { type: "buffer", cellDates: true })
+      let selected: { sheetName: string; headers: string[]; rows: unknown[][] } | null = null
+      for (const sheetName of workbook.SheetNames) {
+        const worksheet = workbook.Sheets[sheetName]
+        const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "", raw: false }) as unknown[][]
+        const headerRowIndex = matrix.slice(0, 20).findIndex(row => isExpectedHeaderRow(row.map(value => clean(value, 150)), kindValue))
+        if (headerRowIndex >= 0) {
+          selected = {
+            sheetName,
+            headers: matrix[headerRowIndex].map(value => clean(value, 150)),
+            rows: matrix.slice(headerRowIndex + 1).filter(row => !isEmptyRow(row)),
+          }
+          break
+        }
+      }
+      if (!selected) throw new Error("لم يعثر النظام على ورقة بعناوين الأعمدة المطلوبة في الملف.")
+      body = {
+        kind: kindValue,
+        sourceFileName: file.name,
+        sourceFileId: "",
+        sheetName: selected.sheetName,
+        headers: selected.headers,
+        rows: selected.rows,
+      }
+    } else {
+      const raw = await request.text()
+      if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) {
+        return NextResponse.json({ error: "حجم دفعة المزامنة يتجاوز الحد المسموح." }, { status: 413 })
+      }
+      const parsed: unknown = JSON.parse(raw)
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("صيغة الطلب غير صحيحة.")
+      body = parsed as Record<string, unknown>
     }
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("صيغة الطلب غير صحيحة.")
-    const body = parsed as Record<string, unknown>
     const kind = body.kind as ReferenceKind
     if (kind !== "locations" && kind !== "projects") throw new Error("نوع المرجع يجب أن يكون locations أو projects.")
     const headers = Array.isArray(body.headers) ? body.headers.map(value => clean(value, 150)) : []
@@ -206,7 +257,8 @@ export async function POST(request: Request) {
       const rowCounts = {
         kind, receivedRows: rows.length, importedRows: parsedData.records.length,
         emptyRows: parsedData.emptyRows, duplicateRows: "duplicateRows" in parsedData ? parsedData.duplicateRows : 0,
-        sourceFileId, sourceFileName, syncSource: isDriveSync ? "google-drive" : "manual-admin",
+        sourceFileId, sourceFileName, sheetName: clean(body.sheetName, 120),
+        syncSource: isDriveSync ? "google-drive" : "manual-admin",
       }
       const log = await tx.chmReferenceImport.create({
         data: { fileName: sourceFileName, importedBy, rowCounts },
