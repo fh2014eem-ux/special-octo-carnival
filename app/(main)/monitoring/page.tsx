@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import ProjectReferencePicker, { type ReferenceProjectOption } from "@/components/project-reference-picker"
 
 export default function FieldMonitoringPage() {
   const [monitorings, setMonitorings] = useState<Array<{ id: string; project: string; date: string; location: string; officer: string; result: string }>>([])
@@ -33,22 +34,25 @@ export default function FieldMonitoringPage() {
   }, [])
 
   const [projectNo, setProjectNo] = useState("")
+  const [selectedProject, setSelectedProject] = useState<ReferenceProjectOption | null>(null)
+  const [saving, setSaving] = useState(false)
   const [date, setDate] = useState("")
   const [location, setLocation] = useState("")
   const [officer, setOfficer] = useState("")
   const [result, setResult] = useState("")
 
   const handleAdd = async () => {
-    if (!projectNo.trim() || !result.trim() || !officer.trim()) {
-      toast.error("يرجى إدخال رقم المشروع واسم المنفذ ونتائج المتابعة.")
+    if (!selectedProject || selectedProject.id !== projectNo.trim() || !result.trim() || !officer.trim()) {
+      toast.error("اختر مشروعاً معتمداً من قائمة المرجع المركزي، وأدخل اسم المنفذ ونتائج المتابعة.")
       return
     }
+    setSaving(true)
     try {
       const response = await fetch("/api/field-monitoring", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ projectNumber: projectNo.trim(), visitDate: date, location, team: officer, result }),
+        body: JSON.stringify({ projectNumber: selectedProject.id, visitDate: date, location, team: officer, result }),
       })
       const payload = await response.json()
       if (!response.ok) throw new Error(payload.error || "تعذر حفظ تقرير المتابعة.")
@@ -59,6 +63,7 @@ export default function FieldMonitoringPage() {
         officer: String(item.team || ""), result: String(item.result || ""),
       }, ...prev])
       setProjectNo("")
+      setSelectedProject(null)
       setDate("")
       setLocation("")
       setOfficer("")
@@ -66,6 +71,8 @@ export default function FieldMonitoringPage() {
       toast.success("تم حفظ تقرير المتابعة في قاعدة البيانات المركزية.")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر حفظ التقرير. لم يتم تأكيد العملية.")
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -85,8 +92,13 @@ export default function FieldMonitoringPage() {
         <CardContent className="p-6 space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
-              <label className="block font-semibold mb-1">رقم المشروع المعتمد *</label>
-              <Input value={projectNo} onChange={(e) => setProjectNo(e.target.value)} placeholder="مثال: 800-13413" />
+              <ProjectReferencePicker
+                value={projectNo}
+                selectedName={selectedProject?.name || ""}
+                onChange={value => { setProjectNo(value); setSelectedProject(null) }}
+                onSelect={project => { setSelectedProject(project); setProjectNo(project.id) }}
+                label="المشروع المعتمد *"
+              />
             </div>
             <div>
               <label className="block font-semibold mb-1">تاريخ المتابعة</label>
@@ -106,7 +118,7 @@ export default function FieldMonitoringPage() {
             <Textarea rows={3} value={result} onChange={(e) => setResult(e.target.value)} placeholder="اكتب نتائج المتابعة الميدانية والملاحظات الإدارية والفنية..." />
           </div>
           <div className="flex justify-end pt-2">
-            <Button onClick={handleAdd}>حفظ وإرسال التقرير الميداني</Button>
+            <Button onClick={handleAdd} disabled={saving}>{saving ? "جارٍ الحفظ..." : "حفظ وإرسال التقرير الميداني"}</Button>
           </div>
         </CardContent>
       </Card>
