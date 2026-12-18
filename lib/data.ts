@@ -221,10 +221,11 @@ export async function updateComplaint(
   return fromOperation(row)
 }
 
-export async function listUsers(): Promise<User[]> {
-  if (useMemoryStore()) return memoryStore.listUsers()
+export async function listUsers(branch?: string): Promise<User[]> {
+  if (useMemoryStore()) return memoryStore.listUsers(branch)
   const prisma = await db()
   const rows = await prisma.user.findMany({
+    where: branch ? { branch } : undefined,
     select: {
       id: true,
       username: true,
