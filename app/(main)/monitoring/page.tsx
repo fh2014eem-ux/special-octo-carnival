@@ -50,7 +50,6 @@ export default function FieldMonitoringPage() {
       return
     }
     setSaving(true)
-    setSaving(true)
     try {
       const response = await fetch("/api/field-monitoring", {
         method: "POST",
