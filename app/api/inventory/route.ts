@@ -69,7 +69,7 @@ export async function GET(request: Request) {
         },
       }),
     ])
-    return NextResponse.json({ balances, requests, movements })
+    return NextResponse.json({ balances, requests, movements, canDecideRequests: user.role === COMPLAINTS_MANAGER_ROLE || isSystemAdministrator(user) })
   } catch (error) {
     console.error("Inventory read failed", error)
     return NextResponse.json({ error: "تعذر جلب بيانات المخزون." }, { status: 500 })
