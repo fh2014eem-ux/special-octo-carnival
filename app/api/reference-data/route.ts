@@ -21,6 +21,16 @@ function branchNames(branch: string) {
   return configured ? Array.from(new Set([branch, configured.key, configured.name])) : [branch]
 }
 
+function projectDataText(data: unknown, keys: string[]) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return ""
+  const record = data as Record<string, unknown>
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === "string" && value.trim()) return value.trim()
+  }
+  return ""
+}
+
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
@@ -126,10 +136,10 @@ export async function GET(request: Request) {
           id: project.projectNumber,
           name: project.projectName,
           branch: project.branch,
-          officer: typeof data.officer === "string" ? data.officer : "",
-          sector: typeof data.sector === "string" ? data.sector : "",
-          unit: typeof data.unit === "string" ? data.unit : "",
-          funder: typeof data.funder === "string" ? data.funder : "",
+          officer: projectDataText(data, ["officer", "ضابط المشروع"]),
+          sector: projectDataText(data, ["sector", "sectorMain", "القطاع", "القطاع الرئيسي"]),
+          unit: projectDataText(data, ["unit", "الوحدة", "الوحده"]),
+          funder: projectDataText(data, ["funder", "الممول"]),
         }
       })
       return NextResponse.json({ items })
