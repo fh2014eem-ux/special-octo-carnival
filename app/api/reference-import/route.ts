@@ -225,7 +225,7 @@ export async function POST(request: Request) {
       const formData = await request.formData()
       const kindValue = formData.get("kind")
       const file = formData.get("file")
-      if (kindValue !== "locations" && kindValue !== "projects") throw new Error("نوع المرجع غير صحيح.")
+      if (kindValue !== "locations" && kindValue !== "projects" && kindValue !== "categories") throw new Error("نوع المرجع غير صحيح.")
       if (!(file instanceof File) || file.size === 0) throw new Error("يرجى اختيار ملف Excel أو CSV صالح.")
       if (file.size > MAX_BODY_BYTES) {
         return NextResponse.json({ error: "حجم الملف يتجاوز الحد المسموح وهو 4 ميجابايت." }, { status: 413 })
