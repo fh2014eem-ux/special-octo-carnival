@@ -184,7 +184,7 @@ export default function NewOperationPage() {
       setSearchNo(found.projectNumber)
       setSearchName(found.projectName)
       setReferredTo("")
-      toast.success(`تم استجلاب بيانات المشروع والصندوق آلياً عبر المحضر: ${found.minutesId}`)
+      toast.success(`تم استجلاب بيانات المشروع والصندوق آلياً عبر المحضر: ${found.minuteNumber}`)
     }
   }
 
