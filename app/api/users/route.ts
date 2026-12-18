@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { listUsers } from "@/lib/data"
+import { listUsers, usingDatabase } from "@/lib/data"
 import {
   canManageBranchComplaints,
   getAuthenticatedUser,
@@ -19,6 +19,14 @@ export async function GET() {
   }
   if (!isSystemAdministrator(user) && !user.branch) {
     return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+  }
+
+  // Never present in-memory demo accounts as persisted CHM-SFD accounts.
+  if (!usingDatabase) {
+    return NextResponse.json(
+      { error: "دليل المستخدمين غير متاح: يجب ربط قاعدة PostgreSQL الفعلية أولاً." },
+      { status: 503 },
+    )
   }
 
   const users = await listUsers(isSystemAdministrator(user) ? undefined : user.branch)
