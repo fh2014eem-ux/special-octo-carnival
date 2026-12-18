@@ -1,110 +1,200 @@
 import { NextRequest, NextResponse } from "next/server"
 import * as XLSX from "xlsx"
+import { prisma } from "@/lib/prisma"
 import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
+const EXPORT_LIMIT = 10_000
+
+function dateOnly(value: Date | null | undefined) {
+  return value ? value.toISOString().slice(0, 10) : ""
+}
+
 export async function GET(req: NextRequest) {
   const user = await getAuthenticatedUser()
-  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  if (!user) {
+    return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  }
   if (!isSystemAdministrator(user)) {
-    return NextResponse.json({ error: "تصدير البيانات متاح لمدير النظام فقط حتى اكتمال التصدير المقيد بنطاق الفرع." }, { status: 403 })
+    return NextResponse.json(
+      { error: "تصدير البيانات متاح لمدير النظام فقط حتى اكتمال التصدير المقيد بنطاق الفرع." },
+      { status: 403 },
+    )
   }
 
   const url = new URL(req.url)
   const type = url.searchParams.get("type") || "operations"
-
-  let dataToExport: any[] = []
+  let dataToExport: Array<Record<string, string | number>> = []
+  let sheetName = "العمليات"
 
   if (type === "operations") {
-    dataToExport = [
-      {
-        "رقم العملية": "OP-800-1001",
-        "تاريخ القيد": "2025-01-15",
-        "نوع العملية": "شكوى",
-        "اسم الشاكي": "مواطن مستفيد",
-        "الجنس": "ذكر",
-        "رقم الهاتف": "770000000",
-        "المحافظة": "تعز",
-        "المديرية": "المظفر",
-        "العزلة": "عزلة المظفر",
-        "القرية": "حي عمد",
-        "رقم المشروع": "800-13361",
-        "اسم المشروع": "مدرسة الشهيد العلفي",
-        "القطاع الرئيسي": "التعليم",
-        "الممول": "البنك الدولي",
-        "قناة الاستقبال": "مركز الاتصال",
-        "حالة العملية": "مغلقة",
-        "التصنيف الرئيسي": "عدالة التدخلات",
-        "التصنيف الفرعي": "سقوط اسم من الكشوفات",
-        "التصنيف النهائي": "محقة",
-        "الإجراء المتخذ": "تم إضافة الاسم وإعادة الصرف",
-        "جهة المعالجة": "ضابط الشكاوى بالفرع",
-        "تاريخ الإحالة": "2025-01-16",
-        "تاريخ الإغلاق": "2025-01-20",
-        "المدة الزمنية للحل": "5 أيام",
-        "ملاحظات المراجعة": "بيانات نموذجية توضيحية وليست سجلات تشغيلية"
-      }
-    ]
+    const records = await prisma.complaintOperation.findMany({
+      orderBy: { createdAt: "desc" },
+      take: EXPORT_LIMIT,
+      select: {
+        operationNumber: true,
+        createdAt: true,
+        type: true,
+        applicantName: true,
+        gender: true,
+        phone: true,
+        governorate: true,
+        directorate: true,
+        subDistrict: true,
+        villageOrNeighborhood: true,
+        projectNumber: true,
+        projectName: true,
+        channel: true,
+        status: true,
+        primaryCategory: true,
+        subCategory: true,
+        secondSubCategory: true,
+        assignedTo: true,
+        finalResponse: true,
+        closedAt: true,
+        branch: true,
+      },
+    })
+    dataToExport = records.map((record) => ({
+      "رقم العملية": record.operationNumber,
+      "تاريخ القيد": dateOnly(record.createdAt),
+      "نوع العملية": record.type,
+      "اسم مقدم العملية": record.applicantName,
+      "الجنس": record.gender,
+      "رقم الهاتف": record.phone,
+      "المحافظة": record.governorate ?? "",
+      "المديرية": record.directorate ?? "",
+      "العزلة": record.subDistrict ?? "",
+      "القرية أو الحي": record.villageOrNeighborhood ?? "",
+      "رقم المشروع": record.projectNumber ?? "",
+      "اسم المشروع": record.projectName ?? "",
+      "قناة الاستقبال": record.channel,
+      "حالة العملية": record.status,
+      "التصنيف الرئيسي": record.primaryCategory ?? "",
+      "التصنيف الفرعي": record.subCategory ?? "",
+      "التصنيف الفرعي الثاني": record.secondSubCategory ?? "",
+      "جهة المعالجة": record.assignedTo ?? "",
+      "الرد النهائي": record.finalResponse ?? "",
+      "تاريخ الإغلاق": dateOnly(record.closedAt),
+      "الفرع": record.branch,
+    }))
   } else if (type === "awareness") {
-    dataToExport = [
-      {
-        "رقم المشروع": "800-13438",
-        "اسم المشروع": "بيانات توضيحية",
-        "القطاع": "الزراعة",
-        "الممول": "بيانات نموذجية",
-        "نوع التوعية": "أساسية",
-        "منفذ التوعية": "فريق التوعية بالفرع",
-        "تاريخ التوعية": "2025-02-11",
-        "مكان التوعية": "موقع المشروع",
-        "عدد الذكور": 35,
-        "عدد الإناث": 20,
-        "إجمالي المستفيدين": 55,
-        "عدد البروشورات": 57,
-        "عدد الملصقات": 243,
-        "وجود لجنة مجتمعية": "نعم",
-        "تم تدريب اللجنة": "نعم",
-        "حاضرون اللجنة (ذكور)": 7,
-        "حاضرون اللجنة (إناث)": 3,
-        "إجمالي اللجنة المتربين": 10
-      }
-    ]
+    sheetName = "التوعية الميدانية"
+    const records = await prisma.fieldAwareness.findMany({
+      orderBy: { createdAt: "desc" },
+      take: EXPORT_LIMIT,
+      select: {
+        projectNumber: true,
+        projectName: true,
+        sector: true,
+        governorate: true,
+        directorate: true,
+        awarenessType: true,
+        projectCategory: true,
+        activityDate: true,
+        location: true,
+        targetAudience: true,
+        totalBeneficiaries: true,
+        menCount: true,
+        womenCount: true,
+        directBeneficiaries: true,
+        indirectBeneficiaries: true,
+        description: true,
+        status: true,
+        branch: true,
+        createdAt: true,
+      },
+    })
+    dataToExport = records.map((record) => ({
+      "رقم المشروع": record.projectNumber,
+      "اسم المشروع": record.projectName,
+      "القطاع": record.sector,
+      "المحافظة": record.governorate,
+      "المديرية": record.directorate,
+      "نوع التوعية": record.awarenessType,
+      "تصنيف المشروع": record.projectCategory,
+      "تاريخ النشاط": record.activityDate,
+      "مكان النشاط": record.location,
+      "الفئة المستهدفة": record.targetAudience,
+      "إجمالي المستفيدين": record.totalBeneficiaries,
+      "عدد الذكور": record.menCount,
+      "عدد الإناث": record.womenCount,
+      "المستفيدون المباشرون": record.directBeneficiaries,
+      "المستفيدون غير المباشرين": record.indirectBeneficiaries,
+      "وصف النشاط": record.description,
+      "الحالة": record.status,
+      "الفرع": record.branch,
+      "تاريخ التسجيل": dateOnly(record.createdAt),
+    }))
   } else if (type === "boxes") {
-    dataToExport = [
-      {
-        "رقم المشروع": "800-13076",
-        "اسم المشروع": "بيانات توضيحية",
-        "تاريخ تعليق الصندوق": "2024-10-30",
-        "عدد الصناديق": 1,
-        "مكان التعليق": "المدخل الرئيسي للمشروع",
-        "عدد مرات الفتح": 2,
-        "عدد دفاتر المحاضر": 1,
-        "إجمالي الوثائق بالصندوق": 8,
-        "عدد الشكاوى المقبولة": 8,
-        "عدد المرفوضة": 0,
-        "عدد الشكاوى": 3,
-        "عدد البلاغات": 1,
-        "عدد الاستعلامات": 0,
-        "عدد الطلبات": 4,
-        "تاريخ آخر محضر فتح": "2025-01-10"
-      }
-    ]
+    sheetName = "صناديق الشكاوى"
+    const records = await prisma.fieldBox.findMany({
+      orderBy: { createdAt: "desc" },
+      take: EXPORT_LIMIT,
+      select: {
+        boxNumber: true,
+        projectNumber: true,
+        projectName: true,
+        installLocation: true,
+        installDate: true,
+        reasonForPlace: true,
+        chosenBy: true,
+        branch: true,
+        boxCount: true,
+        status: true,
+        openingResponsibleName: true,
+        deliveryResponsibleName: true,
+        projectSector: true,
+        projectUnit: true,
+        funder: true,
+        notInstalledReason: true,
+        createdAt: true,
+      },
+    })
+    dataToExport = records.map((record) => ({
+      "رقم الصندوق": record.boxNumber,
+      "رقم المشروع": record.projectNumber,
+      "اسم المشروع": record.projectName,
+      "مكان التعليق": record.installLocation,
+      "تاريخ التعليق": record.installDate,
+      "مبرر اختيار المكان": record.reasonForPlace,
+      "اختيار المكان بواسطة": record.chosenBy,
+      "عدد الصناديق": record.boxCount,
+      "الحالة": record.status,
+      "مسؤول فتح الصندوق": record.openingResponsibleName ?? "",
+      "مسؤول الاستلام": record.deliveryResponsibleName ?? "",
+      "القطاع": record.projectSector ?? "",
+      "الوحدة": record.projectUnit ?? "",
+      "الممول": record.funder ?? "",
+      "سبب عدم التركيب": record.notInstalledReason ?? "",
+      "الفرع": record.branch,
+      "تاريخ التسجيل": dateOnly(record.createdAt),
+    }))
   } else {
     return NextResponse.json({ error: "نوع التصدير غير مدعوم." }, { status: 400 })
   }
 
+  if (dataToExport.length === 0) {
+    return NextResponse.json(
+      { error: "لا توجد سجلات محفوظة في قاعدة البيانات لهذا النوع من التصدير." },
+      { status: 404 },
+    )
+  }
+
   const worksheet = XLSX.utils.json_to_sheet(dataToExport)
   const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, worksheet, "بيانات توضيحية")
-
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
   const excelBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "buffer" })
 
   return new NextResponse(excelBuffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename=sample-report-${type}.xlsx`,
+      "Content-Disposition": `attachment; filename=chm-sfd-${type}.xlsx`,
       "Cache-Control": "no-store",
+      "X-Export-Count": String(dataToExport.length),
+      "X-Export-Limit": String(EXPORT_LIMIT),
     },
   })
 }
