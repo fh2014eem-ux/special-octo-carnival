@@ -15,6 +15,7 @@ const legacyTargets = [
   "@/components/operations/processing-panel",
 ]
 const importHits = []
+const storeImportHits = []
 
 async function walk(directory) {
   let entries
@@ -33,6 +34,9 @@ async function walk(directory) {
       if (/\buseStore\s*\(/.test(line) || /from\s+["\'][^"\']*store-context["\']/.test(line)) {
         hits.push({ file, line: index + 1, text: line.trim().slice(0, 220) })
       }
+      if (line.includes("@/lib/store") || line.includes("@/lib/store-context") || line.includes('from "./store-context"') || line.includes('from "../lib/store')) {
+        storeImportHits.push({ file, line: index + 1, text: line.trim().slice(0, 220) })
+      }
       for (const target of legacyTargets) {
         if (line.includes(target)) importHits.push({ target, file, line: index + 1, text: line.trim().slice(0, 220) })
       }
@@ -46,3 +50,6 @@ console.log(`Store consumer references found: ${hits.length}`)
 for (const hit of hits) console.log(`${hit.file}:${hit.line}: ${hit.text}`)
 console.log("Legacy component import references: " + importHits.length)
 for (const hit of importHits) console.log(JSON.stringify(hit))
+
+console.log("Store module import references: " + storeImportHits.length)
+for (const hit of storeImportHits) console.log(JSON.stringify(hit))
