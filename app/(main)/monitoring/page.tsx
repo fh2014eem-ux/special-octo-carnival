@@ -37,14 +37,16 @@ export default function FieldMonitoringPage() {
   const [selectedProject, setSelectedProject] = useState<ReferenceProjectOption | null>(null)
   const [saving, setSaving] = useState(false)
   const [date, setDate] = useState("")
+  const [dateEnd, setDateEnd] = useState("")
+  const [goal, setGoal] = useState("")
   const [location, setLocation] = useState("")
   const [officer, setOfficer] = useState("")
   const [result, setResult] = useState("")
 
   const handleAdd = async () => {
     if (saving) return
-    if (!selectedProject || selectedProject.id !== projectNo.trim() || !result.trim() || !officer.trim()) {
-      toast.error("اختر مشروعاً معتمداً من قائمة المرجع المركزي، وأدخل اسم المنفذ ونتائج المتابعة.")
+    if (!selectedProject || selectedProject.id !== projectNo.trim() || !result.trim() || !officer.trim() || !date || !dateEnd || !goal.trim()) {
+      toast.error("اختر مشروعاً معتمداً، وأدخل فترة الزيارة وهدفها واسم الفريق ونتائج المتابعة.")
       return
     }
     setSaving(true)
@@ -54,7 +56,7 @@ export default function FieldMonitoringPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ projectNumber: selectedProject.id, visitDate: date, location, team: officer, result }),
+        body: JSON.stringify({ projectNumber: selectedProject.id, visitStartDate: date, visitEndDate: dateEnd, location, team: officer, goal, result }),
       })
       const payload = await response.json()
       if (!response.ok) throw new Error(payload.error || "تعذر حفظ تقرير المتابعة.")
@@ -67,6 +69,8 @@ export default function FieldMonitoringPage() {
       setProjectNo("")
       setSelectedProject(null)
       setDate("")
+      setDateEnd("")
+      setGoal("")
       setLocation("")
       setOfficer("")
       setResult("")
@@ -103,8 +107,12 @@ export default function FieldMonitoringPage() {
               />
             </div>
             <div>
-              <label className="block font-semibold mb-1">تاريخ المتابعة</label>
+              <label className="block font-semibold mb-1">تاريخ بداية الزيارة *</label>
               <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">تاريخ نهاية الزيارة *</label>
+              <Input type="date" min={date || undefined} value={dateEnd} onChange={(e) => setDateEnd(e.target.value)} />
             </div>
             <div>
               <label className="block font-semibold mb-1">الموقع / العزلة</label>
@@ -114,6 +122,10 @@ export default function FieldMonitoringPage() {
               <label className="block font-semibold mb-1">المنفذ / الضابط</label>
               <Input value={officer} onChange={(e) => setOfficer(e.target.value)} placeholder="اسم المختص" />
             </div>
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">هدف الزيارة *</label>
+            <Textarea rows={2} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="حدد هدف الزيارة الميدانية..." />
           </div>
           <div>
             <label className="block font-semibold mb-1">نتائج المتابعة والملاحظات والتقرير *</label>
