@@ -27,6 +27,7 @@ function normalizeHeader(value: string) {
 }
 
 function clean(value: unknown, max = 500) {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value).trim().slice(0, max)
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : ""
 }
 
@@ -223,6 +224,16 @@ export async function POST(request: Request) {
     const sourceFileName = clean(body.sourceFileName, 180) || `${kind}.xlsx`
     const sourceFileId = clean(body.sourceFileId, 150)
     const parsedData = kind === "locations" ? parseLocations(headers, rows) : parseProjects(headers, rows)
+    if (body.dryRun === true) {
+      return NextResponse.json({
+        success: true, dryRun: true, kind, sourceFileName,
+        receivedRows: rows.length, importedRows: parsedData.records.length,
+        emptyRows: parsedData.emptyRows,
+        duplicateRows: "duplicateRows" in parsedData ? parsedData.duplicateRows : 0,
+        sample: parsedData.records.slice(0, 5),
+        message: "اجتاز الملف فحص الأعمدة والسجلات. لم يتم تعديل قاعدة البيانات.",
+      }, { status: 200, headers: { "Cache-Control": "no-store" } })
+    }
     const importedBy = user?.id || "google-drive-sync"
     const result = await prisma.$transaction(async tx => {
       if (kind === "locations") {
