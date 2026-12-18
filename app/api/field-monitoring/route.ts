@@ -60,12 +60,20 @@ export async function POST(request: Request) {
   const projectNumber = value(payload.projectNumber, 100)
   const result = value(payload.result, 10000)
   const team = value(payload.team, 500)
-  const dateValue = value(payload.visitDate, 30)
-  if (!projectNumber || result.length < 5 || !team) {
-    return NextResponse.json({ error: "رقم المشروع واسم المنفذ ونتائج المتابعة حقول مطلوبة." }, { status: 422 })
+  const startValue = value(payload.visitStartDate ?? payload.visitDate, 30)
+  const endValue = value(payload.visitEndDate ?? payload.visitDate, 30)
+  const goal = value(payload.goal, 2000)
+  if (!projectNumber || result.length < 5 || !team || !startValue || !endValue || !goal) {
+    return NextResponse.json({ error: "رقم المشروع وفترة الزيارة وهدفها واسم الفريق والنتائج حقول مطلوبة." }, { status: 422 })
   }
-  const visitDate = dateValue ? new Date(dateValue) : new Date()
-  if (Number.isNaN(visitDate.getTime())) return NextResponse.json({ error: "تاريخ المتابعة غير صحيح." }, { status: 422 })
+  const visitStartDate = new Date(startValue)
+  const visitEndDate = new Date(endValue)
+  if (Number.isNaN(visitStartDate.getTime()) || Number.isNaN(visitEndDate.getTime())) {
+    return NextResponse.json({ error: "فترة الزيارة غير صحيحة." }, { status: 422 })
+  }
+  if (visitEndDate < visitStartDate) {
+    return NextResponse.json({ error: "تاريخ نهاية الزيارة يجب ألا يسبق تاريخ بدايتها." }, { status: 422 })
+  }
 
   const project = await prisma.chmReferenceProject.findUnique({
     where: { projectNumber },
@@ -82,11 +90,11 @@ export async function POST(request: Request) {
         data: {
           projectNumber: project.projectNumber,
           projectName: project.projectName,
-          visitStartDate: visitDate,
-          visitEndDate: visitDate,
+          visitStartDate,
+          visitEndDate,
           location: value(payload.location, 500) || null,
           team,
-          goal: value(payload.goal, 2000) || "متابعة ميدانية للمشروع",
+          goal,
           result,
           branch,
           createdById: user.id,
@@ -102,7 +110,7 @@ export async function POST(request: Request) {
           operationId: created.id,
           action: "FIELD_MONITORING_VISIT_CREATED",
           performedBy: user.id,
-          details: JSON.stringify({ projectNumber: created.projectNumber, visitDate: visitDate.toISOString() }),
+          details: JSON.stringify({ projectNumber: created.projectNumber, visitStartDate: visitStartDate.toISOString(), visitEndDate: visitEndDate.toISOString() }),
         },
       })
       return created
