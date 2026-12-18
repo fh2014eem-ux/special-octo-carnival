@@ -199,22 +199,29 @@ export default function FieldManagementPage() {
 
   const handleQuickSave = () => saveDraftToBrowser()
 
-  const handleFinalSave = () => {
+  const handleFinalSave = async () => {
+    if (!selectedProject?.id || !searchNo.trim()) {
+      toast.error("اختر مشروعاً معتمداً قبل حفظ تقرير التوعية.")
+      return
+    }
     try {
-      const key = "field-management-reports-v1"
-      const current = JSON.parse(localStorage.getItem(key) || "[]")
-      const report = {
+      const payload = {
         ...buildFieldPayload(),
-        id: `FIELD-${Date.now()}`,
-        submittedAt: new Date().toISOString(),
-        status: "محفوظ محلياً - غير معتمد",
+        requestKey: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `awareness-${Date.now()}`,
       }
-      localStorage.setItem(key, JSON.stringify([report, ...current]))
+      const response = await fetch("/api/field-awareness", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || "تعذر حفظ تقرير التوعية.")
       localStorage.removeItem("field-management-current-draft-v1")
-      toast.success("تم حفظ التقرير محلياً على هذا المتصفح، ولم يتم اعتماده مركزياً.")
+      toast.success(`تم حفظ تقرير التوعية مركزياً. رقم السجل: ${result.item?.id || "تم التأكيد"}`)
       setCurrentView("dashboard")
-    } catch {
-      toast.error("تعذر حفظ التقرير محلياً. لم يتم تأكيد الحفظ.")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر حفظ التقرير مركزياً. بقيت المسودة محفوظة على هذا المتصفح.")
     }
   }
 
