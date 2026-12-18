@@ -247,7 +247,7 @@ model FieldAwareness {
   requestKey          String?  @unique
 
   boxes FieldBox[]
-  attachments FieldAwarenessAttachment[]
+  files FieldAwarenessAttachment[]
 }
 
 model FieldBox {
