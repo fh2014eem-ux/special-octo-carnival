@@ -97,6 +97,11 @@ The classification worksheet was inspected for comparison only. The approved cla
 - GitHub Actions run `50245144678` passed on code revision `fef7dec0df93828037ec2c947fd7678a20c2a84c`, including dependency install, Prisma validation/client generation, API route static guard check, TypeScript, and production build.
 - The audit-document-only commit after that code revision does not change runtime code.
 
+
+## Prisma migration-chain limitation
+
+The repository currently has four dated incremental migration folders and no initial baseline migration. At least the referrals migration depends on the pre-existing `ComplaintOperation` table, and the field-awareness attachment migration depends on `FieldAwareness`. Therefore `prisma migrate deploy` against a completely empty PostgreSQL database is not yet a valid clean-install test. The existing Neon runtime test branch also has these objects from direct SQL and has no matching `_prisma_migrations` history, so replaying the incremental migrations there would risk duplicate-object errors. A safe migration baseline/reconciliation plan is required before official migration deployment is tested.
+
 ## Release decision
 
 The source revision passes CI build/static checks, but the application is **not yet release-ready**. Remaining blockers include legacy Store consumers, HTTP/runtime authorization testing, official migration-path validation, current Excel reconciliation/import, and a successful local Windows run. No final ZIP or Vercel deployment should be produced until these blockers are cleared.
