@@ -1,238 +1,106 @@
-# نظام إدارة الشكاوى (CHM-SFD)
+# نظام الشكاوى والبلاغات CHM-SFD
 
-منصة موحدة لاستقبال شكاوى المواطنين ومعالجتها ومتابعتها حتى الإغلاق، مبنية على
-**Next.js 16 (App Router)** و **Prisma ORM** و **PostgreSQL**، بواجهة عربية
-(RTL) بالكامل.
+نظام قائم لإدارة الشكاوى والبلاغات والعمليات، بواجهة عربية واتجاه RTL، مبني على Next.js وPrisma وPostgreSQL. هذا المستودع هو مصدر العمل للفرع المعزول:
 
-## المميزات
+`chm-ui-implementation-pass1-2026-12-17`
 
-- **لوحة تحكم** بإحصائيات مباشرة (إجمالي الشكاوى، قيد المعالجة، نسبة الحل، متوسط زمن الحل).
-- **إدارة الشكاوى**: عرض، بحث، تصفية حسب الحالة/الفئة، وتحديث الحالة مباشرة من الجدول.
-- **تسجيل شكوى جديدة** مع التحقق من المدخلات على الخادم.
-- **التقارير**: توزيع الشكاوى حسب الحالة والأولوية والفئة.
-- **مسارات API حقيقية** بدل البيانات الوهمية.
-- **وضع التطوير**: يمكن استخدام مخزن الذاكرة للتجربة المحلية فقط.
-- **وضع الإنتاج**: يتطلب `DATABASE_URL`؛ إذا لم تكن قاعدة البيانات مضبوطة، ترفض واجهات API التشغيل بدلاً من حفظ بيانات مؤقتة قد تضيع.
+> **تنبيه مهم:** لا تستخدم تعليمات التشغيل القديمة التي تعتمد `npm install` أو `db:push` أو مخزن الذاكرة. اتبع هذا الملف و`RUN_ON_WINDOWS.md`. لا توصل الاختبارات المحلية بقاعدة Neon أو الإنتاج.
 
 ## المتطلبات
 
-- Node.js الإصدار 18.18 أو أحدث (يُفضّل 20+).
-- مدير حزم: `npm` (أو `pnpm` / `yarn`).
-- قاعدة بيانات PostgreSQL (Neon DB أو Supabase أو خادم محلي) — اختياري للتجربة.
+- Windows 10/11.
+- Node.js 20.9 أو أحدث (يُستخدم Node.js 22 في CI).
+- Corepack مع pnpm 12.3.4، وهو الإصدار المحدد في `package.json`.
+- Visual Studio Code.
+- PostgreSQL محلي منفصل للاختبار.
+- Better Auth ومتغيرات البيئة اللازمة للتشغيل المحلي.
 
----
+## التشغيل والتحقق المحلي
 
-## أ) التثبيت والتشغيل المحلي
+1. فك ضغط نسخة المشروع في مجلد مستقل.
+2. افتح المجلد في Visual Studio Code.
+3. انسخ `.env.example` إلى `.env.local` وأدخل إعدادات المصادقة واتصال PostgreSQL المحلي.
+4. تأكد أن `DATABASE_URL` يشير إلى `localhost` أو `127.0.0.1` فقط.
+5. افتح PowerShell من مجلد المشروع ونفّذ:
 
-```bash
-# 1) تثبيت الحزم
-npm install
-
-# 2) تشغيل خادم التطوير
-npm run dev
+```powershell
+corepack enable
+corepack prepare pnpm@12.3.4 --activate
+pnpm install --frozen-lockfile
+pnpm run verify:local
 ```
 
-ثم افتح المتصفح على: `http://localhost:3000`
+يقوم `verify:local` بالتحقق من أن قاعدة البيانات محلية فقط، ثم ينفذ Prisma validate وgenerate، وفحص TypeScript، والفحص الساكن، وبناء Next.js للإنتاج. يحفظ سجلاً داخل `artifacts`.
 
-> ملاحظة: بدون ضبط `DATABASE_URL` سيعمل التطبيق مباشرةً على بيانات تجريبية في
-> الذاكرة، فيمكنك تجربة كل الشاشات فوراً دون أي إعداد لقاعدة البيانات.
+بعد إعداد قاعدة الاختبار المحلية وتطبيق migrations المعتمدة عليها يدوياً فقط، يمكن تشغيل:
 
----
-
-## ب) ربط قاعدة البيانات وتشغيل الـ Migrations
-
-### 1) إعداد متغير البيئة
-
-انسخ ملف المثال ثم عدّل رابط الاتصال:
-
-```bash
-cp .env.example .env
+```powershell
+pnpm dev
 ```
 
-عدّل قيمة `DATABASE_URL` داخل `.env`:
+ثم فتح `http://localhost:3000`.
 
-```env
-# Neon DB
-DATABASE_URL="postgresql://user:password@ep-xxx-pooler.aws.neon.tech/dbname?sslmode=require"
-PRISMA_DATABASE_URL="postgresql://user:password@ep-xxx.aws.neon.tech/dbname?sslmode=require"
+راجع `RUN_ON_WINDOWS.md` للتعليمات التفصيلية.
 
-# أو Supabase
-DATABASE_URL="postgresql://postgres:password@db.xxxxx.supabase.co:5432/postgres"
-PRISMA_DATABASE_URL="postgresql://postgres:password@db.xxxxx.supabase.co:5432/postgres"
+## قاعدة البيانات والترحيلات
 
-# أو PostgreSQL محلي
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/complaints?schema=public"
-```
+- مصدر البيانات النهائي هو PostgreSQL عبر Prisma؛ لا تعتمد على `memory-store` لتخزين بيانات تشغيلية.
+- يستخدم النظام Better Auth للجلسات، وتتحقق واجهات API من هوية المستخدم وصلاحياته ونطاق فرعه.
+- migrations محفوظة في `prisma/migrations`.
+- لا تشغّل `prisma db push` ولا `prisma migrate deploy` على Neon أو الإنتاج كخطوة تجريبية.
+- راجع كل migration واختبرها على قاعدة محلية أو فرع Neon مؤقت مستقل قبل اعتمادها.
+- لا تُجرى أي تغييرات على `main` أو قاعدة الإنتاج أو Vercel ضمن مسار الاختبار الحالي.
 
-### 2) توليد عميل Prisma وإنشاء الجداول
+## مسارات API ذات الصلة
 
-```bash
-# توليد Prisma Client
-npm run db:generate
-
-# إنشاء migration بعد مراجعة schema
-npm run db:migrate
-
-# في بيئة الإنتاج: تطبيق migrations التي تم إنشاؤها واعتمادها مسبقاً
-npm run db:deploy
-```
-
-بدائل مفيدة:
-
-```bash
-# دفع المخطط للقاعدة دون إنشاء ملفات migration (مناسب للتجربة السريعة)
-npm run db:push
-
-# فتح واجهة Prisma Studio لتصفح البيانات
-npm run db:studio
-```
-
-في وضع التطوير يمكن استخدام مخزن الذاكرة عند غياب قاعدة البيانات. أما في Production
-فلا يسمح التطبيق بالرجوع الصامت إلى الذاكرة؛ يجب ضبط `DATABASE_URL` ومراجعة
-`PRISMA_DATABASE_URL` قبل تشغيل migrations.
-
-### السكربتات المتاحة
-
-| الأمر | الوظيفة |
-|------|---------|
-| `npm run dev` | تشغيل خادم التطوير |
-| `npm run build` | بناء نسخة الإنتاج |
-| `npm run start` | تشغيل نسخة الإنتاج |
-| `npm run db:generate` | توليد Prisma Client |
-| `npm run db:migrate` | إنشاء migration وتطبيقها في التطوير |
-| `npm run db:deploy` | تطبيق migrations المعتمدة في الإنتاج |
-| `npm run db:status` | التحقق من حالة migrations |
-| `npm run db:push` | مزامنة المخطط دون migrations |
-| `npm run db:seed` | بذر بيانات تجريبية |
-| `npm run db:studio` | فتح Prisma Studio |
-
----
-
-## مسارات الـ API
+### العمليات
 
 | الطريقة | المسار | الوظيفة |
-|--------|-------|---------|
-| `GET` | `/api/complaints?status=&category=&q=` | جلب قائمة الشكاوى مع التصفية |
-| `POST` | `/api/complaints` | إضافة شكوى جديدة |
-| `GET` | `/api/complaints/[id]` | جلب شكوى واحدة |
-| `PATCH` | `/api/complaints/[id]` | تحديث حالة/أولوية/إسناد الشكوى |
-| `GET` | `/api/reports` | ملخص إحصائي للتقارير |
-| `GET` | `/api/users` | قائمة المستخدمين (للإسناد) |
+|---|---|---|
+| GET | `/api/operations/:id` | قراءة تفاصيل العملية ضمن نطاق الصلاحية |
+| PATCH | `/api/operations/:id` | تحديث المعالجة والإغلاق مع التحقق والتدقيق |
+| GET | `/api/operations/:id/attachments/:attachmentId` | تنزيل مرفق محمي |
 
-### مثال: إنشاء شكوى
+### الإحالات والمعنيون بالرد
 
-```bash
-curl -X POST http://localhost:3000/api/complaints \
-  -H "Content-Type: application/json" \
-  -d '{
-    "title": "انقطاع الكهرباء",
-    "description": "انقطاع متكرر للتيار في الحي منذ يومين",
-    "category": "كهرباء ومياه",
-    "priority": "HIGH",
-    "citizenName": "عبدالله"
-  }'
-```
+| الطريقة | المسار | الوظيفة |
+|---|---|---|
+| GET | `/api/operations/:id/referrals` | قراءة سجل الإحالات والمعنيين والمرفقات |
+| POST | `/api/operations/:id/referrals` | إنشاء إحالة وإضافة المعنيين الأوليين |
+| PATCH | `/api/operations/:id/referrals/:referralId` | تحديث الحالة والرد والقرار والموعد |
+| POST | `/api/operations/:id/referrals/:referralId/respondents` | إضافة معني بالرد |
+| PATCH | `/api/operations/:id/referrals/:referralId/respondents` | تفعيل أو إيقاف تكليف معني بالرد دون حذف تاريخه |
+| POST | `/api/operations/:id/referrals/:referralId/attachments` | رفع مرفق PDF/JPG/PNG بحد أقصى 8 ميجابايت |
 
----
+جميع مسارات الإحالات تتطلب جلسة مستخدم وصلاحية إدارة الشكاوى، وتقيّد الوصول بنطاق الفرع، وتسجل الإجراءات في `AuditLog`.
 
-## ج) التشغيل على سيرفر داخلي أو شبكة محلية (LAN)
+## التحقق الآلي
 
-### الطريقة 1: تشغيل نسخة الإنتاج مباشرة
+GitHub Actions على فرع العمل يشغّل:
 
-```bash
-# 1) اضبط DATABASE_URL في .env على قاعدة بيانات داخلية
-# 2) طبّق الـ migrations على القاعدة
-npm run db:deploy
+1. تثبيت الاعتماديات باستخدام `pnpm install --frozen-lockfile`.
+2. `prisma validate`.
+3. توليد Prisma Client.
+4. `tsc --noEmit`.
+5. `next build`.
 
-# 3) ابنِ المشروع
-npm run build
+نجاح CI لا يغني عن اختبارات HTTP الفعلية بحسابات من فرعين، ولا عن اختبار migration على قاعدة اختبار منفصلة، ولا عن اختبار التشغيل على جهاز Windows.
 
-# 4) شغّله واجعله متاحاً على كل واجهات الشبكة
-#    (‎-H 0.0.0.0‎ يجعل الخادم مرئياً لبقية أجهزة الشبكة المحلية)
-npx next start -H 0.0.0.0 -p 3000
-```
+## توثيق المشروع
 
-بعدها يمكن لأي جهاز على نفس الشبكة الوصول عبر عنوان IP الخاص بالسيرفر، مثل:
-`http://192.168.1.50:3000`
+- `RUN_ON_WINDOWS.md`: إعداد وتشغيل النظام على Windows.
+- `docs/IMPLEMENTATION-STATUS-AND-API-GAPS.md`: حالة التنفيذ والفجوات المعروفة.
+- `docs/EXCEL-DATA-DICTIONARY-AND-PRISMA-MAPPING.md`: قاموس Excel ومواءمة البيانات.
+- `docs/OPERATIONS-ENDPOINT-AUDIT.md`: تدقيق مسارات العمليات.
+- `docs/REFERRAL-WORKFLOW-VERIFICATION-PLAN.md`: سيناريوهات التحقق من الإحالات.
 
-> لمعرفة عنوان IP للسيرفر: استخدم `ipconfig` على ويندوز أو `ip addr` / `ifconfig`
-> على لينكس/ماك. تأكّد من السماح للمنفذ 3000 في جدار الحماية (Firewall).
+## حالة التسليم
 
-### الطريقة 2: إبقاء الخدمة تعمل دائماً باستخدام PM2
+هذه ليست بعدُ حزمة ZIP نهائية معتمدة للاستخدام التشغيلي. يلزم قبل التسليم:
 
-```bash
-npm install -g pm2
-npm run build
-pm2 start "npx next start -H 0.0.0.0 -p 3000" --name chm-sfd
-pm2 save
-pm2 startup   # لتشغيل الخدمة تلقائياً عند إقلاع النظام
-```
-
-### الطريقة 3: استخدام Docker (اختياري)
-
-```dockerfile
-# Dockerfile
-FROM node:20-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm install
-COPY . .
-RUN npm run db:generate && npm run build
-EXPOSE 3000
-CMD ["npx", "next", "start", "-H", "0.0.0.0", "-p", "3000"]
-```
-
-```bash
-docker build -t chm-sfd .
-docker run -p 3000:3000 --env-file .env chm-sfd
-```
-
-### نصائح للتشغيل الداخلي
-
-- **قاعدة البيانات الداخلية**: ثبّت PostgreSQL على السيرفر أو جهاز داخلي، وأنشئ
-  قاعدة بيانات مخصصة، ثم وجّه `DATABASE_URL` إليها.
-- **جدار الحماية**: افتح المنفذ المستخدم (مثلاً 3000) للشبكة المحلية فقط.
-- **البروكسي العكسي**: للوصول عبر منفذ 80/443 واسم مضيف واضح، استخدم Nginx أمام
-  التطبيق مع شهادة SSL داخلية.
-- **النسخ الاحتياطي**: جدوِل نسخاً احتياطية دورية لقاعدة البيانات (`pg_dump`).
-- **متغيرات البيئة للإنتاج**: اضبط `NODE_ENV=production` على السيرفر.
-
----
-
-## هيكل المشروع
-
-```
-app/
-  api/
-    complaints/route.ts        # GET (قائمة) + POST (إضافة)
-    complaints/[id]/route.ts   # GET (واحدة) + PATCH (تحديث)
-    reports/route.ts           # GET ملخص التقارير
-    users/route.ts             # GET المستخدمين
-  complaints/page.tsx          # شاشة قائمة الشكاوى
-  complaints/new/page.tsx      # شاشة تسجيل شكوى
-  reports/page.tsx             # شاشة التقارير
-  page.tsx                     # لوحة التحكم
-  layout.tsx                   # التخطيط العام (RTL + الشريط الجانبي)
-components/                    # مكوّنات الواجهة
-lib/
-  prisma.ts                    # عميل Prisma
-  data.ts                      # طبقة البيانات (Prisma + رجوع للذاكرة)
-  store.ts                     # مخزن الذاكرة + بيانات تجريبية
-  types.ts                     # الأنواع والثوابت المشتركة
-prisma/
-  schema.prisma                # مخطط قاعدة البيانات
-  seed.ts                      # بذر بيانات تجريبية
-```
-
-## نماذج قاعدة البيانات
-
-- **User** (المستخدمون): `ADMIN` / `AGENT` / `CITIZEN`.
-- **Complaint** (الشكاوى): رقم مرجعي، عنوان، وصف، فئة، حالة، أولوية، بيانات مقدم الشكوى، موظف مسؤول.
-- **Report** (التقارير): نوع التقرير، الفترة الزمنية، وملخص إحصائي.
-
-
-## متطلبات التكامل الإضافية (نسخة 6 نوفمبر 2026)
-
-راجع `docs/REQUIREMENTS-AND-INTEGRATION-AR.md` لمعرفة القائمة الرئيسية المعتمدة، وإدارة المستخدمين والصلاحيات وسجلات التدقيق، وربط العمليات بمراجع المشاريع والمواقع والتصنيفات، وآلية المزامنة المستمرة، والتنبيهات والمخزون.
-
-**تنبيه:** الملف الحالي يتضمن شاشة أولية للتنبيهات وبعض واجهات العرض التجريبية. لا تعتبر مزامنة Google Drive أو إدارة المستخدمين المركزية أو جميع حركات المخزون والمتابعة مكتملة قبل تنفيذ عناصر التكامل والتحقق الواردة في الوثيقة. لا تشغّل `db:push` على قاعدة بيانات إنتاجية قبل توحيد مخططي Prisma وDrizzle ومراجعة الترحيل.
+- نجاح CI على أحدث commit يتضمن جميع التعديلات.
+- اختبار migrations على قاعدة اختبار مؤقتة.
+- اختبارات HTTP وصلاحيات الفروع ورفع/تنزيل المرفقات.
+- فحص وتشغيل محلي كامل على Windows.
+- إعداد ZIP نظيف دون `node_modules` أو أسرار أو ملفات بيئة.
+- اختبار المستخدم للنسخة المحلية قبل أي نشر على Vercel.
