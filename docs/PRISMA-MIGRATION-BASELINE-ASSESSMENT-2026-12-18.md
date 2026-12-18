@@ -44,7 +44,7 @@ The current CI smoke test proves only unauthenticated rejection and fail-closed 
 - no session (401);
 - public intake without configured branch (503).
 
-Do not manufacture Better Auth password hashes or session cookies. Before implementing these tests, confirm the installed Better Auth version's supported test-user provisioning and password-hashing interface, then validate the flow against the disposable CI PostgreSQL service.
+Do not manufacture Better Auth password hashes or session cookies. The official Better Auth Test Utils documentation describes a safer test-only route: a separate Better Auth test instance with `testUtils()` (not the production auth config), then `ctx.test.createUser()`, `saveUser()`, `login()` or `getAuthHeaders()`, and `deleteUser()` for cleanup. This can create real database-backed sessions without hard-coding password hashes. The documentation explicitly recommends keeping this privileged helper out of production auth configuration. The documentation page currently labels itself v1.6, while this repository declares `better-auth` as `^1.7.7`; therefore the exact exported API must still be confirmed against the lockfile-resolved package in CI before coding. If compatible, reuse the same DB schema and `BETTER_AUTH_SECRET` in the test-only auth instance, but keep it isolated from the production singleton. Then test actual HTTP routes with those session headers and clean all test users/operations in `finally`.
 
 ## Scope and safety
 
