@@ -10,6 +10,15 @@ import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
 import { ArrowRight, Loader2 } from "lucide-react"
 
+type OperationAttachment = { id: string; stage: string; fileName: string; mimeType: string; fileSize: number; createdAt: string }
+type OperationWithAttachments = Operation & { attachmentRecords?: OperationAttachment[] }
+
+const attachmentStageLabels: Record<string, string> = {
+  RECEIPT: "مرفقات الاستقبال",
+  INTERNAL_RESPONSE: "مرفقات المعالجة والرد",
+  FINAL_CLOSING: "مرفقات الإغلاق",
+}
+
 export default function OperationDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const [op, setOp] = useState<Operation | null>(null)
@@ -33,7 +42,7 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
           setOp(null)
           return
         }
-        setOp(body.operation as Operation)
+        setOp(body.operation as OperationWithAttachments)
       } catch (cause) {
         if (!controller.signal.aborted) {
           setError("تعذر الاتصال بالخادم لتحميل بيانات العملية.")
@@ -101,6 +110,27 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
           </div>
         </CardContent>
       </Card>
+
+      {(op as OperationWithAttachments).attachmentRecords?.length ? (
+        <Card className="border-border/60">
+          <CardHeader className="bg-gray-50/50 py-3 border-b">
+            <CardTitle className="text-sm font-bold text-gray-800">المرفقات والوثائق</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 space-y-3">
+            {(op as OperationWithAttachments).attachmentRecords?.map((attachment) => (
+              <div key={attachment.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-semibold text-gray-800 break-all">{attachment.fileName}</p>
+                  <p className="text-xs text-muted-foreground">{attachmentStageLabels[attachment.stage] || "مرفق"} · {(attachment.fileSize / 1024).toFixed(1)} كيلوبايت</p>
+                </div>
+                <Button asChild size="sm" variant="outline">
+                  <a href={`/api/operations/${encodeURIComponent(op.id)}/attachments/${encodeURIComponent(attachment.id)}`}>تنزيل المرفق</a>
+                </Button>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       <ProcessingPanel op={op} />
     </div>
