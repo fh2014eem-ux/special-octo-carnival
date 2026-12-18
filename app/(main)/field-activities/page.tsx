@@ -69,9 +69,9 @@ export default function FieldManagementPage() {
     attachments: Array<{ id: string; fileName: string; mimeType: string; fileSize: number }>
   }>>([])
 
-  const [awarenessExecuter, setAwarenessExecuter] = useState("فريق الشكاوى والامتثال")
-  const [awarenessDate, setAwarenessDate] = useState("2026-10-30")
-  const [awarenessPlace, setAwarenessPlace] = useState("موقع المشروع")
+  const [awarenessExecuter, setAwarenessExecuter] = useState("")
+  const [awarenessDate, setAwarenessDate] = useState("")
+  const [awarenessPlace, setAwarenessPlace] = useState("")
   const [awarenessDescription, setAwarenessDescription] = useState("")
   const [activitySubject, setActivitySubject] = useState("")
   const [activityObjective, setActivityObjective] = useState("")
@@ -79,52 +79,43 @@ export default function FieldManagementPage() {
   const [directBeneficiaries, setDirectBeneficiaries] = useState<number>(0)
   const [indirectBeneficiaries, setIndirectBeneficiaries] = useState<number>(0)
   
-  const [repeatedSessions, setRepeatedSessions] = useState<AwarenessSession[]>([
-    { id: 1, date: "2026-10-28", place: "قرية المشروع", description: "جلسة توعية أولى", males: 15, females: 12 },
-    { id: 2, date: "2026-10-29", place: "مدرسة القرية", description: "جلسة توعية ثانية", males: 10, females: 11 }
-  ])
+  const [repeatedSessions, setRepeatedSessions] = useState<AwarenessSession[]>([])
 
-  const [postersCount, setPostersCount] = useState<number>(10)
-  const [brochuresCount, setBrochuresCount] = useState<number>(50)
-  const [brochuresTarget, setBrochuresTarget] = useState("المستفيدون واللجنة المجتمعية")
-  const [postersLocation, setPostersLocation] = useState("لوحة إعلانات المشروع")
+  const [postersCount, setPostersCount] = useState<number>(0)
+  const [brochuresCount, setBrochuresCount] = useState<number>(0)
+  const [brochuresTarget, setBrochuresTarget] = useState("")
+  const [postersLocation, setPostersLocation] = useState("")
 
   const [hasCommunityCommittee, setHasCommunityCommittee] = useState<"نعم" | "لا">("نعم")
   const [committeeNoReason, setCommitteeNoReason] = useState("")
   const [committeeNotTrainedReason, setCommitteeNotTrainedReason] = useState("")
   const [isCommitteeTrained, setIsCommitteeTrained] = useState<"نعم" | "لا">("نعم")
-  const [committeeTrainer, setCommitteeTrainer] = useState("ضابط التوعية الميدانية")
-  const [committeeType, setCommitteeType] = useState("لجنة مشروع")
-  const [trainingDate, setTrainingDate] = useState("2026-10-27")
-  const [trainingPlace, setTrainingPlace] = useState("مقر المركز الاجتماعي")
+  const [committeeTrainer, setCommitteeTrainer] = useState("")
+  const [committeeType, setCommitteeType] = useState("")
+  const [trainingDate, setTrainingDate] = useState("")
+  const [trainingPlace, setTrainingPlace] = useState("")
   const [trainingDescription, setTrainingDescription] = useState("")
 
-  const [presentMembers, setPresentMembers] = useState<CommitteeMember[]>([
-    { id: 1, name: "علي أحمد سعيد", gender: "ذكر", role: "رئيس اللجنة", phone1: "771234567", notes: "" }
-  ])
+  const [presentMembers, setPresentMembers] = useState<CommitteeMember[]>([])
 
-  const [absentMembers, setAbsentMembers] = useState<CommitteeMember[]>([
-    { id: 1, name: "محمد علي ناجي", gender: "ذكر", role: "عضو", phone1: "701122334", absenceReason: "سفر خارج المنطقة", notes: "" }
-  ])
+  const [absentMembers, setAbsentMembers] = useState<CommitteeMember[]>([])
 
-  const [projectTeam, setProjectTeam] = useState<ProjectTeamMember[]>([
-    { id: 1, name: "م. عبد الله الشرجبي", role: "فني مقيم", gender: "ذكر", phone: "770001122", attendance: "حاضر", notes: "" }
-  ])
+  const [projectTeam, setProjectTeam] = useState<ProjectTeamMember[]>([])
 
   const [hasBox, setHasBox] = useState<"نعم" | "لا">("نعم")
   const [noBoxReason, setNoBoxReason] = useState("")
-  const [boxCount, setBoxCount] = useState<number>(1)
+  const [boxCount, setBoxCount] = useState<number>(0)
   const [boxNumber, setBoxNumber] = useState("")
-  const [boxHangDate, setBoxHangDate] = useState("2026-10-25")
-  const [boxLocation, setBoxLocation] = useState("المدخل الرئيسي لموقع المشروع")
-  const [boxChoiceReason, setBoxChoiceReason] = useState("مكان بارز وآمن للجميع")
-  const [boxChooserName, setBoxChooserName] = useState("ضابط التوعية واللجنة المجتمعية")
+  const [boxHangDate, setBoxHangDate] = useState("")
+  const [boxLocation, setBoxLocation] = useState("")
+  const [boxChoiceReason, setBoxChoiceReason] = useState("")
+  const [boxChooserName, setBoxChooserName] = useState("")
 
   const [hasBoard, setHasBoard] = useState<"نعم" | "لا">("نعم")
   const [noBoardReason, setNoBoardReason] = useState("")
   const [boardCount, setBoardCount] = useState<number>(1)
-  const [boardLocation, setBoardLocation] = useState("بجوار صندوق الشكاوى")
-  const [boardReason, setBoardReason] = useState("مكان واضح ومرئي للمستفيدين")
+  const [boardLocation, setBoardLocation] = useState("")
+  const [boardReason, setBoardReason] = useState("")
 
   const [hasMinutesBook, setHasMinutesBook] = useState<"نعم" | "لا">("نعم")
   const [noMinutesBookReason, setNoMinutesBookReason] = useState("")
