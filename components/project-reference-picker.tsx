@@ -9,6 +9,7 @@ export type ReferenceProjectOption = {
   sector?: string
   funder?: string
   officer?: string
+  details?: Record<string, string>
 }
 
 type ProjectReferencePickerProps = {
@@ -29,6 +30,7 @@ export default function ProjectReferencePicker({
   placeholder = "ابحث برقم المشروع أو اسمه",
 }: ProjectReferencePickerProps) {
   const [items, setItems] = useState<ReferenceProjectOption[]>([])
+  const [selectedProject, setSelectedProject] = useState<ReferenceProjectOption | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
@@ -69,11 +71,24 @@ export default function ProjectReferencePicker({
   return (
     <div className="space-y-1">
       <label className="block font-semibold mb-1">{label}</label>
-      <Input value={value} onChange={event => onChange(event.target.value)} placeholder={placeholder} />
+      <Input value={value} onChange={event => { setSelectedProject(null); onChange(event.target.value) }} placeholder={placeholder} />
       {selectedName && (
-        <p className="rounded-md bg-blue-50 px-2 py-1 text-xs text-blue-900">
-          المشروع المختار: <strong>{selectedName}</strong>
-        </p>
+        <div className="space-y-2 rounded-md bg-blue-50 px-2 py-2 text-xs text-blue-900">
+          <p>المشروع المختار: <strong>{selectedName}</strong></p>
+          {selectedProject?.details && Object.values(selectedProject.details).some(value => value.trim()) && (
+            <details className="rounded border border-blue-200 bg-white p-2 text-slate-700">
+              <summary className="cursor-pointer font-semibold">عرض جميع البيانات المتاحة للمشروع</summary>
+              <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {Object.entries(selectedProject.details).filter(([, value]) => value.trim()).map(([key, value]) => (
+                  <div key={key} className="border-b border-slate-100 pb-1">
+                    <dt className="font-semibold text-slate-500">{key}</dt>
+                    <dd className="break-words">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          )}
+        </div>
       )}
       {loading && <p className="text-xs text-slate-500">جارٍ البحث في مرجع المشاريع...</p>}
       {error && <p className="text-xs text-red-700">{error}</p>}
@@ -83,7 +98,7 @@ export default function ProjectReferencePicker({
             <button
               key={project.id}
               type="button"
-              onClick={() => { onSelect(project); setItems([]) }}
+              onClick={() => { setSelectedProject(project); onSelect(project); setItems([]) }}
               className="block w-full border-b px-3 py-2 text-right text-xs last:border-b-0 hover:bg-slate-50"
             >
               <span className="block font-bold text-blue-900">{project.id}</span>
