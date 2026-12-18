@@ -98,11 +98,17 @@ export const BRANCHES: Record<string, Branch> = {
 
 export const BRANCH_NAMES = Object.values(BRANCHES).map((b) => b.name)
 
+// Canonical role identifiers: authorization guards must use these exact values.
+export const DATA_ENTRY_ROLE = "مدخل بيانات" as const
+export const COMPLAINTS_MANAGER_ROLE = "مسؤول شكاوى وامتثال" as const
+export const GENERAL_ADMIN_ROLE = "إدارة عامة" as const
+export const SYSTEM_ADMIN_ROLE = "مدير النظام" as const
+
 export const ROLES = [
-  "مدخل بيانات",
-  "مسؤول شكاوى وامتثال",
-  "إدارة عامة",
-  "مدير النظام",
+  DATA_ENTRY_ROLE,
+  COMPLAINTS_MANAGER_ROLE,
+  GENERAL_ADMIN_ROLE,
+  SYSTEM_ADMIN_ROLE,
 ] as const
 
 export type Role = (typeof ROLES)[number]
