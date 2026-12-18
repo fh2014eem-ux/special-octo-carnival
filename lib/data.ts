@@ -58,6 +58,8 @@ function fromOperation(row: any): Complaint {
     citizenEmail: row.citizenEmail ?? null,
     citizenPhone: row.phone ?? null,
     location,
+    branch: row.branch ?? "",
+    sensitivity: row.sensitivity ?? null,
     assignedToId: row.assignedToId ?? null,
     assignedTo: row.assignedUser
       ? { id: row.assignedUser.id, name: row.assignedUser.name }
