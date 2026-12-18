@@ -10,8 +10,9 @@ export default function SettingsPage() {
   const [projectFile, setProjectFile] = useState<File | null>(null)
   const [locationFile, setLocationFile] = useState<File | null>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [preview, setPreview] = useState<{ kind: "projects" | "locations"; fileName: string; importedRows: number; emptyRows: number; duplicateRows: number } | null>(null)
 
-  const handleUpload = async (kind: "projects" | "locations", type: string, file: File | null) => {
+  const handleUpload = async (kind: "projects" | "locations", type: string, file: File | null, confirmImport = false) => {
     if (!file) {
       toast.error(`يرجى اختيار ملف ${type} أولاً.`)
       return
@@ -25,6 +26,7 @@ export default function SettingsPage() {
       const formData = new FormData()
       formData.append("kind", kind)
       formData.append("file", file, file.name)
+      if (!confirmImport) formData.append("dryRun", "true")
       const response = await fetch("/api/reference-import", {
         method: "POST",
         credentials: "same-origin",
@@ -32,9 +34,18 @@ export default function SettingsPage() {
       })
       const result = await response.json()
       if (!response.ok || !result.success) throw new Error(result.error || "تعذر تحديث البيانات المرجعية.")
-      toast.success(`تم تحديث ${type}: ${result.importedRows} سجل. رقم دفعة الاستيراد: ${result.importId}`)
-      if (kind === "projects") setProjectFile(null)
-      if (kind === "locations") setLocationFile(null)
+      if (result.dryRun) {
+        setPreview({
+          kind, fileName: file.name, importedRows: Number(result.importedRows || 0),
+          emptyRows: Number(result.emptyRows || 0), duplicateRows: Number(result.duplicateRows || 0),
+        })
+        toast.success(`اجتاز ملف ${type} الفحص: ${result.importedRows} سجل صالح. لم تُحدّث قاعدة البيانات بعد.`)
+      } else {
+        setPreview(null)
+        toast.success(`تم تحديث ${type}: ${result.importedRows} سجل. رقم دفعة الاستيراد: ${result.importId}`)
+        if (kind === "projects") setProjectFile(null)
+        if (kind === "locations") setLocationFile(null)
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر تحديث البيانات المرجعية.")
     } finally {
@@ -56,10 +67,15 @@ export default function SettingsPage() {
             <CardTitle className="text-xs font-bold">📁 تحديث بيانات المشاريع (المشاريع.xlsx)</CardTitle>
           </CardHeader>
           <CardContent className="p-4 space-y-3 text-xs">
-            <input type="file" accept=".xlsx, .csv" onChange={(e) => setProjectFile(e.target.files?.[0] || null)} className="w-full text-xs" />
-            <Button onClick={() => void handleUpload("projects", "المشاريع", projectFile)} disabled={isUploading} className="bg-blue-900 text-white font-bold">
-              استيراد ملف المشاريع وتحديث المرجع
+            <input type="file" accept=".xlsx, .csv" onChange={(e) => { setProjectFile(e.target.files?.[0] || null); setPreview(null) }} className="w-full text-xs" />
+            <Button onClick={() => void handleUpload("projects", "المشاريع", projectFile, Boolean(preview?.kind === "projects" && preview.fileName === projectFile?.name))} disabled={isUploading} className="bg-blue-900 text-white font-bold">
+              {preview?.kind === "projects" && preview.fileName === projectFile?.name ? "اعتماد تحديث مرجع المشاريع" : "فحص ملف المشاريع قبل التحديث"}
             </Button>
+            {preview?.kind === "projects" && preview.fileName === projectFile?.name && (
+              <p className="rounded border border-amber-300 bg-amber-50 p-2 text-amber-900">
+                تمت مراجعة {preview.importedRows} سجلاً صالحاً. الصفوف الفارغة: {preview.emptyRows}؛ المكررة: {preview.duplicateRows}. عند الاعتماد سيصبح هذا الملف المرجع النشط للمشاريع.
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -69,10 +85,15 @@ export default function SettingsPage() {
             <CardTitle className="text-xs font-bold">🗺️ تحديث بيانات المواقع (المواقع.xlsx)</CardTitle>
           </CardHeader>
           <CardContent className="p-4 space-y-3 text-xs">
-            <input type="file" accept=".xlsx, .csv" onChange={(e) => setLocationFile(e.target.files?.[0] || null)} className="w-full text-xs" />
-            <Button onClick={() => void handleUpload("locations", "المواقع", locationFile)} disabled={isUploading} className="bg-blue-900 text-white font-bold">
-              استيراد ملف المواقع وتحديث المرجع
+            <input type="file" accept=".xlsx, .csv" onChange={(e) => { setLocationFile(e.target.files?.[0] || null); setPreview(null) }} className="w-full text-xs" />
+            <Button onClick={() => void handleUpload("locations", "المواقع", locationFile, Boolean(preview?.kind === "locations" && preview.fileName === locationFile?.name))} disabled={isUploading} className="bg-blue-900 text-white font-bold">
+              {preview?.kind === "locations" && preview.fileName === locationFile?.name ? "اعتماد تحديث مرجع المواقع" : "فحص ملف المواقع قبل التحديث"}
             </Button>
+            {preview?.kind === "locations" && preview.fileName === locationFile?.name && (
+              <p className="rounded border border-amber-300 bg-amber-50 p-2 text-amber-900">
+                تمت مراجعة {preview.importedRows} سجلاً صالحاً. الصفوف الفارغة: {preview.emptyRows}؛ المكررة: {preview.duplicateRows}. عند الاعتماد سيصبح هذا الملف المرجع النشط للمواقع.
+              </p>
+            )}
           </CardContent>
         </Card>
 
