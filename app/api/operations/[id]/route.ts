@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { canManageBranchComplaints, getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
-import { STATUS } from "@/lib/data/constants"
+import { MESSAGE_CHANNELS, RESPONSE_CHANNELS, STATUS } from "@/lib/data/constants"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -137,7 +137,7 @@ export async function PATCH(
   const branchFilter = isSystemAdministrator(user) ? {} : { branch: user.branch }
   const existing = await prisma.complaintOperation.findFirst({
     where: { OR: [{ id }, { operationNumber: id }], ...branchFilter },
-    select: { id: true, additionalData: true, status: true },
+    select: { id: true, additionalData: true, status: true, branch: true },
   })
   if (!existing) return NextResponse.json({ error: "العملية غير موجودة أو خارج نطاق فرعك." }, { status: 404 })
 
@@ -162,7 +162,10 @@ export async function PATCH(
     }
   }
   if (body.replyChannels !== undefined) {
-    if (!Array.isArray(body.replyChannels) || body.replyChannels.some((value) => typeof value !== "string")) {
+    if (
+      !Array.isArray(body.replyChannels) ||
+      body.replyChannels.some((value) => typeof value !== "string" || !RESPONSE_CHANNELS.includes(value as (typeof RESPONSE_CHANNELS)[number]))
+    ) {
       return NextResponse.json({ error: "قنوات الرد غير صحيحة." }, { status: 422 })
     }
     nextAdditionalData.replyChannels = body.replyChannels
@@ -179,7 +182,25 @@ export async function PATCH(
   if (body.replyMessage !== undefined) data.responseMessage = textField(body.replyMessage) || null
   if (body.replyChannels !== undefined) data.responseChannels = (body.replyChannels as string[]).join("، ")
   data.additionalData = JSON.stringify(nextAdditionalData)
-  if (body.status === STATUS.CLOSED) data.closedAt = new Date()
+  if (body.status === STATUS.CLOSED) {
+    const closingText = textField(nextAdditionalData.finalClosingText)
+    const channels = Array.isArray(nextAdditionalData.replyChannels)
+      ? nextAdditionalData.replyChannels.filter((value): value is string => typeof value === "string")
+      : []
+    const replyMessage = textField(body.replyMessage) ?? textField(nextAdditionalData.replyMessage)
+    if (!closingText) {
+      return NextResponse.json({ error: "لا يمكن إغلاق العملية دون ملخص الإجراء المتخذ." }, { status: 422 })
+    }
+    if (channels.length === 0) {
+      return NextResponse.json({ error: "لا يمكن إغلاق العملية دون تحديد قناة رد واحدة على الأقل." }, { status: 422 })
+    }
+    if (channels.some((channel) => MESSAGE_CHANNELS.includes(channel)) && !replyMessage) {
+      return NextResponse.json({ error: "قناة الرد المختارة تتطلب نص رسالة." }, { status: 422 })
+    }
+    data.closedAt = new Date()
+  } else if (body.status !== undefined && existing.status === "CLOSED") {
+    data.closedAt = null
+  }
 
   const updated = await prisma.$transaction(async (tx) => {
     const row = await tx.complaintOperation.update({ where: { id: existing.id }, data })
@@ -188,7 +209,12 @@ export async function PATCH(
         operationId: row.id,
         action: "PROCESSING_UPDATE",
         performedBy: user.name,
-        details: JSON.stringify({ fields: Object.keys(body).filter((key) => key !== "id") }),
+        details: JSON.stringify({
+          fields: Object.keys(body).filter((key) => key !== "id"),
+          branch: existing.branch,
+          before: { status: existing.status },
+          after: { status: row.status },
+        }),
       },
     })
     return row
