@@ -126,7 +126,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (respondents.some((person) => !person.name)) {
     return NextResponse.json({ error: "يجب إدخال اسم صحيح لكل معني بالرد." }, { status: 422 })
   }
-  if (respondents.some((person) => person.email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(person.email))) {
+  if (respondents.some((person) => person.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email))) {
     return NextResponse.json({ error: "البريد الإلكتروني لأحد المعنيين بالرد غير صحيح." }, { status: 422 })
   }
 
