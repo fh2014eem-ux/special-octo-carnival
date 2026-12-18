@@ -131,6 +131,7 @@ model ComplaintOperation {
   assignedUser User? @relation("AssignedOperations", fields: [assignedToId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   createdBy    User? @relation("CreatedOperations", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
   attachments  ComplaintOperationAttachment[]
+  referrals    ComplaintReferral[]
 
   @@index([branch, createdAt])
 }
@@ -143,11 +144,14 @@ model ComplaintOperationAttachment {
   mimeType    String
   fileSize    Int
   fileContent Bytes
+  referralId  String?
   createdAt   DateTime @default(now()) @db.Timestamp(3)
 
   operation ComplaintOperation @relation(fields: [operationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  referral   ComplaintReferral? @relation(fields: [referralId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@index([operationId])
+  @@index([referralId])
 }
 
 model AuditLog {
@@ -159,6 +163,57 @@ model AuditLog {
   details     String?
 
   // Intentionally no relation to ComplaintOperation: the database has no FK.
+}
+
+model ComplaintReferral {
+  id               String   @id @default(uuid())
+  operationId      String
+  referralNumber   Int
+  referredAt       DateTime @default(now()) @db.Timestamp(3)
+  referredByUserId String?
+  referredByName   String
+  branch           String
+  referredTo       String
+  reason           String
+  dueAt            DateTime? @db.Timestamp(3)
+  status           String   @default("PENDING")
+  respondedAt      DateTime? @db.Timestamp(3)
+  responseSummary  String?
+  decision         String?
+  responseNotes    String?
+  createdAt        DateTime @default(now()) @db.Timestamp(3)
+  updatedAt        DateTime @updatedAt @db.Timestamp(3)
+
+  operation   ComplaintOperation             @relation(fields: [operationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  respondents ComplaintReferralRespondent[]
+  attachments ComplaintOperationAttachment[]
+
+  @@unique([operationId, referralNumber])
+  @@index([operationId, referredAt])
+  @@index([branch, status, dueAt])
+}
+
+model ComplaintReferralRespondent {
+  id              String   @id @default(uuid())
+  referralId      String
+  name            String
+  email           String?
+  branch          String
+  projectNumber   String?
+  projectName     String?
+  projectSnapshot Json?    @db.JsonB
+  assignedAt      DateTime @default(now()) @db.Timestamp(3)
+  lastReferredAt  DateTime? @db.Timestamp(3)
+  referralCount   Int      @default(1)
+  active          Boolean  @default(true)
+  notes           String?
+  createdAt       DateTime @default(now()) @db.Timestamp(3)
+  updatedAt       DateTime @updatedAt @db.Timestamp(3)
+
+  referral ComplaintReferral @relation(fields: [referralId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([referralId, active])
+  @@index([branch, name])
 }
 
 model FieldAwareness {
