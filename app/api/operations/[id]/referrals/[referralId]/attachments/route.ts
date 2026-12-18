@@ -51,6 +51,15 @@ export async function POST(request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "يسمح بملفات PDF وJPG وPNG فقط، وبحجم أقصى 8 ميجابايت." }, { status: 422 })
   }
 
+  const fileBytes = Buffer.from(await file.arrayBuffer())
+  const isPdf = fileBytes.subarray(0, 5).toString("ascii") === "%PDF-"
+  const isJpeg = fileBytes.length >= 3 && fileBytes[0] === 0xff && fileBytes[1] === 0xd8 && fileBytes[2] === 0xff
+  const isPng = fileBytes.length >= 8 && fileBytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  const detectedMimeType = isPdf ? "application/pdf" : isJpeg ? "image/jpeg" : isPng ? "image/png" : null
+  if (!detectedMimeType || detectedMimeType !== file.type) {
+    return NextResponse.json({ error: "محتوى الملف لا يطابق نوعه المسموح." }, { status: 422 })
+  }
+
   const attachment = await prisma.$transaction(async (tx) => {
     const row = await tx.complaintOperationAttachment.create({
       data: {
@@ -58,9 +67,9 @@ export async function POST(request: Request, { params }: RouteContext) {
         referralId: referral.id,
         stage: "REFERRAL",
         fileName: file.name.slice(0, 255),
-        mimeType: file.type,
-        fileSize: file.size,
-        fileContent: Buffer.from(await file.arrayBuffer()),
+        mimeType: detectedMimeType,
+        fileSize: fileBytes.length,
+        fileContent: fileBytes,
       },
       select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true },
     })
