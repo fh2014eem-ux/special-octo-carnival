@@ -20,21 +20,8 @@ import type {
   StockRequest,
   Responder,
 } from "@/lib/types"
-import {
-  SEED_USERS,
-  SEED_OPERATIONS,
-  SEED_FIELD_REPORTS,
-  SEED_BOXES,
-  SEED_ANALYSES,
-  SEED_FOLLOWS,
-  SEED_STOCK,
-  SEED_STOCK_REQUESTS,
-  SEED_RESPONDERS,
-} from "@/lib/data/seed"
 import { BRANCHES, STATUS } from "@/lib/data/constants"
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client"
-
-const STORAGE_KEY = "sfd-complaints-v1"
 
 interface DataState {
   users: User[]
@@ -49,15 +36,15 @@ interface DataState {
 }
 
 const initialData: DataState = {
-  users: SEED_USERS,
-  operations: SEED_OPERATIONS,
-  fieldReports: SEED_FIELD_REPORTS,
-  boxes: SEED_BOXES,
-  analyses: SEED_ANALYSES,
-  follows: SEED_FOLLOWS,
-  stock: SEED_STOCK,
-  stockRequests: SEED_STOCK_REQUESTS,
-  responders: SEED_RESPONDERS,
+  users: [],
+  operations: [],
+  fieldReports: [],
+  boxes: [],
+  analyses: [],
+  follows: [],
+  stock: [],
+  stockRequests: [],
+  responders: [],
 }
 
 interface StoreContextValue extends DataState {
@@ -85,30 +72,6 @@ interface StoreContextValue extends DataState {
 
 const StoreContext = createContext<StoreContextValue | null>(null)
 
-function sanitizeLocalData(data: DataState): DataState {
-  return {
-    ...data,
-    // Passwords must never be restored from or written to browser storage.
-    users: data.users.map((user) => {
-      const safeUser = { ...user }
-      delete safeUser.password
-      return safeUser
-    }),
-  }
-}
-
-function loadData(): DataState {
-  if (typeof window === "undefined") return initialData
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return sanitizeLocalData(initialData)
-    const parsed = JSON.parse(raw)
-    return sanitizeLocalData({ ...initialData, ...parsed })
-  } catch {
-    return sanitizeLocalData(initialData)
-  }
-}
-
 function pad(n: number, len = 4) {
   return String(n).padStart(len, "0")
 }
@@ -119,18 +82,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const { data: authSession, isPending: authPending, refetch } = useSession()
 
-  // hydrate non-sensitive UI data from localStorage on client
+  // Operational records are loaded by authenticated server APIs; only the Better Auth session identifies the user.
   useEffect(() => {
-    const d = loadData()
-    setData(d)
-    // Legacy browser-stored sessions are intentionally discarded.
-    try {
-      window.localStorage.removeItem("sfd-session-v1")
-    } catch {
-      /* ignore */
-    }
-    setReady(true)
-  }, [])
+    if (!authPending) setReady(true)
+  }, [authPending])
 
   // The server-issued Better Auth session is the only source of signed-in identity.
   useEffect(() => {
@@ -156,15 +111,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [authSession])
 
-  // persist data
-  useEffect(() => {
-    if (!ready) return
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeLocalData(data)))
-    } catch {
-      /* ignore quota */
-    }
-  }, [data, ready])
 
   const isAdmin = currentUser?.role === "مدير النظام"
 
