@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useStore } from "@/lib/store"
-import type { Complaint, ComplaintStatus, Operation } from "@/lib/types"
+import type { Complaint, Operation } from "@/lib/types"
 import { operationStats } from "@/lib/stats"
 import { PageHeader } from "@/components/shared"
 import { StatCards } from "@/components/dashboard/stat-cards"
