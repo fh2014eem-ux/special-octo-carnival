@@ -15,7 +15,8 @@
     "db:migrate": "prisma migrate dev",
     "postinstall": "prisma generate",
     "db:deploy": "prisma migrate deploy",
-    "db:status": "prisma migrate status"
+    "db:status": "prisma migrate status",
+    "verify:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-local-windows.ps1"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
