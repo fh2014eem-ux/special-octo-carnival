@@ -72,6 +72,22 @@ The reference-import API supports manual multipart XLSX/CSV upload and a dry-run
 - Do not perform a real import until the files are read and reconciled.
 - The current two Drive files have not been read or imported in this environment.
 
+
+## Operating workbook snapshot inspected
+
+A Library-backed workbook snapshot named `CHM_SFD_قالب قاعدة التشغيل المحدث26 نوفمبر.xlsx` was materialized and inspected locally. This is a saved 26 November snapshot, **not proof that the latest live Google Drive files were read**.
+
+Observed workbook structure: 33 worksheets. The three reference worksheets contain:
+- `مرجع_المواقع`: 17,014 data rows; 17,004 unique four-level location combinations (10 duplicate rows).
+- `مرجع_المشاريع`: 491 data rows; 490 distinct project numbers and one row without a project number/name.
+- `مرجع_التصنيفات`: 159 data rows; 158 unique three-level combinations, one duplicate row, and 10 main categories including `عدالة التدخلات`.
+
+The project reference worksheet has 111 columns. The previous import parser preserved only a subset of those columns. The import implementation has now been extended to preserve every non-empty source column in a `sourceColumns` JSON object, and the authenticated reference-data response exposes that detail map to the UI. The project picker now displays all non-empty imported project fields in an expandable details section.
+
+The reference-import endpoint has also been extended to accept `kind=categories`, parse the three approved classification columns, de-duplicate identical triples, and upsert them into `chm_reference_categories`. This change is subject to the current branch CI run and has not yet been exercised through HTTP.
+
+**No reference rows have been imported or replaced as part of this workbook inspection.** Existing active category count on the isolated Neon runtime branch was 191, which differs from the 158 unique triples in this saved workbook snapshot. This must be reconciled against the authoritative Word classification source and the current Drive workbook before any real import, because a full replacement could deactivate valid categories.
+
 ## Release decision
 
 The source revision passes CI build/static checks, but the application is **not yet release-ready**. Remaining blockers include legacy Store consumers, HTTP/runtime authorization testing, official migration-path validation, current Excel reconciliation/import, and a successful local Windows run. No final ZIP or Vercel deployment should be produced until these blockers are cleared.
