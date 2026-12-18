@@ -1,101 +1,149 @@
 "use client"
 
-import React, { useState } from "react"
-import { toast } from "sonner"
+import React, { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+
+type ManagedUser = {
+  id: string
+  username: string
+  name: string
+  email: string
+  branch: string
+  role: string
+  active: boolean
+  createdAt?: string
+  updatedAt?: string
+}
 
 export default function UsersManagementPage() {
-  const [users, setUsers] = useState([
-    { id: 1, name: "Faheem", role: "مدير النظام (الادمن)", branch: "الإدارة العامة", active: true },
-    { id: 2, name: "Taiz", role: "مدخل بيانات", branch: "فرع تعز", active: true },
-    { id: 3, name: "Aden", role: "مدخل بيانات", branch: "فرع عدن", active: true },
-    { id: 4, name: "Mukalla", role: "مدخل بيانات", branch: "فرع حضرموت", active: true },
-    { id: 5, name: "Marib", role: "مدخل بيانات", branch: "مكتب مأرب", active: true },
-  ])
+  const [users, setUsers] = useState<ManagedUser[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
 
-  const [newUsername, setNewUsername] = useState("")
-  const [newBranch, setNewBranch] = useState("فرع تعز")
+  useEffect(() => {
+    let cancelled = false
 
-  const handleAddUser = () => {
-    if (!newUsername) {
-      toast.error("يرجى إدخال اسم المستخدم.")
-      return
+    async function loadUsers() {
+      setLoading(true)
+      setError("")
+      try {
+        const response = await fetch("/api/users", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok) {
+          throw new Error(
+            typeof payload.error === "string"
+              ? payload.error
+              : "تعذر تحميل قائمة المستخدمين.",
+          )
+        }
+        if (!Array.isArray(payload.users)) {
+          throw new Error("استجابة الخادم لقائمة المستخدمين غير صالحة.")
+        }
+        if (!cancelled) setUsers(payload.users as ManagedUser[])
+      } catch (cause) {
+        if (!cancelled) {
+          setUsers([])
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "حدث خطأ غير متوقع أثناء تحميل المستخدمين.",
+          )
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
     }
-    setUsers([
-      ...users,
-      { id: Date.now(), name: newUsername, role: "مدخل بيانات", branch: newBranch, active: true }
-    ])
-    setNewUsername("")
-    toast.success("تم إضافة المستخدم وتحديد صلاحيات نطاق الفرع بنجاح.")
-  }
+
+    void loadUsers()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
-    <div className="max-w-7xl mx-auto p-6 space-y-6 dir-rtl text-right font-sans">
-      <div className="bg-white p-4 rounded-xl shadow-sm border flex justify-between items-center">
+    <div className="mx-auto max-w-7xl space-y-6 p-6 text-right font-sans" dir="rtl">
+      <div className="flex items-center justify-between rounded-xl border bg-white p-4 shadow-sm">
         <div>
-          <h1 className="text-lg font-bold text-gray-900">👥 المحور الثامن: إدارة المستخدمين والصلاحيات والنطاق الجغرافي</h1>
-          <p className="text-xs text-gray-500 mt-0.5">إدارة حسابات مدخلي البيانات، مسؤولي الفروع (تعز، عدن، حضرموت، مأرب)، وصلاحيات الوصول.</p>
+          <h1 className="text-lg font-bold text-gray-900">
+            إدارة المستخدمين والصلاحيات والنطاق الجغرافي
+          </h1>
+          <p className="mt-1 text-xs text-gray-500">
+            تعرض هذه القائمة الحسابات الفعلية من الخادم، مع مراعاة نطاق الفرع وصلاحية مدير النظام.
+          </p>
         </div>
       </div>
 
       <Card>
-        <CardHeader className="bg-gray-50 py-3 border-b">
-          <CardTitle className="text-sm font-bold">إضافة مستخدم جديد وصلاحيات الفرع</CardTitle>
+        <CardHeader className="border-b bg-gray-50 py-3">
+          <CardTitle className="text-sm font-bold">المستخدمون المسجلون</CardTitle>
         </CardHeader>
-        <CardContent className="p-6 space-y-4 text-xs">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block font-semibold mb-1">اسم المستخدم *</label>
-              <Input value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="اسم المستخدم بالإنجليزية" />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">النطاق / الفرع *</label>
-              <select value={newBranch} onChange={(e) => setNewBranch(e.target.value)} className="w-full p-2 border rounded-lg bg-white">
-                <option value="فرع تعز">فرع تعز</option>
-                <option value="فرع عدن">فرع عدن</option>
-                <option value="فرع حضرموت">فرع حضرموت</option>
-                <option value="مكتب مأرب">مكتب مأرب</option>
-                <option value="الإدارة العامة">الإدارة العامة</option>
-              </select>
-            </div>
-            <div className="flex items-end">
-              <Button onClick={handleAddUser} className="w-full">إضافة مستخدم جديد</Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+        <CardContent className="space-y-3 p-4 text-xs">
+          {loading && (
+            <p role="status" className="rounded-lg border bg-gray-50 p-4 text-gray-600">
+              جارٍ تحميل المستخدمين من قاعدة البيانات...
+            </p>
+          )}
 
-      <Card>
-        <CardHeader className="bg-gray-50 py-3 border-b">
-          <CardTitle className="text-sm font-bold">قائمة المستخدمين المسجلين وصلاحيات الفروع</CardTitle>
-        </CardHeader>
-        <CardContent className="p-4 overflow-x-auto text-xs">
-          <table className="w-full border-collapse border bg-white">
-            <thead>
-              <tr className="bg-gray-100 border-b">
-                <th className="p-2 border">#</th>
-                <th className="p-2 border">اسم المستخدم</th>
-                <th className="p-2 border">الدور والصلاحية</th>
-                <th className="p-2 border">نطاق الفرع</th>
-                <th className="p-2 border">الحالة</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u, idx) => (
-                <tr key={u.id} className="border-b">
-                  <td className="p-2 border text-center">{idx + 1}</td>
-                  <td className="p-2 border font-bold text-gray-800">{u.name}</td>
-                  <td className="p-2 border">{u.role}</td>
-                  <td className="p-2 border font-bold text-blue-700">{u.branch}</td>
-                  <td className="p-2 border">
-                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded font-bold">نشط</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {!loading && error && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+              {error}
+            </p>
+          )}
+
+          {!loading && !error && users.length === 0 && (
+            <p className="rounded-lg border bg-gray-50 p-4 text-gray-600">
+              لا توجد حسابات مستخدمين لعرضها ضمن نطاق صلاحيتك.
+            </p>
+          )}
+
+          {!loading && !error && users.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse border bg-white">
+                <thead>
+                  <tr className="border-b bg-gray-100">
+                    <th className="border p-2">#</th>
+                    <th className="border p-2">اسم المستخدم</th>
+                    <th className="border p-2">الاسم</th>
+                    <th className="border p-2">الدور والصلاحية</th>
+                    <th className="border p-2">نطاق الفرع</th>
+                    <th className="border p-2">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((user, index) => (
+                    <tr key={user.id} className="border-b">
+                      <td className="border p-2 text-center">{index + 1}</td>
+                      <td className="border p-2 font-semibold">{user.username}</td>
+                      <td className="border p-2">{user.name}</td>
+                      <td className="border p-2">{user.role}</td>
+                      <td className="border p-2 font-semibold text-blue-700">{user.branch}</td>
+                      <td className="border p-2">
+                        <span
+                          className={
+                            user.active
+                              ? "rounded bg-emerald-100 px-2 py-1 font-bold text-emerald-800"
+                              : "rounded bg-gray-100 px-2 py-1 font-bold text-gray-700"
+                          }
+                        >
+                          {user.active ? "نشط" : "موقوف"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 leading-6 text-amber-800">
+            الإضافة والتعديل والإيقاف لم تُفعّل هنا بعد؛ لن تعرض الصفحة نجاحاً وهمياً أو تحفظ تغييرات محلية.
+            ستُتاح هذه الإجراءات بعد تجهيز واجهات خادمية آمنة مرتبطة بنظام المصادقة وقاعدة البيانات.
+          </p>
         </CardContent>
       </Card>
     </div>
