@@ -17,7 +17,7 @@ type Movement = {
   itemName: string; unit: string; quantity: number; balanceBefore: number; balanceAfter: number
   projectNumber: string | null; projectName: string | null; createdByName: string
 }
-type InventoryData = { balances: Balance[]; requests: InventoryRequest[]; movements: Movement[]; canDecideRequests?: boolean; canReceiveRequests?: boolean; canIssueStock?: boolean; canManageStock?: boolean }
+type InventoryData = { balances: Balance[]; requests: InventoryRequest[]; movements: Movement[]; canDecideRequests?: boolean; canReceiveRequests?: boolean; canIssueStock?: boolean; canManageStock?: boolean; canCreateRequests?: boolean; canChooseBranch?: boolean }
 
 const EMPTY: InventoryData = { balances: [], requests: [], movements: [] }
 
@@ -32,6 +32,7 @@ export default function InventoryPage() {
   const [projectNumber, setProjectNumber] = useState("")
   const [notes, setNotes] = useState("")
   const [recipientName, setRecipientName] = useState("")
+  const [issueBranch, setIssueBranch] = useState("")
   const [issueItemName, setIssueItemName] = useState("")
   const [issueUnit, setIssueUnit] = useState("")
   const [issueQuantity, setIssueQuantity] = useState("")
@@ -87,13 +88,13 @@ export default function InventoryPage() {
 
   async function issueStock() {
     const parsed = Number(issueQuantity)
-    if (!issueItemName.trim() || !issueUnit.trim() || !issueRecipient.trim() || !Number.isSafeInteger(parsed) || parsed < 1) { toast.error("أدخل الصنف والوحدة والمستلم وكمية صحيحة موجبة."); return }
+    if ((data.canChooseBranch && !issueBranch.trim()) || !issueItemName.trim() || !issueUnit.trim() || !issueRecipient.trim() || !Number.isSafeInteger(parsed) || parsed < 1) { toast.error("أدخل الصنف والوحدة والمستلم وكمية صحيحة موجبة."); return }
     try {
-      const response = await fetch("/api/inventory/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemName: issueItemName, unit: issueUnit, quantity: parsed, recipient: issueRecipient, projectNumber: issueProjectNumber, notes: issueNotes }) })
+      const response = await fetch("/api/inventory/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemName: issueItemName, unit: issueUnit, quantity: parsed, recipient: issueRecipient, projectNumber: issueProjectNumber, notes: issueNotes, ...(data.canChooseBranch ? { branch: issueBranch } : {}) }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "تعذر صرف المواد.")
       toast.success(result.message || "تم الصرف.")
-      setIssueItemName(""); setIssueUnit(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setIssueNotes("")
+      setIssueItemName(""); setIssueUnit(""); setIssueBranch(""); setIssueQuantity(""); setIssueRecipient(""); setIssueProjectNumber(""); setIssueNotes("")
       await refresh()
     } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر صرف المواد.") }
   }
