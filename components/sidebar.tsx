@@ -9,7 +9,7 @@ export const NAV_ITEMS = [
   { name: "إدخال عملية", href: "/operations/new", icon: "📝" },
   { name: "سجل العمليات", href: "/operations", icon: "📋" },
   { name: "الإحصائيات والتقارير", href: "/reports", icon: "📈" },
-  { name: "الأنشطة الميدانية", href: "/field-activities", icon: "📍" },
+  { name: "أنشطة التوعية الميدانية", href: "/field-activities", icon: "📍" },
   { name: "صناديق الشكاوى", href: "/complaint-boxes", icon: "📦" },
   { name: "تحليل الأسباب الجذرية", href: "/corrective-actions", icon: "🔍" },
   { name: "المتابعة والتقييم", href: "/monitoring", icon: "📉" },
