@@ -167,3 +167,22 @@ The subsequent commit `e976a43e13a62450d4022166aa2411512e94a265` only updates th
 4. Remove Store mutation methods and aliases after the final import is migrated.
 5. Add valid-session and cross-branch HTTP integration tests; the existing smoke checks currently prove unauthenticated denial, not successful authorized workflows.
 6. Keep the clean Prisma migration baseline, live Excel reconciliation, and local Windows validation as release blockers.
+
+
+## Corrected alerts change — CI confirmation
+
+The follow-up code revision `86622b4897919e191d858415a6ccd9290e24b941` passed GitHub Actions run `50247349800` in full:
+- dependencies installed;
+- Prisma schema validation and client generation passed;
+- isolated CI PostgreSQL schema preparation passed;
+- API authentication-guard scan passed;
+- legacy Store audit passed with 16 references;
+- TypeScript check passed;
+- Next.js production build passed;
+- production HTTP smoke checks passed.
+
+HTTP evidence: home page `GET /` returned 200; unauthenticated `GET /api/complaints` and `GET /api/reference-data?kind=categories` returned 401; public intake returned 503 when no intake branch was configured. This was an isolated GitHub Actions PostgreSQL service and did not connect to Neon, Vercel, or production.
+
+Run URL: https://github.com/fh2014eem-ux/special-octo-carnival/actions/runs/50247349800
+
+The workflow validates the code revision above. The current branch also contains this documentation-only update; no production deployment or main-branch change was made.
