@@ -65,3 +65,6 @@ jobs:
 
       - name: Next.js production build
         run: pnpm run build
+
+      - name: Production HTTP smoke checks
+        run: pnpm run verify:runtime
