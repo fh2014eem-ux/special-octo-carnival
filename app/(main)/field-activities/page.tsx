@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ALL_PROJECTS_DATABASE } from "@/lib/appData"
 import FieldFormContent from "./components/FieldFormContent"
 
 interface CommitteeMember {
@@ -49,12 +48,9 @@ export default function FieldManagementPage() {
   const [selectedProject, setSelectedProject] = useState<any | null>(null)
   const [filterCardStatus, setFilterCardStatus] = useState<string | null>(null)
 
-  const [projectsList] = useState([
-    { id: "800-13059", name: "مشروع تأهيل المدرجات الزراعية - مقبنة", sector: "الزراعة", funder: "البنك الدولي", officer: "فهيم السامعي", status: "تمت التوعية الأساسية", date: "2024-02-10" },
-    { id: "800-13350", name: "تأهيل وترميم كرفانات درع - المعافر", sector: "الزراعة", funder: "البنك الدولي", officer: "فهيم السامعي", status: "لم تتم التوعية", date: "-" },
-    { id: "800-13359", name: "تحسين طريق حصبان - المسراخ", sector: "الطرق", funder: "البنك الدولي", officer: "فهيم السامعي", status: "لم تتم التوعية", date: "-" },
-    { id: "800-13361", name: "مدرسة الشهيد العلفي - المظفر", sector: "التعليم", funder: "الحكومة الألمانية", officer: "فهيم السامعي", status: "تمت التوعية الأساسية", date: "2024-01-20" }
-  ])
+  const [projectsList, setProjectsList] = useState<Array<{ id: string; name: string; sector: string; funder: string; officer: string; status: string; date: string }>>([])
+  const [projectsLoading, setProjectsLoading] = useState(true)
+  const [projectsError, setProjectsError] = useState("")
 
   const [awarenessExecuter, setAwarenessExecuter] = useState("فريق الشكاوى والامتثال")
   const [awarenessDate, setAwarenessDate] = useState("2026-10-30")
@@ -120,13 +116,37 @@ export default function FieldManagementPage() {
   const [receiverPhone, setReceiverPhone] = useState("")
   const [minutesBookNotes, setMinutesBookNotes] = useState("")
 
-  const filteredProjects = ALL_PROJECTS_DATABASE.filter(p => {
+  useEffect(() => {
+    let cancelled = false
+    setProjectsLoading(true)
+    setProjectsError("")
+    fetch("/api/reference-data?kind=projects", { cache: "no-store", credentials: "same-origin" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر جلب المشاريع المعتمدة.")
+        return result
+      })
+      .then(result => {
+        if (cancelled) return
+        const items = Array.isArray(result.items) ? result.items : []
+        setProjectsList(items.map((item: any) => ({
+          id: String(item.id || ""), name: String(item.name || ""),
+          sector: String(item.sector || ""), funder: String(item.funder || ""),
+          officer: String(item.officer || ""), status: "حالة التوعية غير متاحة بعد", date: "-",
+        })).filter((item: { id: string; name: string }) => item.id && item.name))
+      })
+      .catch(error => { if (!cancelled) setProjectsError(error instanceof Error ? error.message : "تعذر جلب المشاريع.") })
+      .finally(() => { if (!cancelled) setProjectsLoading(false) })
+    return () => { cancelled = true }
+  }, [])
+
+  const filteredProjects = projectsList.filter(p => {
     const matchNo = searchNo ? p.id.includes(searchNo) : true
     const matchName = searchName ? p.name.includes(searchName) : true
     return matchNo && matchName
   })
 
-  const handleSelectProject = (p: typeof ALL_PROJECTS_DATABASE[0]) => {
+  const handleSelectProject = (p: (typeof projectsList)[number]) => {
     setSelectedProject(p)
     setSearchNo(p.id)
     setSearchName(p.name)
@@ -313,12 +333,7 @@ export default function FieldManagementPage() {
     minutesBookNotes, setMinutesBookNotes, setCurrentView, handleFinalSave,
   }
 
-  const filteredProjectsList = projectsList.filter(p => {
-    if (filterCardStatus === "all") return true
-    if (filterCardStatus === "done") return p.status.includes("تمت")
-    if (filterCardStatus === "pending") return p.status.includes("لم تتم")
-    return true
-  })
+  const filteredProjectsList = projectsList
 
   return (
     <div className="max-w-6xl mx-auto p-4 space-y-4 dir-rtl text-right font-sans text-xs">
@@ -350,40 +365,12 @@ export default function FieldManagementPage() {
 
       {currentView === "dashboard" ? (
         <div className="space-y-4">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-            تنبيه: أرقام المؤشرات وقائمة المشاريع المعروضة في لوحة المتابعة بيانات تجريبية من التصميم، وليست إحصاءات مستخرجة من قاعدة البيانات.
+          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] text-blue-900">
+            تُعرض هنا المشاريع النشطة من سجل المشاريع المركزي. لم تُربط حالة التوعية والإحصاءات بعد، لذلك لا تُعرض أرقام تقديرية.
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <Card onClick={() => setFilterCardStatus("all")} className="border bg-blue-50/40 cursor-pointer hover:border-blue-500 transition-all shadow-sm">
-              <CardContent className="p-4 flex flex-col justify-between">
-                <span className="text-slate-600 font-bold">إجمالي المشاريع المسجلة</span>
-                <span className="text-2xl font-black text-blue-900 mt-2">508 مشروع</span>
-                <span className="text-[10px] text-blue-700 mt-1">انقر لعرض القائمة الكاملة</span>
-              </CardContent>
-            </Card>
-
-            <Card onClick={() => setFilterCardStatus("done")} className="border bg-emerald-50/40 cursor-pointer hover:border-emerald-500 transition-all shadow-sm">
-              <CardContent className="p-4 flex flex-col justify-between">
-                <span className="text-emerald-800 font-bold">مشاريع تمت توعيتها</span>
-                <span className="text-2xl font-black text-emerald-900 mt-2">245 مشروع</span>
-                <span className="text-[10px] text-emerald-700 mt-1">انقر لعرض المشاريع المنجزة</span>
-              </CardContent>
-            </Card>
-
-            <Card onClick={() => setFilterCardStatus("pending")} className="border bg-amber-50/40 cursor-pointer hover:border-amber-500 transition-all shadow-sm">
-              <CardContent className="p-4 flex flex-col justify-between">
-                <span className="text-amber-800 font-bold">مشاريع لم تتم توعيتها بعد</span>
-                <span className="text-2xl font-black text-amber-900 mt-2">263 مشروع</span>
-                <span className="text-[10px] text-amber-700 mt-1">انقر لعرض المشاريع غير المنجزة</span>
-              </CardContent>
-            </Card>
-          </div>
-
           <Card className="border bg-white shadow-sm">
             <CardHeader className="bg-slate-50 border-b py-3 flex flex-row justify-between items-center">
-              <CardTitle className="text-xs font-bold text-slate-900">
-                {filterCardStatus === "done" ? "قائمة المشاريع التي تمت توعيتها (245 مشروع)" : filterCardStatus === "pending" ? "قائمة المشاريع التي لم تتم توعيتها (263 مشروع)" : "جدول متابعة حالة التوعية للمشاريع وإدخال التقارير"}
-              </CardTitle>
+              <CardTitle className="text-xs font-bold text-slate-900">المشاريع النشطة من قاعدة البيانات المركزية</CardTitle>
               {filterCardStatus && (
                 <Button onClick={() => setFilterCardStatus(null)} size="sm" variant="ghost" className="text-xs text-blue-900 font-bold">
                   إلغاء الفلترة ✕
@@ -391,6 +378,9 @@ export default function FieldManagementPage() {
               )}
             </CardHeader>
             <CardContent className="p-4 overflow-x-auto">
+              {projectsLoading && <p className="p-3 text-slate-500">جارٍ تحميل المشاريع المعتمدة...</p>}
+              {projectsError && <p className="p-3 text-red-700">{projectsError}</p>}
+              {!projectsLoading && !projectsError && projectsList.length === 0 && <p className="p-3 text-slate-500">لا توجد مشاريع معتمدة متاحة لهذا الفرع حالياً.</p>}
               <table className="w-full text-right text-[11px]">
                 <thead className="bg-slate-100 border-b">
                   <tr>
@@ -407,9 +397,7 @@ export default function FieldManagementPage() {
                       <td className="p-2 border-l font-mono font-bold text-blue-900">{item.id}</td>
                       <td className="p-2 border-l">{item.name}</td>
                       <td className="p-2 border-l">
-                        <span className={`px-2 py-0.5 rounded font-bold ${item.status.includes("تمت") ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                          {item.status}
-                        </span>
+                        <span className="px-2 py-0.5 rounded font-bold bg-slate-100 text-slate-700">{item.status}</span>
                       </td>
                       <td className="p-2 border-l font-mono">{item.date}</td>
                       <td className="p-2 text-center space-x-2 space-x-reverse">
