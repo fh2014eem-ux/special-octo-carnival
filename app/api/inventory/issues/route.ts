@@ -33,8 +33,8 @@ export async function POST(request: Request) {
   const projectNumber = typeof payload.projectNumber === "string" ? payload.projectNumber.trim().slice(0, 100) : ""
   const quantity = typeof payload.quantity === "number" ? payload.quantity : Number(payload.quantity)
   const branch = canonicalBranch(isSystemAdministrator(user) && typeof payload.branch === "string" ? payload.branch.trim().slice(0, 100) : (user.branch || ""))
-  if (!Object.values(BRANCHES).some(item => item.key === branch) || !itemName || !unit || !recipient || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) {
-    return NextResponse.json({ error: "أدخل الفرع والصنف والوحدة والمستلم وكمية صحيحة موجبة." }, { status: 422 })
+  if (!Object.values(BRANCHES).some(item => item.key === branch) || !itemName || !unit || !recipient || !projectNumber || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) {
+    return NextResponse.json({ error: "أدخل الفرع والمشروع المعتمد والصنف والوحدة والمستلم وكمية صحيحة موجبة." }, { status: 422 })
   }
   if (!isSystemAdministrator(user) && !branchNames(user.branch || "").includes(branch)) {
     return NextResponse.json({ error: "لا يمكنك الصرف من فرع آخر." }, { status: 403 })
