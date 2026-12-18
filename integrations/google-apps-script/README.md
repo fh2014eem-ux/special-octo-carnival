@@ -23,7 +23,7 @@ This Apps Script integration reads the two approved Excel workbooks independentl
 
 - The original Drive workbooks are read-only from this script. A temporary converted Google Sheet is created for parsing and then moved to trash.
 - Locations and projects are separate import batches.
-- The API validates headers and required values before writing.
+- The API validates headers and required values before writing. Both the scheduled Drive script and manual upload UI run a dry-run validation first; the Drive script imports only after the validation request succeeds.
 - Each import transaction marks the prior reference rows inactive, upserts the new validated snapshot, and writes a `ChmReferenceImport` log record. The transaction is atomic: a failed batch does not deactivate the existing active snapshot.
 - Importing a new snapshot makes the new source authoritative for that reference type. Confirm the workbook is the intended complete snapshot before enabling scheduled synchronization.
 - The API accepts requests only from a signed-in system administrator or a request carrying the configured shared secret.
