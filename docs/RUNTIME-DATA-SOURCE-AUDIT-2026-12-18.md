@@ -128,7 +128,7 @@ The source revision passes CI build/static checks, but the application is **not 
 
 ## Legacy Store consumer inventory — updated 18 December 2026
 
-The workflow audit in run `50247168289` completed the Store scan successfully and reported **16 source references**. The same run then stopped at TypeScript check because the new alerts page contained an unused overly broad string type; that type issue was corrected in commit `86622b4897919e191d858415a6ccd9290e24b941`. The corrected commit's workflow result is pending.
+The workflow audit in run `50247349800` completed successfully on code revision `86622b4897919e191d858415a6ccd9290e24b941` and reported **16 remaining source references**. The earlier TypeScript issue in the alerts page was corrected before this successful run.
 
 | Source path | Store usage | Migration classification |
 |---|---|---|
@@ -143,6 +143,13 @@ The workflow audit in run `50247168289` completed the Store scan successfully an
 | `components/components/operations/processing-panel.tsx` | `updateOperation`, `responders` | Nested legacy panel; candidate for quarantine after route/import graph verification. |
 | `lib/store-context.tsx` | Provider and hook implementation | Operational collections now initialize empty; seed hydration and operational `localStorage` persistence have been removed. Legacy mutation methods still update only in-memory React state and must not be used as authoritative writes. |
 | `lib/store.ts`, `lib/store.tsx` | Re-export aliases | Remove only after all imports are migrated. |
+
+
+### Latest successful validation
+
+Run `50247349800` passed all steps on revision `86622b4897919e191d858415a6ccd9290e24b941`: locked dependency install, Prisma validation/client generation, disposable PostgreSQL schema preparation, static API authentication-guard verification, Store-consumer inventory, TypeScript, Next.js production build, and HTTP smoke checks. The HTTP checks confirmed the home page returns 200, protected complaint/reference APIs return 401 without a session, and public intake fails closed with 503 when no intake branch is configured.
+
+The subsequent commit `e976a43e13a62450d4022166aa2411512e94a265` only updates this audit document and does not change runtime code.
 
 ### Verified follow-up changes
 
