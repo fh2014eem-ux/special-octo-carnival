@@ -19,6 +19,16 @@ function countValue(value: unknown) {
   return Number.isInteger(number) && number >= 0 && number <= 1000000 ? number : 0
 }
 
+function projectDataText(data: unknown, keys: string[]) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return ""
+  const record = data as Record<string, unknown>
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === "string" && value.trim()) return value.trim()
+  }
+  return ""
+}
+
 export async function GET() {
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
@@ -103,7 +113,7 @@ export async function POST(request: Request) {
   }
 
   const configured = branchConfig(branch)
-  const allowedBranches = configured ? [configured.key, configured.name, ""] : [branch, ""]
+  const allowedBranches = configured ? [branch, configured.key, configured.name, ""] : [branch, ""]
   if (!isSystemAdministrator(user) && !allowedBranches.includes(project.branch)) {
     return NextResponse.json({ error: "المشروع المحدد لا يتبع نطاق فرعك." }, { status: 403 })
   }
@@ -164,7 +174,7 @@ export async function POST(request: Request) {
       data: {
         projectNumber: project.projectNumber,
         projectName: project.projectName,
-        sector: textValue((project.data as Record<string, unknown> | null)?.sector, 200),
+        sector: projectDataText(project.data, ["sector", "sectorMain", "القطاع", "القطاع الرئيسي"]).slice(0, 200),
         governorate: textValue(payload.governorate, 100),
         directorate: textValue(payload.directorate, 150),
         awarenessType: payload.awarenessMode === "تكرار" ? "التوعية المتكررة" : "التوعية الأساسية",
@@ -203,9 +213,6 @@ export async function POST(request: Request) {
         })
       }
       if (hasBox) {
-        const projectData = project.data && typeof project.data === "object" && !Array.isArray(project.data)
-          ? project.data as Record<string, unknown>
-          : {}
         const suppliedBoxNumber = textValue(payload.boxNumber, 100)
         await tx.fieldBox.create({
           data: {
@@ -222,9 +229,9 @@ export async function POST(request: Request) {
             sourceAwarenessId: created.id,
             sourceBoxIndex: 0,
             sourceBoxKey: `${requestKey}:0`,
-            projectSector: textValue(projectData.sector, 200),
-            projectUnit: textValue(projectData.unit, 200),
-            funder: textValue(projectData.funder, 200),
+            projectSector: projectDataText(project.data, ["sector", "sectorMain", "القطاع", "القطاع الرئيسي"]).slice(0, 200),
+            projectUnit: projectDataText(project.data, ["unit", "الوحدة", "الوحده"]).slice(0, 200),
+            funder: projectDataText(project.data, ["funder", "الممول"]).slice(0, 200),
           },
         })
         await tx.auditLog.create({
