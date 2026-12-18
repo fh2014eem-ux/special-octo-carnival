@@ -37,6 +37,7 @@ export async function GET() {
         id: true, projectNumber: true, projectName: true, governorate: true,
         directorate: true, awarenessType: true, activityDate: true,
         totalBeneficiaries: true, status: true, branch: true, createdAt: true,
+        attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
       },
     })
     return NextResponse.json({ items: records })
@@ -59,12 +60,31 @@ export async function POST(request: Request) {
   if (!branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
 
   let payload: Record<string, unknown>
+  let uploadedFiles: Array<{ fileName: string; mimeType: string; fileSize: number; fileContent: Buffer }> = []
   try {
-    const parsed: unknown = await request.json()
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid")
+    const formData = await request.formData()
+    const rawPayload = formData.get("payload")
+    if (typeof rawPayload !== "string") throw new Error("missing payload")
+    const parsed: unknown = JSON.parse(rawPayload)
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid payload")
     payload = parsed as Record<string, unknown>
+    const files = formData.getAll("attachments").filter((entry): entry is File => entry instanceof File && entry.size > 0)
+    if (files.length > 8) return NextResponse.json({ error: "الحد الأقصى للمرفقات هو 8 ملفات." }, { status: 413 })
+    let totalBytes = 0
+    for (const file of files) {
+      if (file.size > 8 * 1024 * 1024) return NextResponse.json({ error: "حجم الملف الواحد يجب ألا يتجاوز 8 ميجابايت." }, { status: 413 })
+      totalBytes += file.size
+      if (totalBytes > 25 * 1024 * 1024) return NextResponse.json({ error: "إجمالي أحجام المرفقات يجب ألا يتجاوز 25 ميجابايت." }, { status: 413 })
+      const bytes = Buffer.from(await file.arrayBuffer())
+      const isPdf = file.type === "application/pdf" && bytes.subarray(0, 5).toString("ascii") === "%PDF-"
+      const isJpeg = file.type === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+      const isPng = file.type === "image/png" && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      if (!isPdf && !isJpeg && !isPng) return NextResponse.json({ error: "نوع ملف غير مدعوم أو لا يطابق محتوى الملف. المسموح: PDF وJPG وPNG." }, { status: 415 })
+      const fileName = file.name.replace(/[\\/\r\n\0]/g, "_").slice(0, 180) || "attachment"
+      uploadedFiles.push({ fileName, mimeType: isPdf ? "application/pdf" : isJpeg ? "image/jpeg" : "image/png", fileSize: bytes.length, fileContent: bytes })
+    }
   } catch {
-    return NextResponse.json({ error: "بيانات التقرير غير مكتملة أو بصيغة غير صحيحة." }, { status: 400 })
+    return NextResponse.json({ error: "بيانات التقرير أو المرفقات غير مكتملة أو بصيغة غير صحيحة." }, { status: 400 })
   }
 
   const projectNumber = textValue(payload.searchNo, 100)
@@ -159,7 +179,7 @@ export async function POST(request: Request) {
         directBeneficiaries: direct,
         indirectBeneficiaries: indirect,
         description: textValue(payload.awarenessDescription, 10000),
-        attachments: null,
+        attachments: uploadedFiles.length ? uploadedFiles.map(file => file.fileName).join(", ") : null,
         status: "مسجل",
         branch,
         details: details as never,
@@ -169,6 +189,17 @@ export async function POST(request: Request) {
       },
         select: { id: true, projectNumber: true, projectName: true, status: true, createdAt: true },
       })
+      if (uploadedFiles.length) {
+        await tx.fieldAwarenessAttachment.createMany({
+          data: uploadedFiles.map(file => ({
+            fieldAwarenessId: created.id,
+            fileName: file.fileName,
+            mimeType: file.mimeType,
+            fileSize: file.fileSize,
+            fileContent: file.fileContent,
+          })),
+        })
+      }
       if (hasBox) {
         const projectData = project.data && typeof project.data === "object" && !Array.isArray(project.data)
           ? project.data as Record<string, unknown>
