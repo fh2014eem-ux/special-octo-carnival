@@ -23,6 +23,8 @@ export interface Complaint {
   complainant?: string
   contact?: string
   location?: string | null
+  branch?: string
+  sensitivity?: string | null
   assignedToId?: string | null
   assignedTo?: { id: string; name: string } | null
   assignee?: string
