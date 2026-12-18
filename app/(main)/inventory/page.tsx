@@ -48,7 +48,19 @@ export default function InventoryPage() {
 
   useEffect(() => { void refresh() }, [refresh])
 
-  async function decideRequest(id: string, decision: "APPROVE" | "REJECT") {\n    try {\n      const response = await fetch(`/api/inventory/requests/${id}/decision`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision }) })\n      const result = await response.json()\n      if (!response.ok) throw new Error(result.error || "تعذرت معالجة الطلب.")\n      toast.success(result.message || "تم تحديث حالة الطلب.")\n      await refresh()\n    } catch (error) {\n      toast.error(error instanceof Error ? error.message : "تعذرت معالجة الطلب.")\n    }\n  }\n\n  async function createRequest() {
+  async function decideRequest(id: string, decision: "APPROVE" | "REJECT") {
+    try {
+      const response = await fetch(`/api/inventory/requests/${id}/decision`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || "تعذرت معالجة الطلب.")
+      toast.success(result.message || "تم تحديث حالة الطلب.")
+      await refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذرت معالجة الطلب.")
+    }
+  }
+
+  async function createRequest() {
     const parsedQuantity = Number(quantity)
     if (!itemName.trim() || !unit.trim() || !purpose.trim() || !Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1) {
       toast.error("أدخل الصنف والوحدة والغرض وكمية صحيحة أكبر من صفر.")
