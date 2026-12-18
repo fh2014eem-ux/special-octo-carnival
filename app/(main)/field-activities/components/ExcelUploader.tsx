@@ -49,12 +49,12 @@ export default function ExcelUploader({ onDataUpdated }: { onDataUpdated?: (data
     <Card className="border border-blue-200 bg-blue-50/30 shadow-sm mb-6">
       <CardHeader className="py-3 bg-blue-100/50 border-b border-blue-200">
         <CardTitle className="text-sm font-bold text-blue-950 flex items-center gap-2">
-          📊 تحديث قاعدة بيانات النظام عبر رفع ملف الأكسل (Excel Upload)
+          📊 فحص ملفات Excel المرجعية قبل الاستيراد
         </CardTitle>
       </CardHeader>
       <CardContent className="p-4 space-y-3 text-xs">
         <p className="text-slate-600">
-          يمكنك تحديث بيانات المشاريع (الـ 508 مشاريع)، المواقع، أو التصنيفات فورياً عن طريق اختيار نوع الملف ورفعه هنا:
+          اختر نوع الملف المرجعي وارفعه لفحص بنيته وقراءة صفوفه. هذه الخطوة للمعاينة فقط ولا تغيّر بيانات قاعدة التشغيل.
         </p>
 
         <div className="flex flex-col sm:flex-row items-center gap-3">
