@@ -6,9 +6,13 @@ import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-g
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
+function branchConfig(branch: string) {
+  return BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
+}
+
 function branchNames(branch: string) {
-  const configured = BRANCHES[branch as keyof typeof BRANCHES]
-  return configured ? [branch, configured.name] : [branch]
+  const configured = branchConfig(branch)
+  return configured ? [configured.key, configured.name] : [branch]
 }
 
 export async function GET(request: Request) {
@@ -24,6 +28,16 @@ export async function GET(request: Request) {
   const names = branchNames(branch)
 
   try {
+    if (kind === "branch-context") {
+      const governorates = isSystemAdministrator(user)
+        ? Array.from(new Set(Object.values(BRANCHES).flatMap(item => item.key === "General" ? [] : item.provinces)))
+        : (branchConfig(branch)?.provinces || [])
+      if (!governorates.length) {
+        return NextResponse.json({ error: "تعذر تحديد المحافظات المصرح بها لهذا الفرع." }, { status: 403 })
+      }
+      return NextResponse.json({ governorates, defaultGovernorate: governorates.length === 1 ? governorates[0] : "" })
+    }
+
     if (kind === "locations") {
       const governorate = (params.get("governorate") || "").trim()
       const directorate = (params.get("directorate") || "").trim()
