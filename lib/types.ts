@@ -10,6 +10,13 @@ export type ComplaintChannel = "BOX" | "PHONE" | "WEB" | "FIELD" | "ONLINE" | "I
 export interface Complaint {
   id: string
   referenceNo: string
+  type?: string
+  operationNature?: string
+  parentOperationNumber?: string
+  projectNumber?: string | null
+  projectName?: string | null
+  responseMessage?: string | null
+  responseChannels?: string | null
   title: string
   description: string
   category: ComplaintCategory
