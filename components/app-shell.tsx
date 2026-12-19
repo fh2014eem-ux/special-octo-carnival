@@ -33,9 +33,12 @@ import { ShieldCheck, Menu, LogOut, UserCog, ClipboardList, FilePlus2 } from "lu
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
-  const { isAdmin } = useAuth()
+  const { isAdmin, currentUser } = useAuth()
 
-  const items = NAV_ITEMS.filter((i) => !i.adminOnly || isAdmin).filter((i) => i.href !== "/operations/new" && i.href !== "/operations")
+  const items = NAV_ITEMS
+    .filter((i) => !i.adminOnly || isAdmin)
+    .filter((i) => !i.managerOnly || isAdmin || currentUser?.role === "مسؤول شكاوى وامتثال")
+    .filter((i) => i.href !== "/operations/new" && i.href !== "/operations")
   const operationsActive = pathname.startsWith("/operations")
 
   return (
