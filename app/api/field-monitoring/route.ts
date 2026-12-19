@@ -15,6 +15,11 @@ function value(input: unknown, max = 5000) {
   return typeof input === "string" ? input.trim().slice(0, max) : ""
 }
 
+const ALLOWED_ATTACHMENT_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"])
+const MAX_ATTACHMENT_SIZE = 8 * 1024 * 1024
+const MAX_TOTAL_ATTACHMENT_SIZE = 20 * 1024 * 1024
+const MAX_ATTACHMENTS = 5
+
 export async function GET() {
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
@@ -27,7 +32,8 @@ export async function GET() {
       take: 500,
       select: {
         id: true, projectNumber: true, projectName: true, visitStartDate: true,
-        visitEndDate: true, location: true, team: true, goal: true, result: true, createdAt: true,\n        attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
+        visitEndDate: true, location: true, team: true, goal: true, result: true, createdAt: true,
+        attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
       },
     })
     return NextResponse.json({ items: records })
@@ -49,12 +55,30 @@ export async function POST(request: Request) {
   if (!branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
 
   let payload: Record<string, unknown>
+  let attachments: File[] = []
   try {
-    const parsed: unknown = await request.json()
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid")
-    payload = parsed as Record<string, unknown>
+    if ((request.headers.get("content-type") || "").includes("multipart/form-data")) {
+      const form = await request.formData()
+      const rawPayload = form.get("payload")
+      if (typeof rawPayload !== "string") throw new Error("missing payload")
+      const parsed: unknown = JSON.parse(rawPayload)
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid payload")
+      payload = parsed as Record<string, unknown>
+      attachments = form.getAll("attachments").filter((item): item is File => item instanceof File && item.size > 0)
+    } else {
+      const parsed: unknown = await request.json()
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid")
+      payload = parsed as Record<string, unknown>
+    }
   } catch {
-    return NextResponse.json({ error: "بيانات التقرير غير صحيحة." }, { status: 400 })
+    return NextResponse.json({ error: "بيانات التقرير أو المرفقات غير صحيحة." }, { status: 400 })
+  }
+
+  const totalAttachmentSize = attachments.reduce((sum, file) => sum + file.size, 0)
+  if (attachments.length > MAX_ATTACHMENTS ||
+      attachments.some(file => file.size > MAX_ATTACHMENT_SIZE || !ALLOWED_ATTACHMENT_TYPES.has(file.type)) ||
+      totalAttachmentSize > MAX_TOTAL_ATTACHMENT_SIZE) {
+    return NextResponse.json({ error: "يسمح بخمسة مرفقات كحد أقصى من PDF أو JPG أو PNG، بحد 8 ميجابايت للملف و20 ميجابايت إجمالاً." }, { status: 422 })
   }
 
   const projectNumber = value(payload.projectNumber, 100)
@@ -105,17 +129,35 @@ export async function POST(request: Request) {
           visitEndDate: true, location: true, team: true, goal: true, result: true, createdAt: true,
         },
       })
+      const savedAttachments = []
+      for (const file of attachments) {
+        savedAttachments.push(await tx.fieldMonitoringAttachment.create({
+          data: {
+            visitId: created.id,
+            fileName: file.name.slice(0, 255),
+            mimeType: file.type,
+            fileSize: file.size,
+            fileContent: Buffer.from(await file.arrayBuffer()),
+          },
+          select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true },
+        }))
+      }
       await tx.auditLog.create({
         data: {
           operationId: created.id,
           action: "FIELD_MONITORING_VISIT_CREATED",
           performedBy: user.id,
-          details: JSON.stringify({ projectNumber: created.projectNumber, visitStartDate: visitStartDate.toISOString(), visitEndDate: visitEndDate.toISOString(), attachmentCount: savedAttachments.length }),
+          details: JSON.stringify({
+            projectNumber: created.projectNumber,
+            visitStartDate: visitStartDate.toISOString(),
+            visitEndDate: visitEndDate.toISOString(),
+            attachmentCount: savedAttachments.length,
+          }),
         },
       })
-      return created
+      return { ...created, attachments: savedAttachments }
     })
-    return NextResponse.json({ message: "تم حفظ تقرير المتابعة مركزياً.", item: record }, { status: 201 })
+    return NextResponse.json({ message: "تم حفظ تقرير المتابعة ومرفقاته مركزياً.", item: record }, { status: 201 })
   } catch (error) {
     console.error("Field monitoring create failed", error)
     return NextResponse.json({ error: "تعذر حفظ تقرير المتابعة في قاعدة البيانات." }, { status: 500 })
