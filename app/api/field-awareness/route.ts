@@ -48,6 +48,7 @@ export async function GET() {
         directorate: true, awarenessType: true, activityDate: true,
         totalBeneficiaries: true, status: true, branch: true, createdAt: true,
         files: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
+        boxes: { select: { id: true, boxNumber: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, status: true, boxCount: true }, orderBy: { sourceBoxIndex: "asc" } },
       },
     })
     return NextResponse.json({ items: records })
