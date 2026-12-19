@@ -156,8 +156,9 @@ export async function POST(request: Request) {
       const distributed = Object.values(accepted).reduce((sum, value) => sum + value, 0)
       if (!boxNumber || ![openingDate, expectedDate, minutesDate, deliveryDate, entryDate].every(validDate) ||
           [totalOperations, rejected, ...Object.values(accepted)].some(value => value < 0) ||
-          distributed !== totalOperations || !text(payload.openingCommittee, 1000)) {
-        return NextResponse.json({ error: "تحقق من الصندوق والتواريخ وأعداد العمليات ومجموع المقبول واسم لجنة الفتح." }, { status: 422 })
+          distributed !== totalOperations || !text(payload.openingCommittee, 1000) ||
+          attachments.length === 0 || (rejected > 0 && !text(payload.rejectionReason, 2000))) {
+        return NextResponse.json({ error: "يلزم استكمال الصندوق والتواريخ واللجنة والأعداد، وإرفاق ملف واحد على الأقل، وذكر سبب الرفض عند وجود وثائق مرفوضة." }, { status: 422 })
       }
       const box = await prisma.fieldBox.findFirst({
         where: { boxNumber, ...(isSystemAdministrator(user) ? {} : { branch: { in: branchNames(branch) } }) },
@@ -176,7 +177,8 @@ export async function POST(request: Request) {
             totalOperations, complaintsCount: accepted.complaints, reportsCount: accepted.reports,
             requestsCount: accepted.requests, proposalsCount: accepted.proposals, inquiriesCount: accepted.inquiries,
             praisesCount: accepted.praises, acceptedAttachments: totalOperations,
-            rejectedAttachments: rejected, rejectionReasons: text(payload.rejectionReason, 2000) || null,
+            rejectedAttachments: rejected, totalDocuments: totalOperations + rejected,
+            rejectionReasons: text(payload.rejectionReason, 2000) || null,
             delayStatus: delayStatus(expectedDate, openingDate),
           },
         })
