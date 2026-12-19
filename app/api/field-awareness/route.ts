@@ -161,7 +161,7 @@ export async function POST(request: Request) {
   if (hasBox && (normalizedBoxes.length < 1 || rawBoxes.length > 100)) {
     return NextResponse.json({ error: "أضف بيانات صندوق واحد على الأقل، وبحد أقصى 100 صندوق في التقرير." }, { status: 422 })
   }
-  if (hasBox && normalizedBoxes.some(box => !box.location || !/^\\d{4}-\\d{2}-\\d{2}$/.test(box.installDate))) {
+  if (hasBox && normalizedBoxes.some(box => !box.location || !/^\d{4}-\d{2}-\d{2}$/.test(box.installDate))) {
     return NextResponse.json({ error: "يجب تحديد موقع وتاريخ تعليق صحيح لكل صندوق." }, { status: 422 })
   }
   const suppliedNumbers = normalizedBoxes.map(box => box.boxNumber.toLocaleLowerCase()).filter(Boolean)
