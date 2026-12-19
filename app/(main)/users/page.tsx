@@ -26,6 +26,13 @@ export default function UsersManagementPage() {
   const [savingId, setSavingId] = useState("")
   const [actionError, setActionError] = useState("")
   const [drafts, setDrafts] = useState<Record<string, { role: string; branch: string }>>({})
+  const [showCreateForm, setShowCreateForm] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState("")
+  const [createDraft, setCreateDraft] = useState({
+    name: "", username: "", email: "", password: "",
+    role: "مدخل بيانات", branch: "الإدارة العامة",
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -100,6 +107,31 @@ export default function UsersManagementPage() {
     }
   }
 
+
+  async function createAccount() {
+    setCreating(true)
+    setCreateError("")
+    try {
+      const response = await fetch("/api/users", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(createDraft),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "تعذر إنشاء الحساب.")
+      const saved = payload.user as ManagedUser
+      setUsers(current => [...current, saved].sort((a, b) => a.name.localeCompare(b.name, "ar")))
+      setDrafts(current => ({ ...current, [saved.id]: { role: saved.role, branch: saved.branch } }))
+      setCreateDraft({ name: "", username: "", email: "", password: "", role: "مدخل بيانات", branch: "الإدارة العامة" })
+      setShowCreateForm(false)
+    } catch (cause) {
+      setCreateError(cause instanceof Error ? cause.message : "حدث خطأ أثناء إنشاء الحساب.")
+    } finally {
+      setCreating(false)
+    }
+  }
+
   const filteredUsers = useMemo(() => {
     const term = search.trim().toLocaleLowerCase()
     if (!term) return users
@@ -120,6 +152,14 @@ export default function UsersManagementPage() {
             تعرض هذه القائمة الحسابات الفعلية من الخادم، مع مراعاة نطاق الفرع وصلاحية مدير النظام.
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        {(canManageUsers || canManageBranchUsers) && (
+          <button
+            type="button"
+            onClick={() => { setShowCreateForm(value => !value); setCreateError("") }}
+            className="rounded-lg bg-blue-900 px-4 py-2 text-xs font-bold text-white hover:bg-blue-800"
+          >{showCreateForm ? "إغلاق نموذج الإنشاء" : "إنشاء حساب مستخدم"}</button>
+        )}
         <button
           type="button"
           onClick={() => setReloadKey((value) => value + 1)}
@@ -128,7 +168,63 @@ export default function UsersManagementPage() {
         >
           {loading ? "جارٍ التحديث..." : "تحديث القائمة"}
         </button>
+        </div>
       </div>
+
+      {showCreateForm && (canManageUsers || canManageBranchUsers) && (
+        <Card>
+          <CardHeader className="border-b bg-blue-50 py-3">
+            <CardTitle className="text-sm font-bold">إنشاء حساب مستخدم جديد</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 p-4 text-xs">
+            <p className="leading-6 text-gray-600">
+              سيتم إنشاء الحساب في قاعدة البيانات مع كلمة مرور مجزأة عبر خدمة المصادقة، وتسجيل العملية في سجل التدقيق. لا يُسمح بالتسجيل الذاتي.
+            </p>
+            {createError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-700">{createError}</p>}
+            <form onSubmit={event => { event.preventDefault(); void createAccount() }} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="font-semibold">الاسم الكامل
+                <input required minLength={3} maxLength={160} value={createDraft.name} onChange={event => setCreateDraft(current => ({ ...current, name: event.target.value }))} className="mt-1 w-full rounded-lg border px-3 py-2 font-normal" />
+              </label>
+              <label className="font-semibold">اسم المستخدم
+                <input required minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}" autoComplete="off" value={createDraft.username} onChange={event => setCreateDraft(current => ({ ...current, username: event.target.value.toLowerCase() }))} className="mt-1 w-full rounded-lg border px-3 py-2 text-left font-normal" dir="ltr" />
+                <span className="mt-1 block text-[10px] font-normal text-gray-500">3–32 حرفاً إنجليزياً أو رقماً، مع السماح بالنقطة والشرطة.</span>
+              </label>
+              <label className="font-semibold">البريد الإلكتروني
+                <input required type="email" maxLength={254} autoComplete="off" value={createDraft.email} onChange={event => setCreateDraft(current => ({ ...current, email: event.target.value }))} className="mt-1 w-full rounded-lg border px-3 py-2 text-left font-normal" dir="ltr" />
+              </label>
+              <label className="font-semibold">كلمة المرور الأولية
+                <input required type="password" minLength={12} maxLength={128} autoComplete="new-password" value={createDraft.password} onChange={event => setCreateDraft(current => ({ ...current, password: event.target.value }))} className="mt-1 w-full rounded-lg border px-3 py-2 text-left font-normal" dir="ltr" />
+                <span className="mt-1 block text-[10px] font-normal text-gray-500">12 حرفاً على الأقل. سلّمها للمستخدم عبر قناة آمنة.</span>
+              </label>
+              {canManageUsers ? (
+                <>
+                  <label className="font-semibold">الدور والصلاحية
+                    <select value={createDraft.role} onChange={event => setCreateDraft(current => ({ ...current, role: event.target.value }))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 font-normal">
+                      <option value="مدخل بيانات">مدخل بيانات</option>
+                      <option value="مسؤول شكاوى وامتثال">مسؤول شكاوى وامتثال</option>
+                      <option value="إدارة عامة">إدارة عامة</option>
+                      <option value="مدير النظام">مدير النظام</option>
+                    </select>
+                  </label>
+                  <label className="font-semibold">الفرع
+                    <select value={createDraft.branch} onChange={event => setCreateDraft(current => ({ ...current, branch: event.target.value }))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 font-normal">
+                      {["الإدارة العامة", "فرع تعز", "فرع عدن", "فرع المكلا", "مكتب مأرب", "فرع صنعاء", "فرع عمران", "فرع حجة", "فرع الحديدة", "فرع إب"].map(branch => <option key={branch} value={branch}>{branch}</option>)}
+                    </select>
+                  </label>
+                </>
+              ) : (
+                <div className="rounded-lg border bg-gray-50 p-3 leading-6 text-gray-700 md:col-span-2">
+                  الدور: <strong>مدخل بيانات</strong> — الفرع: <strong>فرع حسابك الحالي</strong>. لا يمكن لمسؤول الشكاوى إنشاء حساب بصلاحيات إدارية أو لفرع آخر.
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2 md:col-span-2">
+                <button type="submit" disabled={creating} className="rounded-lg bg-blue-900 px-5 py-2 font-bold text-white disabled:opacity-50">{creating ? "جارٍ إنشاء الحساب..." : "إنشاء الحساب وحفظه"}</button>
+                <button type="button" disabled={creating} onClick={() => setShowCreateForm(false)} className="rounded-lg border px-5 py-2 font-bold text-gray-700 disabled:opacity-50">إلغاء</button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader className="border-b bg-gray-50 py-3">
