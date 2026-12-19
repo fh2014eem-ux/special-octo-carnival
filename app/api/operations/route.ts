@@ -229,8 +229,8 @@ export async function POST(request: Request) {
     submittedAt: new Date().toISOString(),
     entryType: payload.entryType === "GROUP" ? "جماعي" : "فردي",
     batchId: textValue(payload.batchId, 100) || null,
-    projectFunder: (() => { const data = projectData; return data.funder || data.donor || data.funderName || "" })(),
-    projectSector: (() => { const data = projectData; return data.sector || data.mainSector || data.sectorName || "" })(),
+    projectFunder: String(projectData.funder || projectData.donor || projectData.funderName || projectData["الممول"] || ""),
+    projectSector: String(projectData.sector || projectData.sectorMain || projectData.mainSector || projectData.sectorName || projectData["القطاع"] || projectData["القطاع الرئيسي"] || ""),
     savedAt: new Date().toISOString(),
   }
 
