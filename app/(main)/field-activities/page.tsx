@@ -67,6 +67,7 @@ export default function FieldManagementPage() {
     activityDate: string
     awarenessType: string
     attachments: Array<{ id: string; fileName: string; mimeType: string; fileSize: number }>
+    boxes: Array<{ id: string; boxNumber: string; installLocation: string; installDate: string; status: string }>
   }>>([])
 
   const [awarenessExecuter, setAwarenessExecuter] = useState("")
@@ -169,6 +170,11 @@ export default function FieldManagementPage() {
           attachments: Array.isArray(item.files) ? item.files.map((file: any) => ({
             id: String(file.id || ""), fileName: String(file.fileName || ""),
             mimeType: String(file.mimeType || ""), fileSize: Number(file.fileSize || 0),
+          })) : [],
+          boxes: Array.isArray(item.boxes) ? item.boxes.map((box: any) => ({
+            id: String(box.id || ""), boxNumber: String(box.boxNumber || ""),
+            installLocation: String(box.installLocation || ""), installDate: String(box.installDate || ""),
+            status: String(box.status || ""),
           })) : [],
         })))
       })
@@ -373,7 +379,7 @@ export default function FieldManagementPage() {
     hasCommunityCommittee, committeeNoReason, isCommitteeTrained, committeeNotTrainedReason,
     committeeTrainer, committeeType, trainingDate, trainingPlace, trainingDescription, presentMembers,
     absentMembers, projectTeam, hasBox, noBoxReason, boxCount, boxNumber, boxHangDate, boxLocation,
-    boxChoiceReason, boxChooserName, hasBoard, noBoardReason, boardCount, boardLocation, boardReason,
+    boxChoiceReason, boxChooserName, boxes, hasBoard, noBoardReason, boardCount, boardLocation, boardReason,
     hasMinutesBook, noMinutesBookReason, receiverName, receiverRole, receiverPhone, minutesBookNotes,
   ])
 
@@ -499,6 +505,12 @@ export default function FieldManagementPage() {
                     <div className="font-bold text-slate-800">{report.projectNumber} — {report.projectName || "المشروع"}</div>
                     <div className="text-slate-500">{report.activityDate} · {report.awarenessType}</div>
                   </div>
+                  {report.boxes.length > 0 && (
+                    <div className="rounded-lg bg-blue-50 p-2 text-[11px]">
+                      <div className="mb-1 font-bold text-blue-900">الصناديق المرتبطة بالتقرير ({report.boxes.length})</div>
+                      {report.boxes.map(box => <div key={box.id} className="border-t border-blue-100 py-1">{box.boxNumber} — {box.installLocation} — {box.installDate} — {box.status}</div>)}
+                    </div>
+                  )}
                   {report.attachments.length > 0 ? (
                     <ul className="space-y-1">
                       {report.attachments.map(file => (
