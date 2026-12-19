@@ -134,7 +134,7 @@ export default function OperationsPage() {
       toast.error("لا توجد سجلات فعلية مطابقة للتصدير.")
       return
     }
-    const headers = ["رقم العملية", "نوع العملية", "نوع الإدخال", "رقم الدفعة", "طبيعة العملية", "رقم العملية الرئيس", "رقم المشروع", "اسم المشروع", "الحالة", "حالة مراجعة الفرع", "مقدم الطلب", "الهاتف", "الموقع", "الموضوع", "القناة", "الفرع", "تاريخ التسجيل"]
+    const headers = ["رقم العملية", "نوع العملية", "نوع الإدخال", "رقم الدفعة", "طبيعة العملية", "رقم العملية الرئيس", "رقم المشروع", "اسم المشروع", "الممول", "القطاع", "مدخل البيانات", "الحالة", "حالة مراجعة الفرع", "مقدم الطلب", "الهاتف", "الموقع", "الموضوع", "القناة", "الفرع", "تاريخ التسجيل"]
     const rows = filteredComplaints.map((item) => [
       item.referenceNo,
       categoryLabels[item.type || item.category] ?? item.type ?? item.category,
@@ -144,6 +144,9 @@ export default function OperationsPage() {
       item.parentOperationNumber || "",
       item.projectNumber || "",
       item.projectName || "",
+      item.projectFunder || "",
+      item.projectSector || "",
+      item.createdByName || "",
       statusLabels[item.status] ?? item.status,
       ({ PENDING_BRANCH_REVIEW: "بانتظار مراجعة الفرع", APPROVED: "معتمدة", RETURNED_TO_ENTRY: "معادة للتصحيح", RETURNED_TO_BRANCH: "معادة للفرع" } as Record<string, string>)[item.workflowStatus || "APPROVED"] || "",
       item.citizenName ?? "",
@@ -191,7 +194,7 @@ export default function OperationsPage() {
             </div>
           </details>
           <Button onClick={handleExportFilteredExcel} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
-            تنزيل السجلات الظاهرة CSV
+            تنزيل السجلات الظاهرة Excel
           </Button>
           <Button onClick={() => void loadComplaints()} variant="outline" disabled={loading}>
             تحديث القائمة
