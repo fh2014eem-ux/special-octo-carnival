@@ -72,7 +72,8 @@ export async function PATCH(
 
   const details = parseDetails(existing.additionalData)
   const currentStatus = typeof details.workflowStatus === "string" ? details.workflowStatus : "APPROVED"
-  if (action !== "RETURN_TO_BRANCH" && currentStatus !== "PENDING_BRANCH_REVIEW") {
+  const branchReviewableStatuses = ["PENDING_BRANCH_REVIEW", "RETURNED_TO_BRANCH"]
+  if (action !== "RETURN_TO_BRANCH" && !branchReviewableStatuses.includes(currentStatus)) {
     return NextResponse.json({ error: "هذه العملية ليست بانتظار مراجعة الفرع." }, { status: 409 })
   }
   if (action === "RETURN_TO_BRANCH" && currentStatus === "RETURNED_TO_BRANCH") {
@@ -80,8 +81,17 @@ export async function PATCH(
   }
 
   const now = new Date().toISOString()
+  const reviewHistory = Array.isArray(details.reviewHistory) ? details.reviewHistory : []
   const nextDetails = {
     ...details,
+    reviewHistory: [...reviewHistory, {
+      action,
+      reason: reason || "",
+      performedBy: user.id,
+      performedByName: user.name,
+      performedAt: now,
+      previousStatus: currentStatus,
+    }].slice(-50),
     workflowStatus:
       action === "APPROVE"
         ? "APPROVED"
