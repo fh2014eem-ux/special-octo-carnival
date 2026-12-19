@@ -6,7 +6,12 @@ import {
   isSystemAdministrator,
 } from "@/lib/server/auth-guard"
 import { prisma } from "@/lib/prisma"
-import { BRANCH_NAMES, ROLES } from "@/lib/data/constants"
+import {
+  BRANCH_NAMES,
+  COMPLAINTS_MANAGER_ROLE,
+  DATA_ENTRY_ROLE,
+  ROLES,
+} from "@/lib/data/constants"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -35,15 +40,20 @@ export async function GET() {
 
   return NextResponse.json({
     users,
-    permissions: { canManageUsers: isSystemAdministrator(user) },
+    permissions: {
+      canManageUsers: isSystemAdministrator(user),
+      canManageBranchUsers: user.role === COMPLAINTS_MANAGER_ROLE && Boolean(user.branch),
+    },
   })
 }
 
 export async function PATCH(request: Request) {
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
-  if (!isSystemAdministrator(user)) {
-    return NextResponse.json({ error: "إدارة حسابات المستخدمين متاحة لمدير النظام فقط." }, { status: 403 })
+  const systemAdmin = isSystemAdministrator(user)
+  const branchManager = user.role === COMPLAINTS_MANAGER_ROLE && Boolean(user.branch)
+  if (!systemAdmin && !branchManager) {
+    return NextResponse.json({ error: "لا تملك صلاحية إدارة حسابات المستخدمين." }, { status: 403 })
   }
   if (!usingDatabase) {
     return NextResponse.json({ error: "إدارة المستخدمين تتطلب قاعدة PostgreSQL فعلية." }, { status: 503 })
@@ -67,6 +77,9 @@ export async function PATCH(request: Request) {
   }
 
   const data: { active?: boolean; role?: string; branch?: string } = {}
+  if (!systemAdmin && (("role" in input) || ("branch" in input) || !("active" in input))) {
+    return NextResponse.json({ error: "مسؤول الشكاوى يستطيع إيقاف أو إعادة تفعيل مدخلي البيانات في فرعه فقط." }, { status: 403 })
+  }
   if ("active" in input) {
     if (typeof input.active !== "boolean") {
       return NextResponse.json({ error: "قيمة حالة الحساب غير صالحة." }, { status: 400 })
@@ -95,6 +108,9 @@ export async function PATCH(request: Request) {
       select: { id: true, name: true, username: true, role: true, branch: true, active: true },
     })
     if (!target) return NextResponse.json({ error: "الحساب المطلوب غير موجود." }, { status: 404 })
+    if (!systemAdmin && (target.branch !== user.branch || target.role !== DATA_ENTRY_ROLE)) {
+      return NextResponse.json({ error: "يمكن لمسؤول الفرع إدارة حسابات مدخلي البيانات المرتبطين بفرعه فقط." }, { status: 403 })
+    }
 
     const removesActiveSystemAdmin =
       target.active &&
