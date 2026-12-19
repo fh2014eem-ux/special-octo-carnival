@@ -35,10 +35,51 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
   const { isAdmin } = useAuth()
 
-  const items = NAV_ITEMS.filter((i) => !i.adminOnly || isAdmin)
+  const items = NAV_ITEMS.filter((i) => !i.adminOnly || isAdmin).filter((i) => i.href !== "/operations/new" && i.href !== "/operations")
+  const operationsActive = pathname.startsWith("/operations")
 
   return (
     <nav className="flex flex-col gap-1 px-3">
+      <div className="space-y-1">
+        <Link
+          href="/operations"
+          className={cn(
+            "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
+            operationsActive
+              ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
+              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+          )}
+        >
+          <ClipboardList className="size-[1.15rem] shrink-0" />
+          <span>إدارة العمليات</span>
+        </Link>
+        <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
+          <Link
+            href="/operations/new"
+            onClick={onNavigate}
+            className={cn(
+              "rounded-md px-3 py-2 text-xs transition-colors",
+              pathname === "/operations/new"
+                ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+                : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            )}
+          >
+            <FilePlus2 className="ml-2 inline size-4" /> إدخال عملية
+          </Link>
+          <Link
+            href="/operations"
+            onClick={onNavigate}
+            className={cn(
+              "rounded-md px-3 py-2 text-xs transition-colors",
+              pathname === "/operations"
+                ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+                : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            )}
+          >
+            <ClipboardList className="ml-2 inline size-4" /> سجل العمليات
+          </Link>
+        </div>
+      </div>
       {items.map((item) => {
         const active =
           item.href === "/"
