@@ -26,7 +26,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: pnpm
 
       - name: Prepare local-only validation environment
@@ -46,7 +46,7 @@ jobs:
         shell: pwsh
         run: |
           $archive = Join-Path $env:RUNNER_TEMP "CHM-SFD-Windows.zip"
-          git archive --format=zip --prefix=CHM-SFD/ HEAD -o $archive
+          git archive --format=zip --prefix=CHM-SFD/ HEAD -- . ':!source-extracted' ':!**/*.zip' ':!*.zip' -o $archive
           if (-not (Test-Path $archive)) {
             throw "Windows source package was not created."
           }
