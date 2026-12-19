@@ -19,6 +19,7 @@ export interface NavItem {
   label: string
   icon: LucideIcon
   adminOnly?: boolean
+  managerOnly?: boolean
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -32,6 +33,6 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/monitoring", label: "إدارة المتابعة والتقييم", icon: ListChecks },
   { href: "/inventory", label: "إدارة المخزون والطلبات", icon: Boxes },
   { href: "/alerts", label: "التنبيهات والتأخير", icon: BellRing },
-  { href: "/users", label: "إدارة المستخدمين والصلاحيات", icon: Users, adminOnly: true },
+  { href: "/users", label: "إدارة المستخدمين والصلاحيات", icon: Users, managerOnly: true },
   { href: "/settings", label: "إعدادات النظام والبيانات المرجعية", icon: Settings, adminOnly: true },
 ]
