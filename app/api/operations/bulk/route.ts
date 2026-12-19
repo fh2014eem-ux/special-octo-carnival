@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     const phone = typeof item.phone === "string" ? item.phone.trim() : ""
     const gender = typeof item.gender === "string" ? item.gender.trim() : ""
     const village = typeof item.village === "string" ? item.village.trim() : ""
-    if (name.length < 2 || !/^\\d{9}$/.test(phone) || !gender || !village) {
+    if (name.length < 2 || !/^\d{9}$/.test(phone) || !gender || !village) {
       return NextResponse.json({
         error: `بيانات العملية رقم ${index + 1} غير مكتملة: الاسم والهاتف والجنس والقرية/الحي مطلوبة.`,
         created: results,
