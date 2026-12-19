@@ -13,6 +13,8 @@ export interface Complaint {
   type?: string
   operationNature?: string
   parentOperationNumber?: string | null
+  workflowStatus?: string
+  reviewNote?: string | null
   projectNumber?: string | null
   projectName?: string | null
   responseMessage?: string | null
