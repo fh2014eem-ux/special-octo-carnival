@@ -71,3 +71,31 @@ if (
 ) {
   failures.push("users/route.ts (guarded account provisioning and branch scope)")
 }
+
+const bulkRoutePath = join(apiRoot, "operations", "bulk", "route.ts")
+const bulkRoute = readFileSync(bulkRoutePath, "utf8")
+if (
+  !bulkRoute.includes("export async function POST") ||
+  !bulkRoute.includes("MAX_RECORDS = 25") ||
+  !bulkRoute.includes("MAX_ATTACHMENTS = 10") ||
+  !bulkRoute.includes('entryType: "GROUP"') ||
+  !bulkRoute.includes("batchId")
+) {
+  failures.push("operations/bulk/route.ts (guarded batch intake limits and grouping)")
+}
+
+const operationRoutePath = join(apiRoot, "operations", "route.ts")
+const operationRoute = readFileSync(operationRoutePath, "utf8")
+if (
+  !operationRoute.includes('form.getAll("attachments")') ||
+  !operationRoute.includes("files.length > 10") ||
+  !operationRoute.includes('entryType: payload.entryType === "GROUP" ? "جماعي" : "فردي"')
+) {
+  failures.push("operations/route.ts (per-operation attachment limit and intake type)")
+}
+if (failures.length) {
+  console.error("Additional API requirements verification failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Bulk operation intake and attachment requirements verified.")
