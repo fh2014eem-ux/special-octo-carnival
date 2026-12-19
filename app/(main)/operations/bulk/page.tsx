@@ -112,7 +112,7 @@ export default function BulkOperationsPage() {
       toast.error("أكمل البيانات المشتركة المطلوبة وحدد مشروعاً معتمداً."); return
     }
     if (channel === "صناديق الشكاوى" && !minuteId.trim()) { toast.error("رقم محضر فتح الصندوق إلزامي لهذه القناة."); return }
-    if (rows.some(row => row.name.trim().length < 2 || !/^\\d{9}$/.test(row.phone.trim()) || !row.gender || !row.village)) {
+    if (rows.some(row => row.name.trim().length < 2 || !/^\d{9}$/.test(row.phone.trim()) || !row.gender || !row.village)) {
       toast.error("أكمل الاسم والهاتف والجنس والقرية/الحي لكل عملية، والهاتف 9 أرقام."); return
     }
     if (attachmentCount > 10 || totalSize > 20 * 1024 * 1024) { toast.error("تحقق من عدد المرفقات وحجمها."); return }
@@ -226,7 +226,7 @@ export default function BulkOperationsPage() {
                 <input value={row.name} onChange={e => updateRow(index, { name: e.target.value })} className="mt-1 w-full rounded-lg border p-2" />
               </label>
               <label className="text-xs font-semibold">رقم الهاتف (9 أرقام) *
-                <input inputMode="numeric" maxLength={9} value={row.phone} onChange={e => updateRow(index, { phone: e.target.value.replace(/\\D/g, "").slice(0, 9) })} className="mt-1 w-full rounded-lg border p-2" />
+                <input inputMode="numeric" maxLength={9} value={row.phone} onChange={e => updateRow(index, { phone: e.target.value.replace(/\D/g, "").slice(0, 9) })} className="mt-1 w-full rounded-lg border p-2" />
               </label>
               <label className="text-xs font-semibold">الجنس *
                 <select value={row.gender} onChange={e => updateRow(index, { gender: e.target.value })} className="mt-1 w-full rounded-lg border bg-white p-2"><option value="">اختر</option><option>ذكر</option><option>أنثى</option></select>
