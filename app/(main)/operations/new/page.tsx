@@ -17,6 +17,7 @@ const MASTER_CAPACITIES = ["مستفيد", "استشاري", "أخرى", "مور
 
 type ReferenceProject = { id: string; name: string; officer: string; sector?: string; unit?: string; funder?: string }
 type ReferenceMinute = { id: string; minuteNumber: string; boxNumber: string; projectNumber: string; projectName: string }
+type ParentOperation = { id: string; operationNumber: string; applicantName: string; phone: string; governorate: string | null; directorate: string | null; subDistrict: string | null; villageOrNeighborhood: string | null; projectNumber: string | null; projectName: string | null; subject: string; type: string; createdAt: string }
 
 export default function NewOperationPage() {
   const router = useRouter()
@@ -30,6 +31,10 @@ export default function NewOperationPage() {
   const [projectResults, setProjectResults] = useState<ReferenceProject[]>([])
   const [registeredMinutes, setRegisteredMinutes] = useState<ReferenceMinute[]>([])
   const [type, setType] = useState("")
+  const [operationNature, setOperationNature] = useState<"جديدة" | "مكررة">("جديدة")
+  const [parentSearch, setParentSearch] = useState("")
+  const [parentResults, setParentResults] = useState<ParentOperation[]>([])
+  const [selectedParent, setSelectedParent] = useState<ParentOperation | null>(null)
   const [channel, setChannel] = useState("")
   const [name, setName] = useState("")
   const [gender, setGender] = useState("")
@@ -187,6 +192,22 @@ export default function NewOperationPage() {
     }
   }, [name, gender])
 
+  useEffect(() => {
+    if (operationNature !== "مكررة") { setParentResults([]); return }
+    const query = parentSearch.trim()
+    if (query.length < 2) { setParentResults([]); return }
+    let cancelled = false
+    const timer = setTimeout(() => {
+      fetch("/api/operations/lookup?q=" + encodeURIComponent(query), { credentials: "same-origin", cache: "no-store" })
+        .then(async response => {
+          const result = await response.json()
+          if (!response.ok) throw new Error(result.error || "تعذر البحث عن العملية الرئيسة.")
+          if (!cancelled) setParentResults(Array.isArray(result.items) ? result.items : [])
+        })
+        .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر البحث عن العملية الرئيسة.") })
+    }, 250)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [operationNature, parentSearch])
   const handleSelectMinutes = (minutesId: string) => {
     setSelectedMinutesId(minutesId)
     if (!minutesId) {
@@ -210,6 +231,7 @@ export default function NewOperationPage() {
   const validateStep1 = () => {
     const newErrors: Record<string, boolean> = {}
     if (!type) newErrors.type = true
+    if (operationNature === "مكررة" && !selectedParent) newErrors.parent = true
     if (!channel) newErrors.channel = true
     if (!name) newErrors.name = true
     if (!gender) newErrors.gender = true
@@ -273,7 +295,9 @@ export default function NewOperationPage() {
     const computedStatus = type === "إطراء" ? "مغلقة" : stage1StatusName
     const computedEvaluation = isSimpleType ? "محقة" : finalEvaluation
     const payload = {
-      type, channel, name, gender, capacity, phone, altPhone, email, accusedPerson,
+      type, operationNature, parentOperationId: selectedParent?.id || null,
+      parentOperationNumber: selectedParent?.operationNumber || null,
+      channel, name, gender, capacity, phone, altPhone, email, accusedPerson,
       province, directorate, isolation, village, subject, description, additionalData,
       mainClass: isSimpleType ? type : mainClass, subClass, subClass2, sensitivity, priority,
       projectNo: searchNo, projectName: searchName, minuteId: selectedMinutesId,
@@ -351,6 +375,20 @@ export default function NewOperationPage() {
                 </select>
               </div>
               <div>
+                <label className="block font-semibold mb-1">طبيعة العملية *</label>
+                <select value={operationNature} onChange={event => {
+                  const value = event.target.value as "جديدة" | "مكررة"
+                  setOperationNature(value)
+                  setSelectedParent(null)
+                  setParentSearch("")
+                  setParentResults([])
+                  if (value === "جديدة") setErrors(current => ({ ...current, parent: false }))
+                }} className="w-full p-2 border rounded-lg bg-white">
+                  <option value="جديدة">جديدة</option>
+                  <option value="مكررة">مكررة</option>
+                </select>
+              </div>
+              <div>
                 <label className="block font-semibold mb-1">قناة الاستقبال *</label>
                 <select value={channel} onChange={(e) => { setChannel(e.target.value); setErrors({...errors, channel: false}) }} className={`w-full p-2 border rounded-lg bg-white ${errors.channel ? 'border-red-500 bg-red-50' : ''}`}>
                   <option value="">-- اختر القناة --</option>
@@ -359,6 +397,34 @@ export default function NewOperationPage() {
               </div>
             </div>
 
+            {operationNature === "مكررة" && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">
+                <label className="block font-semibold">رقم العملية الرئيس * — ابحث برقم العملية أو اسم مقدمها أو رقم هاتفه</label>
+                <Input value={parentSearch} onChange={event => { setParentSearch(event.target.value); setSelectedParent(null) }} placeholder="رقم العملية / الاسم / الهاتف" />
+                {!selectedParent && parentResults.length > 0 && (
+                  <div className="max-h-48 overflow-y-auto rounded-lg border bg-white">
+                    {parentResults.map(item => <button key={item.id} type="button" onClick={() => {
+                      setSelectedParent(item)
+                      setParentSearch(item.operationNumber + " — " + item.applicantName)
+                      setName(item.applicantName)
+                      setPhone(item.phone)
+                      setProvince(item.governorate || "")
+                      setDirectorate(item.directorate || "")
+                      setIsolation(item.subDistrict || "")
+                      setVillage(item.villageOrNeighborhood || "")
+                      setSearchNo(item.projectNumber || "")
+                      setSearchName(item.projectName || "")
+                      setErrors(current => ({ ...current, parent: false }))
+                    }} className="block w-full border-b p-2 text-right hover:bg-blue-50">
+                      <span className="block font-bold">{item.operationNumber} — {item.applicantName}</span>
+                      <span className="text-slate-500">{item.phone} | {item.subject} | {item.projectName || "بدون مشروع"}</span>
+                    </button>)}
+                  </div>
+                )}
+                {selectedParent && <p className="font-semibold text-emerald-800">تم ربط العملية الرئيسة: {selectedParent.operationNumber}. جرى استجلاب بيانات مقدم العملية والموقع والمشروع.</p>}
+                {errors.parent && <p className="text-red-700">يجب اختيار العملية الرئيسة للعمليات المكررة.</p>}
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="block font-semibold mb-1">اسم مقدم العملية *</label>
