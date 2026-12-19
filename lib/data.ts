@@ -38,6 +38,15 @@ export interface ComplaintFilters {
 }
 
 function fromOperation(row: any): Complaint {
+  let details: Record<string, unknown> = {}
+  if (typeof row.additionalData === "string" && row.additionalData) {
+    try {
+      const parsed: unknown = JSON.parse(row.additionalData)
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) details = parsed as Record<string, unknown>
+    } catch {
+      details = {}
+    }
+  }
   const location =
     row.location ||
     [row.governorate, row.directorate, row.subDistrict, row.villageOrNeighborhood]
@@ -48,6 +57,13 @@ function fromOperation(row: any): Complaint {
   return {
     id: row.id,
     referenceNo: row.operationNumber,
+    type: row.type ?? "",
+    operationNature: typeof details.operationNature === "string" ? details.operationNature : "جديدة",
+    parentOperationNumber: typeof details.parentOperationNumber === "string" ? details.parentOperationNumber : null,
+    projectNumber: row.projectNumber ?? null,
+    projectName: row.projectName ?? null,
+    responseMessage: row.responseMessage ?? null,
+    responseChannels: row.responseChannels ?? null,
     title: row.subject,
     description: row.description,
     category: row.primaryCategory || "أخرى",
