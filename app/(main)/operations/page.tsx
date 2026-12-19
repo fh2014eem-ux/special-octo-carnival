@@ -145,7 +145,7 @@ export default function OperationsPage() {
       </div>
 
       <Card className="border shadow-sm bg-white">
-        <CardContent className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <CardContent className="p-4 grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
             <label className="block text-xs font-semibold mb-1">بحث:</label>
             <Input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="رقم العملية أو الاسم أو الهاتف أو الموضوع" className="text-xs bg-slate-50" />
