@@ -30,6 +30,10 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
   const [reviewBusy, setReviewBusy] = useState(false)
   const [reviewError, setReviewError] = useState("")
   const [reviewSuccess, setReviewSuccess] = useState("")
+  const [draftBusy, setDraftBusy] = useState(false)
+  const [draftError, setDraftError] = useState("")
+  const [draftSuccess, setDraftSuccess] = useState("")
+  const [draftFields, setDraftFields] = useState({ name: "", phone: "", gender: "", capacity: "", accusedPerson: "", subject: "", description: "" })
   const { currentUser } = useAuth()
 
   useEffect(() => {
@@ -49,7 +53,17 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
           setOp(null)
           return
         }
-        setOp(body.operation as OperationWithAttachments)
+        const loaded = body.operation as OperationWithAttachments
+        setOp(loaded)
+        setDraftFields({
+          name: loaded.name || "",
+          phone: loaded.phone || "",
+          gender: loaded.gender || "",
+          capacity: loaded.capacity || "",
+          accusedPerson: loaded.accusedPerson || "",
+          subject: loaded.subject || "",
+          description: loaded.description || "",
+        })
       } catch (cause) {
         if (!controller.signal.aborted) {
           setError("تعذر الاتصال بالخادم لتحميل بيانات العملية.")
@@ -88,11 +102,42 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
   const location = [op.province, op.directorate, op.isolation, op.village].filter(Boolean).join(" / ")
   const isSystemAdmin = currentUser?.role === "مدير النظام"
   const canReview = isSystemAdmin || currentUser?.role === "مسؤول شكاوى وامتثال"
+  const isDataEntryOwner = currentUser?.role === "مدخل بيانات" && currentUser.id === op.createdById
   const workflowLabels: Record<string, string> = {
     PENDING_BRANCH_REVIEW: "بانتظار مراجعة مسؤول الشكاوى في الفرع",
     APPROVED: "معتمدة",
     RETURNED_TO_ENTRY: "معادة إلى مدخل البيانات للتصحيح",
     RETURNED_TO_BRANCH: "معادة إلى الفرع من الإدارة العامة",
+  }
+
+  async function saveCorrection() {
+    setDraftBusy(true)
+    setDraftError("")
+    setDraftSuccess("")
+    try {
+      const response = await fetch(`/api/operations/${encodeURIComponent(op.id)}/draft`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          applicantName: draftFields.name,
+          phone: draftFields.phone,
+          gender: draftFields.gender,
+          applicantRole: draftFields.capacity,
+          defendant: draftFields.accusedPerson,
+          subject: draftFields.subject,
+          description: draftFields.description,
+        }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "تعذر حفظ التصحيحات.")
+      setOp(current => current ? { ...current, name: draftFields.name, phone: draftFields.phone, gender: draftFields.gender, capacity: draftFields.capacity, accusedPerson: draftFields.accusedPerson, subject: draftFields.subject, description: draftFields.description, workflowStatus: "PENDING_BRANCH_REVIEW", reviewNote: "" } : current)
+      setDraftSuccess("تم حفظ التصحيحات وإعادة العملية إلى مسؤول الشكاوى للمراجعة.")
+    } catch (cause) {
+      setDraftError(cause instanceof Error ? cause.message : "حدث خطأ أثناء حفظ التصحيحات.")
+    } finally {
+      setDraftBusy(false)
+    }
   }
 
   async function submitReview(action: "APPROVE" | "RETURN_TO_ENTRY" | "RETURN_TO_BRANCH") {
@@ -140,7 +185,7 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
             <p className="mt-1 text-xs text-gray-600">{workflowLabels[op.workflowStatus || "APPROVED"] || "حالة المراجعة غير محددة"}</p>
             {op.reviewNote && <p className="mt-1 text-xs text-amber-700">ملاحظة المراجعة: {op.reviewNote}</p>}
           </div>
-          {canReview && op.workflowStatus === "PENDING_BRANCH_REVIEW" && (
+          {canReview && ["PENDING_BRANCH_REVIEW", "RETURNED_TO_BRANCH"].includes(op.workflowStatus || "") && (
             <div className="w-full space-y-2">
               <label className="block text-xs font-semibold text-gray-700">سبب الإعادة (إلزامي عند الإعادة)</label>
               <textarea value={reviewReason} onChange={event => setReviewReason(event.target.value)} rows={2} className="w-full rounded-lg border p-2 text-right" placeholder="اكتب ملاحظات التصحيح المطلوبة..." />
@@ -155,6 +200,29 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
           {reviewSuccess && <p role="status" className="w-full text-xs text-emerald-700">{reviewSuccess}</p>}
         </CardContent>
       </Card>
+
+      {isDataEntryOwner && op.workflowStatus === "RETURNED_TO_ENTRY" && (
+        <Card className="border-amber-300">
+          <CardHeader className="bg-amber-50 py-3 border-b">
+            <CardTitle className="text-sm font-bold text-amber-900">تصحيح العملية المعادة إليك</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 p-4 text-xs" dir="rtl">
+            <p className="text-amber-800">سبب الإعادة: {op.reviewNote || "يرجى مراجعة ملاحظات مسؤول الشكاوى."}</p>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="space-y-1"><span className="block font-semibold">اسم مقدم العملية</span><input value={draftFields.name} onChange={event => setDraftFields(current => ({ ...current, name: event.target.value }))} className="w-full rounded-lg border p-2" /></label>
+              <label className="space-y-1"><span className="block font-semibold">رقم الهاتف</span><input value={draftFields.phone} onChange={event => setDraftFields(current => ({ ...current, phone: event.target.value }))} inputMode="numeric" className="w-full rounded-lg border p-2" /></label>
+              <label className="space-y-1"><span className="block font-semibold">الجنس</span><select value={draftFields.gender} onChange={event => setDraftFields(current => ({ ...current, gender: event.target.value }))} className="w-full rounded-lg border bg-white p-2"><option value="">اختر</option><option value="ذكر">ذكر</option><option value="أنثى">أنثى</option></select></label>
+              <label className="space-y-1"><span className="block font-semibold">صفة مقدم العملية</span><input value={draftFields.capacity} onChange={event => setDraftFields(current => ({ ...current, capacity: event.target.value }))} className="w-full rounded-lg border p-2" /></label>
+              <label className="space-y-1 md:col-span-2"><span className="block font-semibold">الطرف المشكو به</span><input value={draftFields.accusedPerson} onChange={event => setDraftFields(current => ({ ...current, accusedPerson: event.target.value }))} className="w-full rounded-lg border p-2" /></label>
+              <label className="space-y-1 md:col-span-2"><span className="block font-semibold">موضوع العملية</span><input value={draftFields.subject} onChange={event => setDraftFields(current => ({ ...current, subject: event.target.value }))} className="w-full rounded-lg border p-2" /></label>
+              <label className="space-y-1 md:col-span-2"><span className="block font-semibold">ملخص العملية</span><textarea value={draftFields.description} onChange={event => setDraftFields(current => ({ ...current, description: event.target.value }))} rows={4} className="w-full rounded-lg border p-2" /></label>
+            </div>
+            {draftError && <p role="alert" className="text-red-700">{draftError}</p>}
+            {draftSuccess && <p role="status" className="text-emerald-700">{draftSuccess}</p>}
+            <Button type="button" disabled={draftBusy} onClick={() => void saveCorrection()}>{draftBusy ? "جارٍ الحفظ..." : "حفظ التصحيح وإعادة الإرسال للمراجعة"}</Button>
+          </CardContent>
+        </Card>
+      )}
 
       <Card className="border-border/60">
         <CardHeader className="bg-gray-50/50 py-3 border-b">
@@ -197,8 +265,12 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
         </Card>
       ) : null}
 
-      <ProcessingPanel op={op} />
-      <ReferralsPanel operationId={op.id} />
+      {canReview && (
+        <>
+          <ProcessingPanel op={op} />
+          <ReferralsPanel operationId={op.id} />
+        </>
+      )}
     </div>
   )
 }
