@@ -4,6 +4,7 @@ import React, { useState } from "react"
 import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { BRANCHES } from "@/lib/data/constants"
 
 export default function SettingsPage() {
   const [projectFile, setProjectFile] = useState<File | null>(null)
@@ -60,6 +61,20 @@ export default function SettingsPage() {
         <h1 className="text-xl font-black text-slate-900">إعدادات النظام وتحديث قواعد البيانات</h1>
         <p className="text-xs text-slate-500 mt-1">إدارة مصادر البيانات المرجعية. يجب التحقق من بنية الملف ومراجعة النتائج قبل اعتماد أي تحديث</p>
       </div>
+
+      <Card className="bg-white border">
+        <CardHeader className="bg-slate-50 border-b py-3">
+          <CardTitle className="text-xs font-bold">الفروع والنطاقات الجغرافية المعتمدة</CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-3 p-4 text-xs sm:grid-cols-2">
+          {Object.values(BRANCHES).map(branch => (
+            <div key={branch.key} className="rounded-lg border bg-slate-50 p-3">
+              <p className="font-bold text-slate-900">{branch.name}</p>
+              <p className="mt-1 leading-6 text-slate-600">المحافظات: {branch.provinces.join("، ")}</p>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       <div className="space-y-4">
         {/* تحديث المشاريع */}
