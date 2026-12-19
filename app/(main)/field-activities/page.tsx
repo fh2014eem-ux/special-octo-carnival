@@ -110,6 +110,9 @@ export default function FieldManagementPage() {
   const [boxLocation, setBoxLocation] = useState("")
   const [boxChoiceReason, setBoxChoiceReason] = useState("")
   const [boxChooserName, setBoxChooserName] = useState("")
+  const [boxes, setBoxes] = useState<Array<{ boxNumber: string; installDate: string; location: string; reason: string; chosenBy: string }>>([
+    { boxNumber: "", installDate: "", location: "", reason: "", chosenBy: "" },
+  ])
 
   const [hasBoard, setHasBoard] = useState<"نعم" | "لا">("نعم")
   const [noBoardReason, setNoBoardReason] = useState("")
@@ -212,8 +215,8 @@ export default function FieldManagementPage() {
     indirectBeneficiaries, repeatedSessions, brochuresCount, postersCount, brochuresTarget, postersLocation,
     hasCommunityCommittee, committeeNoReason, isCommitteeTrained, committeeNotTrainedReason,
     committeeTrainer, committeeType, trainingDate, trainingPlace, trainingDescription,
-    presentMembers, absentMembers, projectTeam, hasBox, noBoxReason, boxCount, boxNumber,
-    boxHangDate, boxLocation, boxChoiceReason, boxChooserName, hasBoard, noBoardReason,
+    presentMembers, absentMembers, projectTeam, hasBox, noBoxReason,
+    boxCount: boxes.length, boxes, boxNumber, boxHangDate, boxLocation, boxChoiceReason, boxChooserName, hasBoard, noBoardReason,
     boardCount, boardLocation, boardReason, hasMinutesBook, noMinutesBookReason,
     receiverName, receiverRole, receiverPhone, minutesBookNotes,
   })
@@ -328,6 +331,7 @@ export default function FieldManagementPage() {
           if (typeof draft.boxLocation === "string") setBoxLocation(draft.boxLocation)
           if (typeof draft.boxChoiceReason === "string") setBoxChoiceReason(draft.boxChoiceReason)
           if (typeof draft.boxChooserName === "string") setBoxChooserName(draft.boxChooserName)
+          if (Array.isArray(draft.boxes)) setBoxes(draft.boxes)
           if (draft.hasBoard) setHasBoard(draft.hasBoard)
           if (typeof draft.noBoardReason === "string") setNoBoardReason(draft.noBoardReason)
           if (typeof draft.boardCount === "number") setBoardCount(draft.boardCount)
@@ -388,7 +392,7 @@ export default function FieldManagementPage() {
     trainingDate, setTrainingDate, trainingPlace, setTrainingPlace, trainingDescription, setTrainingDescription,
     presentMembers, setPresentMembers, absentMembers, setAbsentMembers, projectTeam, setProjectTeam,
     presentMales, presentFemales, absentMales, absentFemales,
-    hasBox, setHasBox, noBoxReason, setNoBoxReason, boxCount, setBoxCount, boxNumber, setBoxNumber,
+    hasBox, setHasBox, noBoxReason, setNoBoxReason, boxCount: boxes.length, setBoxCount, boxes, setBoxes, boxNumber, setBoxNumber,
     boxHangDate, setBoxHangDate, boxLocation, setBoxLocation, boxChoiceReason, setBoxChoiceReason,
     boxChooserName, setBoxChooserName, hasBoard, setHasBoard, noBoardReason, setNoBoardReason,
     boardCount, setBoardCount, boardLocation, setBoardLocation, boardReason, setBoardReason,
