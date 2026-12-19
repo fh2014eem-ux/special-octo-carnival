@@ -11,6 +11,7 @@ type Attachment = { id: string; fileName: string; mimeType: string; fileSize: nu
 type Box = {
   boxNumber: string; projectNumber: string; projectName: string; installLocation: string
   installDate: string; reasonForPlace: string; chosenBy: string; boxCount: number
+  sourceType?: string | null; sourceAwarenessId?: string | null; sourceBoxIndex?: number | null
   status: string; createdAt: string; attachments: Attachment[]
 }
 type Minute = {
@@ -215,9 +216,9 @@ export default function ComplaintBoxesPage() {
           </CardContent>
         </Card>
         <Card><CardHeader><CardTitle className="text-sm">سجل صناديق الشكاوى الميدانية</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
-          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم الصندوق","رقم المشروع","اسم المشروع","مكان التعليق","تاريخ التركيب","من اختار المكان","الحالة","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
-            {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{box.boxNumber}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}</td><td className="p-2">{box.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
-            {!filteredBoxes.length && <tr><td colSpan={8} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
+          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم الصندوق","رقم المشروع","اسم المشروع","مصدر التسجيل","عدد الصناديق","مكان التعليق","تاريخ التركيب","من اختار المكان","الحالة","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
+            {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{box.boxNumber}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</td><td className="p-2">{box.boxCount}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}</td><td className="p-2">{box.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
+            {!filteredBoxes.length && <tr><td colSpan={10} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
           </tbody></table>}
         </CardContent></Card>
       </div>}
@@ -225,8 +226,8 @@ export default function ComplaintBoxesPage() {
       {activeTab === "minutes" && <div className="space-y-6">
         <Card className="border bg-white shadow-sm"><CardHeader className="bg-slate-50 border-b py-3"><CardTitle className="text-sm font-bold">تسجيل محضر فتح صندوق شكاوى</CardTitle></CardHeader>
           <CardContent className="p-6 space-y-5 text-xs">
-            <div><label className="block font-semibold mb-1">اختيار الصندوق *</label><select value={selectedBoxId} onChange={event => setSelectedBoxId(event.target.value)} className="w-full p-2 border rounded-lg bg-white"><option value="">-- اختر صندوقاً مسجلاً --</option>{boxes.map(box => <option key={box.boxNumber} value={box.boxNumber}>{box.boxNumber} | {box.projectNumber} — {box.projectName}</option>)}</select></div>
-            {selectedBox && <p className="p-3 bg-blue-50 rounded-lg">الصندوق: <b>{selectedBox.boxNumber}</b> — المشروع: <b>{selectedBox.projectNumber} / {selectedBox.projectName}</b></p>}
+            <div><label className="block font-semibold mb-1">اختيار الصندوق *</label><select value={selectedBoxId} onChange={event => setSelectedBoxId(event.target.value)} className="w-full p-2 border rounded-lg bg-white"><option value="">-- اختر صندوقاً مسجلاً --</option>{boxes.map(box => <option key={box.boxNumber} value={box.boxNumber}>{box.boxNumber} | {box.projectNumber} — {box.projectName} | {box.sourceType === "AWARENESS" ? "من التوعية" : "مباشر"} | العدد: {box.boxCount}</option>)}</select></div>
+            {selectedBox && <p className="p-3 bg-blue-50 rounded-lg">الصندوق: <b>{selectedBox.boxNumber}</b> — المشروع: <b>{selectedBox.projectNumber} / {selectedBox.projectName}</b> — المصدر: <b>{selectedBox.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</b> — عدد الصناديق المرتبط: <b>{selectedBox.boxCount}</b></p>}
             <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
               <div><label className="block mb-1">تاريخ الفتح المتوقع *</label><Input type="date" value={expectedDate} onChange={event => setExpectedDate(event.target.value)} /></div>
               <div><label className="block mb-1">تاريخ الفتح *</label><Input type="date" value={minutesOpeningDate} onChange={event => setMinutesOpeningDate(event.target.value)} /></div>
