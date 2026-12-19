@@ -91,10 +91,14 @@ export async function POST(request: Request) {
     { stage: "RECEIPT", value: form.get("attachment1") },
     { stage: "INTERNAL_RESPONSE", value: form.get("attachment2") },
     { stage: "FINAL_CLOSING", value: form.get("attachment3") },
+    ...form.getAll("attachments").map(value => ({ stage: "RECEIPT", value })),
   ]
   const files: Array<{ stage: string; value: File }> = []
   for (const entry of candidates) {
     if (entry.value instanceof File && entry.value.size > 0) files.push({ stage: entry.stage, value: entry.value })
+  }
+  if (files.length > 10) {
+    return NextResponse.json({ error: "الحد الأقصى للمرفقات في العملية الواحدة هو 10 ملفات." }, { status: 422 })
   }
 
   let totalSize = 0
@@ -209,6 +213,8 @@ export async function POST(request: Request) {
     originBranch: branch,
     submittedBy: user.id,
     submittedAt: new Date().toISOString(),
+    entryType: payload.entryType === "GROUP" ? "جماعي" : "فردي",
+    batchId: textValue(payload.batchId, 100) || null,
     savedAt: new Date().toISOString(),
   }
 
@@ -271,7 +277,12 @@ export async function POST(request: Request) {
           operationId: operation.id,
           action: "CREATE",
           performedBy: user.name || user.username || user.id,
-          details: `تسجيل عملية داخلية جديدة من فرع ${branch} عبر نموذج الإدخال ثلاثي المراحل.`,
+          details: JSON.stringify({
+            message: `تسجيل عملية داخلية جديدة من فرع ${branch} عبر نموذج الإدخال ثلاثي المراحل.`,
+            entryType: additionalData.entryType,
+            batchId: additionalData.batchId,
+            attachmentCount: files.length,
+          }),
         },
       })
       return operation
