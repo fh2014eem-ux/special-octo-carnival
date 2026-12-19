@@ -22,6 +22,7 @@ export default function UsersManagementPage() {
   const [search, setSearch] = useState("")
   const [reloadKey, setReloadKey] = useState(0)
   const [canManageUsers, setCanManageUsers] = useState(false)
+  const [canManageBranchUsers, setCanManageBranchUsers] = useState(false)
   const [savingId, setSavingId] = useState("")
   const [actionError, setActionError] = useState("")
   const [drafts, setDrafts] = useState<Record<string, { role: string; branch: string }>>({})
@@ -54,6 +55,7 @@ export default function UsersManagementPage() {
           const loadedUsers = payload.users as ManagedUser[]
           setUsers(loadedUsers)
           setCanManageUsers(payload.permissions?.canManageUsers === true)
+          setCanManageBranchUsers(payload.permissions?.canManageBranchUsers === true)
           setDrafts(Object.fromEntries(loadedUsers.map(user => [user.id, { role: user.role, branch: user.branch }])))
         }
       } catch (cause) {
@@ -184,7 +186,7 @@ export default function UsersManagementPage() {
                     <th className="border p-2">الدور والصلاحية</th>
                     <th className="border p-2">نطاق الفرع</th>
                     <th className="border p-2">الحالة</th>
-                    {canManageUsers && <th className="border p-2">إجراءات الإدارة</th>}
+                    {(canManageUsers || canManageBranchUsers) && <th className="border p-2">إجراءات الإدارة</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -233,15 +235,18 @@ export default function UsersManagementPage() {
                           {user.active ? "نشط" : "موقوف"}
                         </span>
                       </td>
-                      {canManageUsers && (
+                      {(canManageUsers || canManageBranchUsers) && (
                         <td className="border p-2">
                           <div className="flex flex-wrap items-center justify-center gap-2">
-                            <button
-                              type="button"
-                              disabled={savingId === user.id || (drafts[user.id]?.role === user.role && drafts[user.id]?.branch === user.branch)}
-                              onClick={() => void updateUser(user.id, { role: drafts[user.id]?.role ?? user.role, branch: drafts[user.id]?.branch ?? user.branch })}
-                              className="rounded border border-blue-200 px-2 py-1 font-bold text-blue-700 disabled:opacity-40"
-                            >{savingId === user.id ? "جارٍ الحفظ..." : "حفظ الصلاحيات"}</button>
+                            {canManageUsers && (
+                              <button
+                                type="button"
+                                disabled={savingId === user.id || (drafts[user.id]?.role === user.role && drafts[user.id]?.branch === user.branch)}
+                                onClick={() => void updateUser(user.id, { role: drafts[user.id]?.role ?? user.role, branch: drafts[user.id]?.branch ?? user.branch })}
+                                className="rounded border border-blue-200 px-2 py-1 font-bold text-blue-700 disabled:opacity-40"
+                              >{savingId === user.id ? "جارٍ الحفظ..." : "حفظ الصلاحيات"}</button>
+                            )}
+                            {(canManageUsers || (canManageBranchUsers && user.role === "مدخل بيانات")) && (
                             <button
                               type="button"
                               disabled={savingId === user.id}
@@ -253,6 +258,7 @@ export default function UsersManagementPage() {
                               }}
                               className={user.active ? "rounded border border-red-200 px-2 py-1 font-bold text-red-700 disabled:opacity-40" : "rounded border border-emerald-200 px-2 py-1 font-bold text-emerald-700 disabled:opacity-40"}
                             >{user.active ? "إيقاف الحساب" : "إعادة التفعيل"}</button>
+                            ) }
                           </div>
                         </td>
                       )}
@@ -266,7 +272,9 @@ export default function UsersManagementPage() {
           <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 leading-6 text-amber-800">
             {canManageUsers
               ? "تعديلات الدور والفرع وإيقاف الحساب تُحفظ على الخادم مع سجل تدقيق. لا يمكن إيقاف حسابك الحالي أو خفض صلاحية آخر مدير نظام نشط."
-              : "تظهر إجراءات إدارة الحسابات لمدير النظام فقط. يمكن لمسؤول الفرع الاطلاع على حسابات نطاقه دون تعديلها."}
+              : canManageBranchUsers
+                ? "يمكن لمسؤول الشكاوى إيقاف وإعادة تفعيل حسابات مدخلي البيانات في فرعه فقط. إنشاء الحسابات الجديدة سيُفعّل بعد اعتماد مسار المصادقة الآمن."
+                : "تظهر إجراءات إدارة الحسابات لمدير النظام أو مسؤول الشكاوى في حدود صلاحيات الفرع."}
           </p>
         </CardContent>
       </Card>
