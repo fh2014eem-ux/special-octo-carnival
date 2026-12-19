@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   }
 
   const format = new URL(req.url).searchParams.get("format") || "word"
-  if (format !== "word" && format !== "text") {
+  if (format !== "word" && format !== "text" && format !== "pdf") {
     return NextResponse.json({ error: "صيغة التقرير غير مدعومة." }, { status: 400 })
   }
 
@@ -98,6 +98,21 @@ export async function GET(req: NextRequest) {
 </head>
 <body><h1>تقرير إحصائي لنظام الشكاوى والبلاغات CHM-SFD</h1><pre>${escapeHtml(fullReportText)}</pre></body>
 </html>`
+
+  if (format === "pdf") {
+    const printableHtml = html.replace(
+      "</head>",
+      "<style>@page{size:A4;margin:18mm}body{max-width:190mm;margin:auto}pre{font-size:11pt}</style></head>",
+    )
+    return new NextResponse(printableHtml, {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Disposition": "inline; filename=chm-sfd-summary-preview.html",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    })
+  }
 
   return new NextResponse(html, {
     headers: {
