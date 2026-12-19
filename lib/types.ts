@@ -83,6 +83,9 @@ export interface Operation {
   operationNo: string
   type: string
   status: OperationStatus
+  workflowStatus?: string
+  reviewNote?: string
+  createdById?: string | null
   branch: string
   channel: string
   phone: string
