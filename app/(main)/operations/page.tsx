@@ -291,6 +291,10 @@ export default function OperationsPage() {
                         </div>
                       ) : currentUser?.role === "مدير النظام" && item.workflowStatus === "APPROVED" ? (
                         <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => void handleWorkflowAction(item, "return_to_branch")}>إعادة للفرع</Button>
+                      ) : currentUser?.role === "مدخل بيانات" && item.workflowStatus === "RETURNED_TO_ENTRY" ? (
+                        <Link href={`/operations/${encodeURIComponent(item.id)}/edit`}>
+                          <Button size="sm" variant="outline" className="h-7 text-[10px]">تصحيح وإعادة الإرسال</Button>
+                        </Link>
                       ) : "—"}
                     </td>
                   </tr>
