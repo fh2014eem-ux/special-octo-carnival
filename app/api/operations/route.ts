@@ -205,6 +205,10 @@ export async function POST(request: Request) {
     finalEvaluation: textValue(payload.finalEvaluation, 100),
     requiresAnalysis: textValue(payload.requiresAnalysis, 20),
     originalStageStatus: textValue(payload.status, 100),
+    workflowStatus: user.role === DATA_ENTRY_ROLE ? "PENDING_BRANCH_REVIEW" : "APPROVED",
+    originBranch: branch,
+    submittedBy: user.id,
+    submittedAt: new Date().toISOString(),
     savedAt: new Date().toISOString(),
   }
 
