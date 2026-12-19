@@ -135,6 +135,9 @@ export default function BulkOperationsPage() {
         const partial = Array.isArray(result.created) && result.created.length > 0
         throw new Error((result.error || "تعذر حفظ الدفعة.") + (partial ? " تم حفظ " + result.created.length + " عملية قبل حدوث الخطأ؛ راجع السجل قبل إعادة المحاولة." : ""))
       }
+      if (Array.isArray(result.warnings) && result.warnings.length) {
+        for (const warning of result.warnings) toast.warning(warning, { duration: 9000 })
+      }
       toast.success("تم حفظ " + result.count + " عملية مستقلة في الدفعة الجماعية، مع ربط " + result.attachmentCount + " مرفقاً.")
       router.push("/operations")
     } catch (error) {
