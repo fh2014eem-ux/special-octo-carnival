@@ -12,7 +12,7 @@ export interface Complaint {
   referenceNo: string
   type?: string
   operationNature?: string
-  parentOperationNumber?: string
+  parentOperationNumber?: string | null
   projectNumber?: string | null
   projectName?: string | null
   responseMessage?: string | null
