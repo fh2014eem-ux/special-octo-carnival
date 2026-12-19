@@ -60,6 +60,8 @@ function fromOperation(row: any): Complaint {
     type: row.type ?? "",
     operationNature: typeof details.operationNature === "string" ? details.operationNature : "جديدة",
     parentOperationNumber: typeof details.parentOperationNumber === "string" ? details.parentOperationNumber : null,
+    workflowStatus: typeof details.workflowStatus === "string" ? details.workflowStatus : "APPROVED",
+    reviewNote: typeof details.reviewNote === "string" ? details.reviewNote : null,
     projectNumber: row.projectNumber ?? null,
     projectName: row.projectName ?? null,
     responseMessage: row.responseMessage ?? null,
