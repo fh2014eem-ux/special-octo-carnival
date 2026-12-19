@@ -74,7 +74,9 @@ export async function PATCH(
 
   let body: Record<string, unknown>
   try {
-    body = await request.json()
+    const parsed: unknown = await request.json()
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid")
+    body = parsed as Record<string, unknown>
   } catch {
     return NextResponse.json({ error: "صيغة بيانات التصحيح غير صحيحة." }, { status: 400 })
   }
