@@ -330,6 +330,7 @@ export default function NewOperationPage() {
       }
       const operationNumber = result?.operation?.operationNumber
       if (!operationNumber) throw new Error("لم يُرجع الخادم رقم العملية؛ لم يتم تأكيد الحفظ.")
+      if (typeof result?.warning === "string" && result.warning) toast.warning(result.warning, { duration: 9000 })
       toast.success(`تم حفظ العملية في قاعدة البيانات. رقم العملية: ${operationNumber}`)
       router.push("/operations")
     } catch (error) {
