@@ -38,8 +38,9 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     // Accounts are provisioned by authorized administrators; public self-registration is disabled.
-    disableSignUp: true,
-    autoSignIn: true,
+    // Public HTTP sign-up is blocked in the auth route; account creation uses the guarded server API.
+    disableSignUp: false,
+    autoSignIn: false,
     revokeSessionsOnPasswordReset: true,
     resetPasswordTokenExpiresIn: 60 * 60,
     sendResetPassword: async ({ user, url }) => {
