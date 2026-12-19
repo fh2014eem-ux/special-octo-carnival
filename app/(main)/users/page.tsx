@@ -21,6 +21,10 @@ export default function UsersManagementPage() {
   const [error, setError] = useState("")
   const [search, setSearch] = useState("")
   const [reloadKey, setReloadKey] = useState(0)
+  const [canManageUsers, setCanManageUsers] = useState(false)
+  const [savingId, setSavingId] = useState("")
+  const [actionError, setActionError] = useState("")
+  const [drafts, setDrafts] = useState<Record<string, { role: string; branch: string }>>({})
 
   useEffect(() => {
     let cancelled = false
@@ -46,7 +50,12 @@ export default function UsersManagementPage() {
         if (!Array.isArray(payload.users)) {
           throw new Error("استجابة الخادم لقائمة المستخدمين غير صالحة.")
         }
-        if (!cancelled) setUsers(payload.users as ManagedUser[])
+        if (!cancelled) {
+          const loadedUsers = payload.users as ManagedUser[]
+          setUsers(loadedUsers)
+          setCanManageUsers(payload.permissions?.canManageUsers === true)
+          setDrafts(Object.fromEntries(loadedUsers.map(user => [user.id, { role: user.role, branch: user.branch }])))
+        }
       } catch (cause) {
         if (!cancelled) {
           setUsers([])
@@ -66,6 +75,28 @@ export default function UsersManagementPage() {
       cancelled = true
     }
   }, [reloadKey])
+
+  async function updateUser(id: string, changes: { active?: boolean; role?: string; branch?: string }) {
+    setSavingId(id)
+    setActionError("")
+    try {
+      const response = await fetch("/api/users", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ id, ...changes }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "تعذر حفظ التعديل.")
+      const saved = payload.user as ManagedUser
+      setUsers(current => current.map(item => item.id === id ? saved : item))
+      setDrafts(current => ({ ...current, [id]: { role: saved.role, branch: saved.branch } }))
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "حدث خطأ أثناء حفظ الحساب.")
+    } finally {
+      setSavingId("")
+    }
+  }
 
   const filteredUsers = useMemo(() => {
     const term = search.trim().toLocaleLowerCase()
@@ -123,6 +154,9 @@ export default function UsersManagementPage() {
             </p>
           )}
 
+          {!loading && actionError && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-700">{actionError}</p>
+          )}
           {!loading && error && (
             <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
               {error}
@@ -150,6 +184,7 @@ export default function UsersManagementPage() {
                     <th className="border p-2">الدور والصلاحية</th>
                     <th className="border p-2">نطاق الفرع</th>
                     <th className="border p-2">الحالة</th>
+                    {canManageUsers && <th className="border p-2">إجراءات الإدارة</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -158,8 +193,35 @@ export default function UsersManagementPage() {
                       <td className="border p-2 text-center">{index + 1}</td>
                       <td className="border p-2 font-semibold">{user.username}</td>
                       <td className="border p-2">{user.name}</td>
-                      <td className="border p-2">{user.role}</td>
-                      <td className="border p-2 font-semibold text-blue-700">{user.branch}</td>
+                      <td className="border p-2">
+                        {canManageUsers ? (
+                          <select
+                            aria-label={`دور ${user.username}`}
+                            value={drafts[user.id]?.role ?? user.role}
+                            onChange={event => setDrafts(current => ({ ...current, [user.id]: { role: event.target.value, branch: current[user.id]?.branch ?? user.branch } }))}
+                            className="rounded border bg-white px-2 py-1"
+                            disabled={savingId === user.id}
+                          >
+                            <option value="مدخل بيانات">مدخل بيانات</option>
+                            <option value="مسؤول شكاوى وامتثال">مسؤول شكاوى وامتثال</option>
+                            <option value="إدارة عامة">إدارة عامة</option>
+                            <option value="مدير النظام">مدير النظام</option>
+                          </select>
+                        ) : user.role}
+                      </td>
+                      <td className="border p-2 font-semibold text-blue-700">
+                        {canManageUsers ? (
+                          <select
+                            aria-label={`فرع ${user.username}`}
+                            value={drafts[user.id]?.branch ?? user.branch}
+                            onChange={event => setDrafts(current => ({ ...current, [user.id]: { role: current[user.id]?.role ?? user.role, branch: event.target.value } }))}
+                            className="rounded border bg-white px-2 py-1"
+                            disabled={savingId === user.id}
+                          >
+                            {["الإدارة العامة", "فرع تعز", "فرع عدن", "فرع المكلا", "مكتب مأرب", "فرع صنعاء", "فرع عمران", "فرع حجة", "فرع الحديدة", "فرع إب"].map(branch => <option key={branch} value={branch}>{branch}</option>)}
+                          </select>
+                        ) : user.branch}
+                      </td>
                       <td className="border p-2">
                         <span
                           className={
@@ -171,6 +233,29 @@ export default function UsersManagementPage() {
                           {user.active ? "نشط" : "موقوف"}
                         </span>
                       </td>
+                      {canManageUsers && (
+                        <td className="border p-2">
+                          <div className="flex flex-wrap items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              disabled={savingId === user.id || (drafts[user.id]?.role === user.role && drafts[user.id]?.branch === user.branch)}
+                              onClick={() => void updateUser(user.id, { role: drafts[user.id]?.role ?? user.role, branch: drafts[user.id]?.branch ?? user.branch })}
+                              className="rounded border border-blue-200 px-2 py-1 font-bold text-blue-700 disabled:opacity-40"
+                            >{savingId === user.id ? "جارٍ الحفظ..." : "حفظ الصلاحيات"}</button>
+                            <button
+                              type="button"
+                              disabled={savingId === user.id}
+                              onClick={() => {
+                                const nextActive = !user.active
+                                if (window.confirm(nextActive ? "هل تريد إعادة تفعيل هذا الحساب؟" : "سيتم إيقاف الحساب وإنهاء جلساته الحالية. هل تريد المتابعة؟")) {
+                                  void updateUser(user.id, { active: nextActive })
+                                }
+                              }}
+                              className={user.active ? "rounded border border-red-200 px-2 py-1 font-bold text-red-700 disabled:opacity-40" : "rounded border border-emerald-200 px-2 py-1 font-bold text-emerald-700 disabled:opacity-40"}
+                            >{user.active ? "إيقاف الحساب" : "إعادة التفعيل"}</button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -179,8 +264,9 @@ export default function UsersManagementPage() {
           )}
 
           <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 leading-6 text-amber-800">
-            الإضافة والتعديل والإيقاف لم تُفعّل هنا بعد؛ لن تعرض الصفحة نجاحاً وهمياً أو تحفظ تغييرات محلية.
-            ستُتاح هذه الإجراءات بعد تجهيز واجهات خادمية آمنة مرتبطة بنظام المصادقة وقاعدة البيانات.
+            {canManageUsers
+              ? "تعديلات الدور والفرع وإيقاف الحساب تُحفظ على الخادم مع سجل تدقيق. لا يمكن إيقاف حسابك الحالي أو خفض صلاحية آخر مدير نظام نشط."
+              : "تظهر إجراءات إدارة الحسابات لمدير النظام فقط. يمكن لمسؤول الفرع الاطلاع على حسابات نطاقه دون تعديلها."}
           </p>
         </CardContent>
       </Card>
