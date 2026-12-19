@@ -93,7 +93,7 @@ export default function OperationsPage() {
       toast.error("لا توجد سجلات فعلية مطابقة للتصدير.")
       return
     }
-    const headers = ["رقم العملية", "نوع العملية", "طبيعة العملية", "رقم العملية الرئيس", "رقم المشروع", "اسم المشروع", "الحالة", "مقدم الطلب", "الهاتف", "الموقع", "الموضوع", "القناة", "الفرع", "تاريخ التسجيل"]
+    const headers = ["رقم العملية", "نوع العملية", "طبيعة العملية", "رقم العملية الرئيس", "رقم المشروع", "اسم المشروع", "الحالة", "حالة مراجعة الفرع", "مقدم الطلب", "الهاتف", "الموقع", "الموضوع", "القناة", "الفرع", "تاريخ التسجيل"]
     const escapeCsv = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`
     const rows = filteredComplaints.map((item) => [
       item.referenceNo,
@@ -103,6 +103,7 @@ export default function OperationsPage() {
       item.projectNumber || "",
       item.projectName || "",
       statusLabels[item.status] ?? item.status,
+      ({ PENDING_BRANCH_REVIEW: "بانتظار مراجعة الفرع", APPROVED: "معتمدة", RETURNED_TO_ENTRY: "معادة للتصحيح", RETURNED_TO_BRANCH: "معادة للفرع" } as Record<string, string>)[item.workflowStatus || "APPROVED"] || "",
       item.citizenName ?? "",
       item.citizenPhone ?? "",
       item.location ?? "",
