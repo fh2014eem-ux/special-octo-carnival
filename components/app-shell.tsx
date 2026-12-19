@@ -29,7 +29,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-import { ShieldCheck, Menu, LogOut, UserCog } from "lucide-react"
+import { ShieldCheck, Menu, LogOut, UserCog, ClipboardList, FilePlus2 } from "lucide-react"
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
