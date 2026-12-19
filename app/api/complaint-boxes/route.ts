@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     if (kind === "boxes") {
       const items = await prisma.fieldBox.findMany({
         where, orderBy: { createdAt: "desc" }, take: 1000,
-        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, status: true, branch: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
+        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, sourceType: true, sourceAwarenessId: true, sourceBoxIndex: true, status: true, branch: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
       })
       return NextResponse.json({ items })
     }
