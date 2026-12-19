@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
+import * as XLSX from "xlsx"
 
 const STATUS_FILTERS: Array<{ value: "الكل" | ComplaintStatus; label: string }> = [
   { value: "الكل", label: "جميع الحالات" },
@@ -154,17 +155,13 @@ export default function OperationsPage() {
       item.branch || "",
       item.createdAt ? new Date(item.createdAt).toLocaleString("ar") : "",
     ])
-    const csvContent = "\uFEFF" + [headers, ...rows].map((row) => row.map(escapeCsv).join(",")).join("\r\n")
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement("a")
-    link.href = url
-    link.download = `سجل_العمليات_${new Date().toISOString().slice(0, 10)}.csv`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
-    toast.success(`تم تصدير ${filteredComplaints.length} سجل فعلي.`)
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows])
+    worksheet["!views"] = [{ rightToLeft: true }]
+    worksheet["!cols"] = headers.map((header) => ({ wch: Math.max(14, Math.min(30, header.length + 5)) }))
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, worksheet, "سجل العمليات")
+    XLSX.writeFile(workbook, `سجل_العمليات_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    toast.success(`تم تصدير ${filteredComplaints.length} سجل فعلي إلى Excel.`)
   }
 
   return (
