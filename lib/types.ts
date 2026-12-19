@@ -12,6 +12,11 @@ export interface Complaint {
   referenceNo: string
   type?: string
   operationNature?: string
+  entryType?: string
+  batchId?: string | null
+  projectFunder?: string | null
+  projectSector?: string | null
+  createdByName?: string | null
   parentOperationNumber?: string | null
   workflowStatus?: string
   reviewNote?: string | null
