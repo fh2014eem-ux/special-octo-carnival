@@ -135,7 +135,6 @@ export default function OperationsPage() {
       return
     }
     const headers = ["رقم العملية", "نوع العملية", "نوع الإدخال", "رقم الدفعة", "طبيعة العملية", "رقم العملية الرئيس", "رقم المشروع", "اسم المشروع", "الحالة", "حالة مراجعة الفرع", "مقدم الطلب", "الهاتف", "الموقع", "الموضوع", "القناة", "الفرع", "تاريخ التسجيل"]
-    const escapeCsv = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`
     const rows = filteredComplaints.map((item) => [
       item.referenceNo,
       categoryLabels[item.type || item.category] ?? item.type ?? item.category,
