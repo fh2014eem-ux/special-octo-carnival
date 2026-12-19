@@ -196,14 +196,14 @@ export default function ComplaintBoxesPage() {
                 <div><label className="block font-semibold mb-1">اسم المشروع</label><Input value={searchProjectName} onChange={event => { setSearchProjectName(event.target.value); setSelectedProject(null) }} placeholder="ابحث باسم المشروع" /></div>
               </div>
               {!selectedProject && projects.length > 0 && <div className="max-h-40 overflow-y-auto border bg-white rounded-lg p-2 space-y-1">
-                {projects.map(project => <button type="button" key={project.id} onClick={() => { setSelectedProject(project); setSearchProjectNo(project.id); setSearchProjectName(project.name); setProjects([]) }} className="w-full p-2 hover:bg-blue-50 rounded flex justify-between gap-3 text-right">
+                {projects.map(project => <button type="button" key={project.id} onClick={() => { setSelectedProject(project); setSearchProjectNo(project.id); setSearchProjectName(project.name); setBoxNumber(`BOX-${project.id}-${Date.now().toString(36).toUpperCase()}`); setProjects([]) }} className="w-full p-2 hover:bg-blue-50 rounded flex justify-between gap-3 text-right">
                   <span className="font-bold font-mono text-blue-900">{project.id}</span><span>{project.name}</span>
                 </button>)}
               </div>}
               {selectedProject && <div className="p-3 bg-blue-50 border rounded-lg text-blue-900">المشروع المحدد: <b>{selectedProject.id} — {selectedProject.name}</b> <Button variant="ghost" size="sm" onClick={() => setSelectedProject(null)}>تغيير</Button></div>}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div><label className="block font-semibold mb-1">رقم الصندوق *</label><Input value={boxNumber} onChange={event => setBoxNumber(event.target.value)} /></div>
+              <div><label className="block font-semibold mb-1">رقم الصندوق *</label><Input value={boxNumber} readOnly placeholder="يُنشأ تلقائياً عند اختيار المشروع" /></div>
               <div><label className="block font-semibold mb-1">عدد الصناديق *</label><Input type="number" min="1" value={boxesCount} onChange={event => setBoxesCount(Number(event.target.value))} /></div>
               <div><label className="block font-semibold mb-1">تاريخ التعليق *</label><Input type="date" value={installDate} onChange={event => setInstallDate(event.target.value)} /></div>
               <div><label className="block font-semibold mb-1">مكان التعليق *</label><Input value={boxLocation} onChange={event => setBoxLocation(event.target.value)} /></div>
