@@ -28,6 +28,7 @@ export default function OperationsPage() {
   const [projectFilter, setProjectFilter] = useState("")
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
+  const [quickFilter, setQuickFilter] = useState("")
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
   const [currentUser, setCurrentUser] = useState<{ id: string; name: string; role: string; branch: string } | null>(null)
@@ -89,9 +90,16 @@ export default function OperationsPage() {
       const createdDate = item.createdAt ? new Date(item.createdAt).toISOString().slice(0, 10) : ""
       const matchesDateFrom = !dateFrom || createdDate >= dateFrom
       const matchesDateTo = !dateTo || createdDate <= dateTo
-      return matchesSearch && matchesStatus && matchesType && matchesChannel && matchesReview && matchesProject && matchesDateFrom && matchesDateTo
+      const matchesQuick = !quickFilter
+        || (quickFilter === "non-closed" && item.status !== "CLOSED")
+        || (quickFilter === "in-progress" && item.status === "IN_PROGRESS")
+        || (quickFilter === "message-success" && Boolean(item.responseMessage) && item.status === "CLOSED")
+        || (quickFilter.startsWith("funder:") && item.projectFunder === quickFilter.slice(7))
+        || (quickFilter.startsWith("sector:") && item.projectSector === quickFilter.slice(7))
+        || (quickFilter.startsWith("creator:") && item.createdByName === quickFilter.slice(8))
+      return matchesSearch && matchesStatus && matchesType && matchesChannel && matchesReview && matchesProject && matchesDateFrom && matchesDateTo && matchesQuick
     })
-  }, [complaints, searchTerm, statusFilter, typeFilter, channelFilter, reviewFilter, projectFilter, dateFrom, dateTo])
+  }, [complaints, searchTerm, statusFilter, typeFilter, channelFilter, reviewFilter, projectFilter, dateFrom, dateTo, quickFilter])
 
   const handleWorkflowAction = async (item: Complaint, action: "approve" | "return_to_entry" | "return_to_branch") => {
     const labels = {
@@ -125,11 +133,13 @@ export default function OperationsPage() {
       toast.error("لا توجد سجلات فعلية مطابقة للتصدير.")
       return
     }
-    const headers = ["رقم العملية", "نوع العملية", "طبيعة العملية", "رقم العملية الرئيس", "رقم المشروع", "اسم المشروع", "الحالة", "حالة مراجعة الفرع", "مقدم الطلب", "الهاتف", "الموقع", "الموضوع", "القناة", "الفرع", "تاريخ التسجيل"]
+    const headers = ["رقم العملية", "نوع العملية", "نوع الإدخال", "رقم الدفعة", "طبيعة العملية", "رقم العملية الرئيس", "رقم المشروع", "اسم المشروع", "الحالة", "حالة مراجعة الفرع", "مقدم الطلب", "الهاتف", "الموقع", "الموضوع", "القناة", "الفرع", "تاريخ التسجيل"]
     const escapeCsv = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`
     const rows = filteredComplaints.map((item) => [
       item.referenceNo,
       categoryLabels[item.type || item.category] ?? item.type ?? item.category,
+      item.entryType || "فردي",
+      item.batchId || "",
       item.operationNature || "جديدة",
       item.parentOperationNumber || "",
       item.projectNumber || "",
@@ -165,6 +175,25 @@ export default function OperationsPage() {
           <p className="text-xs text-slate-500 mt-1">السجلات المحفوظة في قاعدة البيانات والمرئية ضمن صلاحية حسابك</p>
         </div>
         <div className="flex flex-wrap gap-3">
+          <Link href="/operations/bulk"><Button className="bg-indigo-700 text-white font-bold text-xs">إدخال جماعي</Button></Link>
+          <details className="relative">
+            <summary className="cursor-pointer list-none rounded-lg border px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">الوصول السريع ▾</summary>
+            <div className="absolute left-0 z-20 mt-2 max-h-80 w-64 overflow-y-auto rounded-xl border bg-white p-2 shadow-xl">
+              <p className="px-2 py-1 text-[11px] font-bold text-slate-500">حالات العمليات والرسائل</p>
+              {[
+                ["", "إلغاء التصفية السريعة"],
+                ["message-success", "الرسائل المرسلة / المغلقة"],
+                ["non-closed", "العمليات غير المغلقة"],
+                ["in-progress", "العمليات قيد المعالجة"],
+              ].map(([value, label]) => <button key={value} type="button" onClick={() => setQuickFilter(value)} className={`block w-full rounded-lg px-2 py-2 text-right text-xs hover:bg-blue-50 ${quickFilter === value ? "bg-blue-50 font-bold text-blue-900" : ""}`}>{label}</button>)}
+              <p className="mt-2 border-t px-2 py-1 text-[11px] font-bold text-slate-500">حسب الممول</p>
+              {[...new Set(complaints.map(item => item.projectFunder).filter((value): value is string => Boolean(value)))].sort().map(value => <button key={value} type="button" onClick={() => setQuickFilter("funder:" + value)} className="block w-full rounded-lg px-2 py-2 text-right text-xs hover:bg-blue-50">{value}</button>)}
+              <p className="mt-2 border-t px-2 py-1 text-[11px] font-bold text-slate-500">حسب القطاع</p>
+              {[...new Set(complaints.map(item => item.projectSector).filter((value): value is string => Boolean(value)))].sort().map(value => <button key={value} type="button" onClick={() => setQuickFilter("sector:" + value)} className="block w-full rounded-lg px-2 py-2 text-right text-xs hover:bg-blue-50">{value}</button>)}
+              <p className="mt-2 border-t px-2 py-1 text-[11px] font-bold text-slate-500">حسب مدخل البيانات</p>
+              {[...new Set(complaints.map(item => item.createdByName).filter((value): value is string => Boolean(value)))].sort().map(value => <button key={value} type="button" onClick={() => setQuickFilter("creator:" + value)} className="block w-full rounded-lg px-2 py-2 text-right text-xs hover:bg-blue-50">{value}</button>)}
+            </div>
+          </details>
           <Button onClick={handleExportFilteredExcel} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
             تنزيل السجلات الظاهرة CSV
           </Button>
