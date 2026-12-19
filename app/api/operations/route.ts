@@ -155,6 +155,16 @@ export async function POST(request: Request) {
   }
 
   const operationNature = textValue(payload.operationNature, 20) || "جديدة"
+  let duplicateTopicCount = 0
+  if (["شكوى", "بلاغ"].includes(type)) {
+    duplicateTopicCount = await prisma.complaintOperation.count({
+      where: {
+        branch,
+        type,
+        subject: { equals: subject, mode: "insensitive" },
+      },
+    })
+  }
   if (!["جديدة", "مكررة"].includes(operationNature)) {
     return NextResponse.json({ error: "طبيعة العملية غير صحيحة." }, { status: 422 })
   }
@@ -293,7 +303,10 @@ export async function POST(request: Request) {
       })
       return operation
     })
-    return NextResponse.json({ operation: result }, { status: 201 })
+    const warning = duplicateTopicCount >= 3
+      ? `تنبيه: يوجد بالفعل ${duplicateTopicCount} شكاوى/بلاغات بالموضوع نفسه في هذا الفرع؛ العملية الجديدة ستتجاوز الحد الإرشادي المعتاد (2–3).`
+      : null
+    return NextResponse.json({ operation: result, warning }, { status: 201 })
   } catch (error) {
     console.error("Internal operation creation failed", error)
     return NextResponse.json({ error: "تعذر حفظ العملية في قاعدة البيانات. لم يتم تأكيد الحفظ." }, { status: 500 })
