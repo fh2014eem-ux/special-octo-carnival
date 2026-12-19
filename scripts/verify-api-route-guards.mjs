@@ -99,3 +99,20 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("Bulk operation intake and attachment requirements verified.")
+
+const awarenessRoutePath = join(apiRoot, "field-awareness", "route.ts")
+const awarenessRoute = readFileSync(awarenessRoutePath, "utf8")
+if (
+  !awarenessRoute.includes("payload.boxes") ||
+  !awarenessRoute.includes("normalizedBoxes") ||
+  !awarenessRoute.includes("tx.fieldBox.create") ||
+  !awarenessRoute.includes('boxes: { select: { id: true, boxNumber: true')
+) {
+  failures.push("field-awareness/route.ts (multiple individually linked boxes)")
+}
+if (failures.length) {
+  console.error("Additional field-awareness requirements verification failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Multiple awareness-linked complaint boxes verified.")
