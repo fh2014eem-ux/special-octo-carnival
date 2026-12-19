@@ -60,7 +60,7 @@ export default function ReportsAndSyncPage() {
                 {loading === "word" ? "جارٍ التجهيز..." : "تصدير Word"}
               </Button>
               <Button onClick={() => handleExportDoc("pdf")} disabled={loading !== null} className="bg-red-700 hover:bg-red-800 text-white font-bold">
-                {loading === "pdf" ? "جارٍ التجهيز..." : "معاينة / تنزيل PDF"}
+                {loading === "pdf" ? "جارٍ التجهيز..." : "معاينة الطباعة / حفظ PDF"}
               </Button>
             </div>
           </CardContent>
