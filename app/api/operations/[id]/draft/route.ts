@@ -62,7 +62,7 @@ export async function PATCH(
   const description = typeof body.description === "string" ? body.description.trim().slice(0, 10000) : existing.description
 
   if (applicantName.length < 2) return NextResponse.json({ error: "اسم مقدم العملية مطلوب." }, { status: 422 })
-  if (!/^\\d{9}$/.test(phone)) return NextResponse.json({ error: "رقم الهاتف يجب أن يتكون من 9 أرقام." }, { status: 422 })
+  if (!/^\d{9}$/.test(phone)) return NextResponse.json({ error: "رقم الهاتف يجب أن يتكون من 9 أرقام." }, { status: 422 })
   if (!["ذكر", "أنثى"].includes(gender)) return NextResponse.json({ error: "يرجى تحديد الجنس." }, { status: 422 })
   if (applicantRole.length < 2) return NextResponse.json({ error: "صفة مقدم العملية مطلوبة." }, { status: 422 })
   if (subject.length < 3) return NextResponse.json({ error: "موضوع العملية مطلوب." }, { status: 422 })
