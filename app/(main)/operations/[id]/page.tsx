@@ -9,7 +9,8 @@ import { ReferralsPanel } from "@/components/operations/referrals-panel"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
-import { ArrowRight, Loader2 } from "lucide-react"
+import { ArrowRight, Loader2, CheckCircle2, CornerUpLeft, Building2 } from "lucide-react"
+import { useAuth } from "@/lib/auth-context"
 
 type OperationAttachment = { id: string; stage: string; fileName: string; mimeType: string; fileSize: number; createdAt: string }
 type OperationWithAttachments = Operation & { attachmentRecords?: OperationAttachment[] }
@@ -25,6 +26,11 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
   const [op, setOp] = useState<Operation | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [reviewReason, setReviewReason] = useState("")
+  const [reviewBusy, setReviewBusy] = useState(false)
+  const [reviewError, setReviewError] = useState("")
+  const [reviewSuccess, setReviewSuccess] = useState("")
+  const { currentUser } = useAuth()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -80,6 +86,41 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
   }
 
   const location = [op.province, op.directorate, op.isolation, op.village].filter(Boolean).join(" / ")
+  const isSystemAdmin = currentUser?.role === "مدير النظام"
+  const canReview = isSystemAdmin || currentUser?.role === "مسؤول شكاوى وامتثال"
+  const workflowLabels: Record<string, string> = {
+    PENDING_BRANCH_REVIEW: "بانتظار مراجعة مسؤول الشكاوى في الفرع",
+    APPROVED: "معتمدة",
+    RETURNED_TO_ENTRY: "معادة إلى مدخل البيانات للتصحيح",
+    RETURNED_TO_BRANCH: "معادة إلى الفرع من الإدارة العامة",
+  }
+
+  async function submitReview(action: "APPROVE" | "RETURN_TO_ENTRY" | "RETURN_TO_BRANCH") {
+    if (action !== "APPROVE" && !reviewReason.trim()) {
+      setReviewError("اكتب سبب إعادة العملية أولاً.")
+      return
+    }
+    setReviewBusy(true)
+    setReviewError("")
+    setReviewSuccess("")
+    try {
+      const response = await fetch(`/api/operations/${encodeURIComponent(op.id)}/review`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ action, reason: reviewReason }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "تعذر حفظ قرار المراجعة.")
+      setOp(current => current ? { ...current, workflowStatus: payload.operation.workflowStatus, reviewNote: payload.operation.reviewNote, branch: payload.operation.branch } : current)
+      setReviewSuccess("تم حفظ قرار المراجعة وتسجيله في سجل التدقيق.")
+      setReviewReason("")
+    } catch (cause) {
+      setReviewError(cause instanceof Error ? cause.message : "حدث خطأ أثناء المراجعة.")
+    } finally {
+      setReviewBusy(false)
+    }
+  }
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 dir-rtl text-right">
@@ -91,6 +132,29 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
         </div>
         {backLink}
       </div>
+
+      <Card className="border-border/60">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm" dir="rtl">
+          <div>
+            <p className="font-bold text-gray-800">مراجعة واعتماد العملية</p>
+            <p className="mt-1 text-xs text-gray-600">{workflowLabels[op.workflowStatus || "APPROVED"] || "حالة المراجعة غير محددة"}</p>
+            {op.reviewNote && <p className="mt-1 text-xs text-amber-700">ملاحظة المراجعة: {op.reviewNote}</p>}
+          </div>
+          {canReview && op.workflowStatus === "PENDING_BRANCH_REVIEW" && (
+            <div className="w-full space-y-2">
+              <label className="block text-xs font-semibold text-gray-700">سبب الإعادة (إلزامي عند الإعادة)</label>
+              <textarea value={reviewReason} onChange={event => setReviewReason(event.target.value)} rows={2} className="w-full rounded-lg border p-2 text-right" placeholder="اكتب ملاحظات التصحيح المطلوبة..." />
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" disabled={reviewBusy} onClick={() => void submitReview("APPROVE")} className="gap-1"><CheckCircle2 className="size-4" /> اعتماد العملية</Button>
+                <Button type="button" variant="outline" disabled={reviewBusy || !reviewReason.trim()} onClick={() => void submitReview("RETURN_TO_ENTRY")} className="gap-1"><CornerUpLeft className="size-4" /> إعادة لمدخل البيانات</Button>
+                {isSystemAdmin && <Button type="button" variant="outline" disabled={reviewBusy || !reviewReason.trim()} onClick={() => void submitReview("RETURN_TO_BRANCH")} className="gap-1"><Building2 className="size-4" /> إعادة إلى الفرع</Button>}
+              </div>
+            </div>
+          )}
+          {reviewError && <p role="alert" className="w-full text-xs text-red-700">{reviewError}</p>}
+          {reviewSuccess && <p role="status" className="w-full text-xs text-emerald-700">{reviewSuccess}</p>}
+        </CardContent>
+      </Card>
 
       <Card className="border-border/60">
         <CardHeader className="bg-gray-50/50 py-3 border-b">
