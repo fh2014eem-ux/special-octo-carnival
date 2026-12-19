@@ -158,7 +158,6 @@ export default function OperationsPage() {
       item.createdAt ? new Date(item.createdAt).toLocaleString("ar") : "",
     ])
     const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows])
-    worksheet["!views"] = [{ rightToLeft: true }]
     worksheet["!cols"] = headers.map((header) => ({ wch: Math.max(14, Math.min(30, header.length + 5)) }))
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, "سجل العمليات")
