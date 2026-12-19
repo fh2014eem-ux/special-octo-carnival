@@ -74,6 +74,8 @@ interface FieldFormContentProps {
   setBoxChoiceReason: (val: string) => void
   boxChooserName: string
   setBoxChooserName: (val: string) => void
+  boxes: Array<{ boxNumber: string; installDate: string; location: string; reason: string; chosenBy: string }>
+  setBoxes: React.Dispatch<React.SetStateAction<Array<{ boxNumber: string; installDate: string; location: string; reason: string; chosenBy: string }>>>
   hasBoard: "نعم" | "لا"
   setHasBoard: (val: "نعم" | "لا") => void
   noBoardReason: string
@@ -162,7 +164,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
     boxCount, setBoxCount, boxHangDate, setBoxHangDate,
     boxLocation, setBoxLocation, boxChoiceReason, setBoxChoiceReason,
     boxNumber, setBoxNumber,
-    boxChooserName, setBoxChooserName,
+    boxChooserName, setBoxChooserName, boxes, setBoxes,
     hasBoard, setHasBoard, noBoardReason, setNoBoardReason,
     boardCount, setBoardCount, boardLocation, setBoardLocation, boardReason, setBoardReason,
     hasMinutesBook, setHasMinutesBook, noMinutesBookReason, setNoMinutesBookReason,
@@ -744,24 +746,27 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                             <Input value={noBoxReason} onChange={(e) => setNoBoxReason(e.target.value)} placeholder="اكتب السبب..." className="h-8 bg-rose-50" />
                           </div>
                         ) : (
-                          <div className="space-y-2">
-                            <div className="grid grid-cols-2 gap-2">
-                              <div>
-                                <label className="block text-[10px] text-slate-600 mb-0.5">عدد الصناديق</label>
-                                <Input type="number" value={boxCount} onChange={(e) => setBoxCount(Number(e.target.value))} className="h-8" />
-                              </div>
-                              <div>
-                                <label className="block text-[10px] text-slate-600 mb-0.5">رقم الصندوق (إن وجد)</label>
-                                <Input value={boxNumber} onChange={(e) => setBoxNumber(e.target.value)} className="h-8" />
-                              </div>
-                              <div>
-                                <label className="block text-[10px] text-slate-600 mb-0.5">تاريخ تعليق الصندوق</label>
-                                <Input type="date" value={boxHangDate} onChange={(e) => setBoxHangDate(e.target.value)} className="h-8" />
-                              </div>
+                          <div className="space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold text-slate-700">تفاصيل كل صندوق على حدة</span>
+                              <Button type="button" size="sm" variant="outline" onClick={() => setBoxes(current => current.length >= 100 ? current : [...current, { boxNumber: "", installDate: "", location: "", reason: "", chosenBy: "" }])}>+ إضافة صندوق</Button>
                             </div>
-                            <Input value={boxLocation} onChange={(e) => setBoxLocation(e.target.value)} placeholder="موقع تعليق الصندوق" className="h-8" />
-                            <Input value={boxChoiceReason} onChange={(e) => setBoxChoiceReason(e.target.value)} placeholder="سبب اختيار مكان التعليق" className="h-8" />
-                            <Input value={boxChooserName} onChange={(e) => setBoxChooserName(e.target.value)} placeholder="الشخص الذي قام باختيار مكان الصندوق" className="h-8" />
+                            {boxes.map((box, index) => (
+                              <div key={index} className="space-y-2 rounded-lg border bg-slate-50 p-3">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[11px] font-bold">الصندوق رقم {index + 1}</span>
+                                  {boxes.length > 1 && <button type="button" className="text-[10px] text-red-700" onClick={() => setBoxes(current => current.filter((_, i) => i !== index))}>حذف الصندوق</button>}
+                                </div>
+                                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                                  <Input value={box.boxNumber} onChange={e => setBoxes(current => current.map((item, i) => i === index ? { ...item, boxNumber: e.target.value } : item))} placeholder="رقم الصندوق (اتركه فارغاً للتوليد الآلي)" className="h-8" />
+                                  <Input type="date" value={box.installDate} onChange={e => setBoxes(current => current.map((item, i) => i === index ? { ...item, installDate: e.target.value } : item))} className="h-8" />
+                                  <Input value={box.location} onChange={e => setBoxes(current => current.map((item, i) => i === index ? { ...item, location: e.target.value } : item))} placeholder="موقع تعليق الصندوق" className="h-8" />
+                                  <Input value={box.reason} onChange={e => setBoxes(current => current.map((item, i) => i === index ? { ...item, reason: e.target.value } : item))} placeholder="سبب اختيار مكان التعليق" className="h-8" />
+                                  <Input value={box.chosenBy} onChange={e => setBoxes(current => current.map((item, i) => i === index ? { ...item, chosenBy: e.target.value } : item))} placeholder="الشخص الذي اختار الموقع" className="h-8 md:col-span-2" />
+                                </div>
+                              </div>
+                            ))}
+                            <p className="text-[10px] text-slate-500">سيُنشأ سجل مستقل لكل صندوق ويرتبط بتقرير التوعية نفسه.</p>
                           </div>
                         )}
                       </CardContent>
