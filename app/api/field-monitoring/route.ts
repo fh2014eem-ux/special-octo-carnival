@@ -27,7 +27,7 @@ export async function GET() {
       take: 500,
       select: {
         id: true, projectNumber: true, projectName: true, visitStartDate: true,
-        visitEndDate: true, location: true, team: true, goal: true, result: true, createdAt: true,
+        visitEndDate: true, location: true, team: true, goal: true, result: true, createdAt: true,\n        attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
       },
     })
     return NextResponse.json({ items: records })
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
           operationId: created.id,
           action: "FIELD_MONITORING_VISIT_CREATED",
           performedBy: user.id,
-          details: JSON.stringify({ projectNumber: created.projectNumber, visitStartDate: visitStartDate.toISOString(), visitEndDate: visitEndDate.toISOString() }),
+          details: JSON.stringify({ projectNumber: created.projectNumber, visitStartDate: visitStartDate.toISOString(), visitEndDate: visitEndDate.toISOString(), attachmentCount: savedAttachments.length }),
         },
       })
       return created
