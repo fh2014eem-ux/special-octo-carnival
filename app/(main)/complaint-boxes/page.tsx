@@ -23,7 +23,6 @@ type Minute = {
 
 export default function ComplaintBoxesPage() {
   const [activeTab, setActiveTab] = useState<"boxes" | "minutes">("boxes")
-  const [filterQuery, setFilterQuery] = useState("")
   const [projects, setProjects] = useState<Project[]>([])
   const [searchProjectNo, setSearchProjectNo] = useState("")
   const [searchProjectName, setSearchProjectName] = useState("")
@@ -107,12 +106,8 @@ export default function ComplaintBoxesPage() {
     [complaints, reports, requests, suggestions, inquiries, compliments],
   )
   const isValidSum = calculatedSum === totalAccepted
-  const filteredBoxes = boxes.filter(item =>
-    [item.boxNumber, item.projectNumber, item.projectName].some(value => value.toLowerCase().includes(filterQuery.toLowerCase())),
-  )
-  const filteredMinutes = minutes.filter(item =>
-    [item.minuteNumber, item.boxNumber, item.projectNumber, item.projectName].some(value => value.toLowerCase().includes(filterQuery.toLowerCase())),
-  )
+  const filteredBoxes = boxes
+  const filteredMinutes = minutes
   const delay = useMemo(() => {
     if (!expectedDate || !minutesOpeningDate) return "—"
     const days = Math.ceil((Date.parse(minutesOpeningDate) - Date.parse(expectedDate)) / 86400000)
@@ -142,7 +137,13 @@ export default function ComplaintBoxesPage() {
 
   async function saveMinute() {
     if (!selectedBox) { toast.error("يرجى اختيار صندوق مسجل."); return }
-    if (!isValidSum) { toast.error("مجموع أنواع العمليات يجب أن يساوي إجمالي المقبول."); return }
+    if (!minutesOpeningDate || !expectedDate || !minutesDate || !deliveryDate || !openingCommittee.trim()) {
+      toast.error("يرجى استكمال تواريخ الفتح والتسليم وتاريخ المحضر واسم لجنة الفتح.")
+      return
+    }
+    if (minuteFiles.length === 0) { toast.error("لا يمكن حفظ محضر الفتح دون إرفاق مستند واحد على الأقل."); return }
+    if (totalRejected > 0 && !rejectionReason.trim()) { toast.error("يرجى إدخال سبب رفض الوثائق."); return }
+    if (!isValidSum) { toast.error("مجموع أنواع العمليات يجب أن يساوي إجمالي الوثائق المقبولة."); return }
     setSaving(true)
     try {
       const form = new FormData()
@@ -180,11 +181,9 @@ export default function ComplaintBoxesPage() {
         </div>
       </div>
 
-      <Card className="border bg-slate-50/50 shadow-sm"><CardContent className="p-4 flex gap-3 items-center text-xs">
-        <span className="font-bold text-slate-700">بحث:</span>
-        <Input value={filterQuery} onChange={event => setFilterQuery(event.target.value)} placeholder="رقم الصندوق أو المحضر أو المشروع..." className="bg-white" />
-        <Button variant="outline" onClick={() => void loadRecords()} disabled={loading}>تحديث</Button>
-      </CardContent></Card>
+      <div className="flex justify-end">
+        <Button variant="outline" onClick={() => void loadRecords()} disabled={loading}>تحديث السجلات</Button>
+      </div>
 
       {activeTab === "boxes" && <div className="space-y-6">
         <Card className="border bg-white shadow-sm">
