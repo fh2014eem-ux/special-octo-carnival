@@ -68,7 +68,7 @@ export async function POST(
 
       const details = readDetails(operation.additionalData)
       const current = typeof details.workflowStatus === "string" ? details.workflowStatus : "APPROVED"
-      if (action === "approve" && !["PENDING_BRANCH_REVIEW", "RETURNED_TO_ENTRY"].includes(current)) {
+      if (action === "approve" && current !== "PENDING_BRANCH_REVIEW") {
         return { error: "لا يمكن اعتماد العملية في حالتها الحالية.", status: 409 as const }
       }
       if (action === "return_to_entry" && current !== "PENDING_BRANCH_REVIEW") {
