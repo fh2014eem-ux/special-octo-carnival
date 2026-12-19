@@ -147,6 +147,7 @@ export async function POST(request: Request) {
             location: textValue(item.location, 500) || textValue(payload.awarenessPlace, 500),
             reason: textValue(item.reason, 1000),
             chosenBy: textValue(item.chosenBy, 200),
+            boxCount: 1,
             index,
           }
         })
@@ -156,6 +157,7 @@ export async function POST(request: Request) {
           location: textValue(payload.boxLocation, 500) || textValue(payload.awarenessPlace, 500),
           reason: textValue(payload.boxChoiceReason, 1000),
           chosenBy: textValue(payload.boxChooserName, 200),
+          boxCount: countValue(payload.boxCount),
           index: 0,
         }] : []))
     : []
@@ -169,7 +171,7 @@ export async function POST(request: Request) {
   if (new Set(suppliedNumbers).size !== suppliedNumbers.length) {
     return NextResponse.json({ error: "لا يجوز تكرار رقم الصندوق داخل تقرير التوعية نفسه." }, { status: 422 })
   }
-  const requestedBoxCount = normalizedBoxes.length
+  const requestedBoxCount = rawBoxes.length ? normalizedBoxes.length : (hasBox ? countValue(payload.boxCount) : 0)
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(activityDate) || Number.isNaN(Date.parse(activityDate))) {
     return NextResponse.json({ error: "تاريخ تنفيذ التوعية غير صحيح." }, { status: 422 })
@@ -255,7 +257,7 @@ export async function POST(request: Request) {
               reasonForPlace: box.reason,
               chosenBy: box.chosenBy,
               branch,
-              boxCount: 1,
+              boxCount: box.boxCount,
               sourceType: "AWARENESS",
               sourceAwarenessId: created.id,
               sourceBoxIndex: box.index,
