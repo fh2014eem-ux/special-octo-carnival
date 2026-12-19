@@ -39,7 +39,7 @@ export default function CorrectReturnedOperationPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch(`/api/operations/${encodeURIComponent(params.id)}/edit`, {
+    fetch(`/api/operations/${encodeURIComponent(params.id)}/draft`, {
       cache: "no-store", credentials: "same-origin", signal: controller.signal,
     }).then(async response => {
       const payload = await response.json().catch(() => ({}))
@@ -61,7 +61,7 @@ export default function CorrectReturnedOperationPage() {
   const submit = async () => {
     setSaving(true)
     try {
-      const response = await fetch(`/api/operations/${encodeURIComponent(params.id)}/edit`, {
+      const response = await fetch(`/api/operations/${encodeURIComponent(params.id)}/draft`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
