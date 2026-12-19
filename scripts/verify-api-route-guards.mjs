@@ -50,3 +50,24 @@ if (failures.length) {
 }
 
 console.log(`API route guard static check passed: ${routes.length} route files scanned; auth handler and documented public intake handled explicitly.`)
+
+const authRoutePath = join(apiRoot, "auth", "[...all]", "route.ts")
+const authRoute = readFileSync(authRoutePath, "utf8")
+if (
+  !authRoute.includes('pathname.endsWith("/sign-up/email")') ||
+  !authRoute.includes("التسجيل الذاتي غير متاح")
+) {
+  failures.push("auth/[...all]/route.ts (public self-registration must stay blocked)")
+}
+
+const usersRoutePath = join(apiRoot, "users", "route.ts")
+const usersRoute = readFileSync(usersRoutePath, "utf8")
+if (
+  !usersRoute.includes("export async function POST") ||
+  !usersRoute.includes("auth.api.signUpEmail") ||
+  !usersRoute.includes("const branch = systemAdmin ? requestedBranch : user.branch!") ||
+  !usersRoute.includes("const role = systemAdmin ? requestedRole : DATA_ENTRY_ROLE") ||
+  !usersRoute.includes('action: "USER_ACCOUNT_CREATED"')
+) {
+  failures.push("users/route.ts (guarded account provisioning and branch scope)")
+}
