@@ -171,3 +171,17 @@ Scope: read-only source review; no database, Neon, Vercel Production, or `main` 
 ### ما لم يختبر بعد
 - يلزم اختبار حفظ تقرير واحد يحتوي على أكثر من صندوق فعلياً في قاعدة اختبار، ثم فتح صفحة صناديق الشكاوى ومحضر الفتح للتحقق من ظهور كل صندوق كسجل مستقل.
 - يلزم اختبار إعادة إرسال التقرير بنفس `requestKey` للتأكد من عدم إنشاء صناديق مكررة، واختبار تكرار رقم صندوق داخل الدفعة.
+
+## نتائج التحقق الآلي للدفعة الحالية — 2026-12-19
+
+- اكتمل GitHub Actions workflow `CHM-SFD isolated branch validation` بنجاح على commit `2edf1bf549a89e4cd83980afdbe34c438ea77d53`، run `50430485298`.
+- اكتمل GitHub Actions workflow `CHM-SFD Windows validation and package` بنجاح على commit نفسه، run `50430485303`.
+- وظيفة Windows تضمنت تثبيتاً نظيفاً، وفحص TypeScript والبناء وإعداد حزمة Windows. أنشأ workflow artifact باسم `CHM-SFD-Windows-Test-Package` (artifact id `17285298884`، الحجم 1,994,027 بايت). الحزمة artifact للاختبار، وليست اعتماداً نهائياً بعد اختبار المستخدم على جهازه.
+- وظيفة التحقق المعزول شغّلت تحقق Prisma وتوليد العميل واختبارات حراسة API وفحص Store وTypeScript وبناء Next.js وفحوص HTTP.
+- لم يوجد Deployment على Vercel للـ SHA الحالي عند الاستعلام. محاولة إنشاء Preview عبر Vercel API رُفضت بسبب بلوغ حد الخطة `api-deployments-free-per-day`، مع مهلة 24 ساعة. لم تُجر أي محاولة Production ولم تتغير إعدادات المشروع أو الخطة.
+- أحدث Preview سابق ظاهر في السجل هو commit `df28f609421886fc326e8e7c74298761f135108a` بحالة READY، لكنه أقدم من commit الحالي ولا يمثل التعديلات الأخيرة.
+
+### ما يلزم الآن
+- إعادة محاولة نشر Preview بعد انقضاء حد Vercel، أو أن ينشئ المستخدم Preview من GitHub/Vercel UI بعد حل حد الاستخدام، دون ترقية Production.
+- تنزيل artifact والتحقق من ZIP وتشغيله محلياً على Windows 10، ثم اختبار تدفقات العمليات والمرفقات والصناديق وقاعدة البيانات.
+- عدم اعتماد ZIP كإصدار نهائي حتى نجاح اختبار المستخدم التشغيلي.
