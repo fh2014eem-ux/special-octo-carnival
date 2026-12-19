@@ -45,8 +45,8 @@ jobs:
       - name: Package clean source ZIP (no node_modules or secrets)
         shell: pwsh
         run: |
-          $archive = Join-Path $env:RUNNER_TEMP "CHM-SFD-Windows.zip"
-          git archive --format=zip --prefix=CHM-SFD/ HEAD -- . ':!source-extracted' ':!**/*.zip' ':!*.zip' -o $archive
+          $archive = Join-Path $env:GITHUB_WORKSPACE "CHM-SFD-Windows.zip"
+          git archive --format=zip --prefix=CHM-SFD/ --output $archive HEAD -- . ':!source-extracted' ':!**/*.zip' ':!*.zip'
           if (-not (Test-Path $archive)) {
             throw "Windows source package was not created."
           }
