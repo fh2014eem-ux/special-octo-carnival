@@ -59,6 +59,11 @@ function fromOperation(row: any): Complaint {
     referenceNo: row.operationNumber,
     type: row.type ?? "",
     operationNature: typeof details.operationNature === "string" ? details.operationNature : "جديدة",
+    entryType: typeof details.entryType === "string" ? details.entryType : "فردي",
+    batchId: typeof details.batchId === "string" ? details.batchId : null,
+    projectFunder: typeof details.projectFunder === "string" ? details.projectFunder : null,
+    projectSector: typeof details.projectSector === "string" ? details.projectSector : null,
+    createdByName: row.createdBy ? (row.createdBy.name || row.createdBy.username || null) : null,
     parentOperationNumber: typeof details.parentOperationNumber === "string" ? details.parentOperationNumber : null,
     workflowStatus: typeof details.workflowStatus === "string" ? details.workflowStatus : "APPROVED",
     reviewNote: typeof details.reviewNote === "string" ? details.reviewNote : null,
@@ -93,6 +98,7 @@ function fromOperation(row: any): Complaint {
 
 const complaintInclude = {
   assignedUser: { select: { id: true, name: true } },
+  createdBy: { select: { name: true, username: true } },
 } as const
 
 export async function listComplaints(
