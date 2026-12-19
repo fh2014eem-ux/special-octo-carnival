@@ -77,6 +77,7 @@ export async function POST(request: Request) {
   }
 
   const results: Array<{ id: string; operationNumber: string }> = []
+  const warnings: string[] = []
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index]
     const name = typeof item.name === "string" ? item.name.trim() : ""
@@ -126,11 +127,12 @@ export async function POST(request: Request) {
         partial: results.length > 0,
       }, { status: response.status })
     }
+    if (typeof payload?.warning === "string" && payload.warning) warnings.push(payload.warning)
     if (!payload?.operation?.id || !payload?.operation?.operationNumber) {
       return NextResponse.json({ error: "لم يؤكد الخادم حفظ إحدى العمليات.", created: results, partial: true }, { status: 502 })
     }
     results.push({ id: payload.operation.id, operationNumber: payload.operation.operationNumber })
   }
 
-  return NextResponse.json({ batchId, count: results.length, attachmentCount, operations: results }, { status: 201 })
+  return NextResponse.json({ batchId, count: results.length, attachmentCount, warnings, operations: results }, { status: 201 })
 }
