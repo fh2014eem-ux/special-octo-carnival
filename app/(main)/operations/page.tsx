@@ -24,6 +24,7 @@ export default function OperationsPage() {
   const [statusFilter, setStatusFilter] = useState<"الكل" | ComplaintStatus>("الكل")
   const [typeFilter, setTypeFilter] = useState("الكل")
   const [channelFilter, setChannelFilter] = useState("الكل")
+  const [reviewFilter, setReviewFilter] = useState("الكل")
   const [projectFilter, setProjectFilter] = useState("")
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
@@ -78,13 +79,14 @@ export default function OperationsPage() {
       const matchesStatus = statusFilter === "الكل" || item.status === statusFilter
       const matchesType = typeFilter === "الكل" || (item.type || item.category) === typeFilter
       const matchesChannel = channelFilter === "الكل" || item.channel === channelFilter
+      const matchesReview = reviewFilter === "الكل" || item.workflowStatus === reviewFilter
       const matchesProject = !projectFilter.trim() || [item.projectNumber, item.projectName].some(value => String(value || "").toLocaleLowerCase().includes(projectFilter.trim().toLocaleLowerCase()))
       const createdDate = item.createdAt ? new Date(item.createdAt).toISOString().slice(0, 10) : ""
       const matchesDateFrom = !dateFrom || createdDate >= dateFrom
       const matchesDateTo = !dateTo || createdDate <= dateTo
-      return matchesSearch && matchesStatus && matchesType && matchesChannel && matchesProject && matchesDateFrom && matchesDateTo
+      return matchesSearch && matchesStatus && matchesType && matchesChannel && matchesReview && matchesProject && matchesDateFrom && matchesDateTo
     })
-  }, [complaints, searchTerm, statusFilter, typeFilter, channelFilter, projectFilter, dateFrom, dateTo])
+  }, [complaints, searchTerm, statusFilter, typeFilter, channelFilter, reviewFilter, projectFilter, dateFrom, dateTo])
 
   const handleExportFilteredExcel = () => {
     if (filteredComplaints.length === 0) {
@@ -176,6 +178,16 @@ export default function OperationsPage() {
             </select>
           </div>
           <div>
+            <label className="block text-xs font-semibold mb-1">مراجعة الفرع:</label>
+            <select value={reviewFilter} onChange={event => setReviewFilter(event.target.value)} className="w-full p-2 border rounded-lg text-xs bg-white">
+              <option value="الكل">جميع حالات المراجعة</option>
+              <option value="PENDING_BRANCH_REVIEW">بانتظار مراجعة الفرع</option>
+              <option value="APPROVED">معتمدة</option>
+              <option value="RETURNED_TO_ENTRY">معادة لمدخل البيانات</option>
+              <option value="RETURNED_TO_BRANCH">معادة إلى الفرع</option>
+            </select>
+          </div>
+          <div>
             <label className="block text-xs font-semibold mb-1">المشروع (رقم أو اسم):</label>
             <Input value={projectFilter} onChange={event => setProjectFilter(event.target.value)} placeholder="ابحث بالمشروع" className="text-xs bg-slate-50" />
           </div>
@@ -216,12 +228,13 @@ export default function OperationsPage() {
                   <th className="p-3">الموضوع</th>
                   <th className="p-3">الموقع</th>
                   <th className="p-3">الحالة</th>
+                  <th className="p-3">مراجعة الفرع</th>
                   <th className="p-3">تاريخ التسجيل</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredComplaints.length === 0 ? (
-                  <tr><td colSpan={11} className="p-6 text-center text-slate-500">لا توجد سجلات فعلية مطابقة للبحث والتصفية.</td></tr>
+                  <tr><td colSpan={12} className="p-6 text-center text-slate-500">لا توجد سجلات فعلية مطابقة للبحث والتصفية.</td></tr>
                 ) : filteredComplaints.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                     <td className="p-3 font-mono font-bold text-blue-900">{item.referenceNo}</td>
@@ -234,6 +247,7 @@ export default function OperationsPage() {
                     <td className="p-3 text-slate-600">{item.title}</td>
                     <td className="p-3 text-slate-600">{item.location || "—"}</td>
                     <td className="p-3"><span className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">{statusLabels[item.status] ?? item.status}</span></td>
+                    <td className="p-3 text-xs">{({ PENDING_BRANCH_REVIEW: "بانتظار المراجعة", APPROVED: "معتمدة", RETURNED_TO_ENTRY: "معادة للتصحيح", RETURNED_TO_BRANCH: "معادة للفرع" } as Record<string, string>)[item.workflowStatus || "APPROVED"] || "—"}</td>
                     <td className="p-3 text-slate-600">{item.createdAt ? new Date(item.createdAt).toLocaleDateString("ar") : "—"}</td>
                   </tr>
                 ))}
