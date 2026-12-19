@@ -93,7 +93,7 @@ export default function OperationsPage() {
       const matchesQuick = !quickFilter
         || (quickFilter === "non-closed" && item.status !== "CLOSED")
         || (quickFilter === "in-progress" && item.status === "IN_PROGRESS")
-        || (quickFilter === "message-success" && Boolean(item.responseMessage) && item.status === "CLOSED")
+        || (quickFilter === "message-recorded" && Boolean(item.responseMessage))
         || (quickFilter.startsWith("funder:") && item.projectFunder === quickFilter.slice(7))
         || (quickFilter.startsWith("sector:") && item.projectSector === quickFilter.slice(7))
         || (quickFilter.startsWith("creator:") && item.createdByName === quickFilter.slice(8))
@@ -182,7 +182,7 @@ export default function OperationsPage() {
               <p className="px-2 py-1 text-[11px] font-bold text-slate-500">حالات العمليات والرسائل</p>
               {[
                 ["", "إلغاء التصفية السريعة"],
-                ["message-success", "الرسائل المرسلة / المغلقة"],
+                ["message-recorded", "عمليات لديها نص رد مسجل"],
                 ["non-closed", "العمليات غير المغلقة"],
                 ["in-progress", "العمليات قيد المعالجة"],
               ].map(([value, label]) => <button key={value} type="button" onClick={() => setQuickFilter(value)} className={`block w-full rounded-lg px-2 py-2 text-right text-xs hover:bg-blue-50 ${quickFilter === value ? "bg-blue-50 font-bold text-blue-900" : ""}`}>{label}</button>)}
