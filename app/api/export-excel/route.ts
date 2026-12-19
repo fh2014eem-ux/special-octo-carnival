@@ -105,6 +105,7 @@ export async function GET(req: NextRequest) {
       "اسم المشروع": record.projectName ?? "",
       "قناة الاستقبال": record.channel,
       "حالة العملية": record.status,
+      "حالة مراجعة الفرع": String(details.workflowStatus || "معتمدة"),
       "الأولوية": record.priority,
       "الحساسية": record.sensitivity ?? "",
       "ملخص العملية": record.description,
