@@ -135,10 +135,40 @@ export async function POST(request: Request) {
   }
 
   const hasBox = payload.hasBox === "نعم"
-  const requestedBoxCount = countValue(payload.boxCount)
-  if (hasBox && requestedBoxCount < 1) {
-    return NextResponse.json({ error: "عدد صناديق الشكاوى يجب أن يكون واحداً على الأقل." }, { status: 422 })
+  const rawBoxes = Array.isArray(payload.boxes) ? payload.boxes : []
+  const normalizedBoxes = hasBox
+    ? (rawBoxes.length
+      ? rawBoxes.slice(0, 100).map((entry, index) => {
+          const item = entry && typeof entry === "object" && !Array.isArray(entry) ? entry as Record<string, unknown> : {}
+          return {
+            boxNumber: textValue(item.boxNumber, 100),
+            installDate: textValue(item.installDate, 30) || activityDate,
+            location: textValue(item.location, 500) || textValue(payload.awarenessPlace, 500),
+            reason: textValue(item.reason, 1000),
+            chosenBy: textValue(item.chosenBy, 200),
+            index,
+          }
+        })
+      : (countValue(payload.boxCount) > 0 ? [{
+          boxNumber: textValue(payload.boxNumber, 100),
+          installDate: textValue(payload.boxHangDate, 30) || activityDate,
+          location: textValue(payload.boxLocation, 500) || textValue(payload.awarenessPlace, 500),
+          reason: textValue(payload.boxChoiceReason, 1000),
+          chosenBy: textValue(payload.boxChooserName, 200),
+          index: 0,
+        }] : []))
+    : []
+  if (hasBox && (normalizedBoxes.length < 1 || rawBoxes.length > 100)) {
+    return NextResponse.json({ error: "أضف بيانات صندوق واحد على الأقل، وبحد أقصى 100 صندوق في التقرير." }, { status: 422 })
   }
+  if (hasBox && normalizedBoxes.some(box => !box.location || !/^\\d{4}-\\d{2}-\\d{2}$/.test(box.installDate))) {
+    return NextResponse.json({ error: "يجب تحديد موقع وتاريخ تعليق صحيح لكل صندوق." }, { status: 422 })
+  }
+  const suppliedNumbers = normalizedBoxes.map(box => box.boxNumber.toLocaleLowerCase()).filter(Boolean)
+  if (new Set(suppliedNumbers).size !== suppliedNumbers.length) {
+    return NextResponse.json({ error: "لا يجوز تكرار رقم الصندوق داخل تقرير التوعية نفسه." }, { status: 422 })
+  }
+  const requestedBoxCount = normalizedBoxes.length
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(activityDate) || Number.isNaN(Date.parse(activityDate))) {
     return NextResponse.json({ error: "تاريخ تنفيذ التوعية غير صحيح." }, { status: 422 })
@@ -213,33 +243,38 @@ export async function POST(request: Request) {
         })
       }
       if (hasBox) {
-        const suppliedBoxNumber = textValue(payload.boxNumber, 100)
-        await tx.fieldBox.create({
-          data: {
-            boxNumber: suppliedBoxNumber || `AWR-${created.id.slice(0, 12).toUpperCase()}`,
-            projectNumber: project.projectNumber,
-            projectName: project.projectName,
-            installLocation: textValue(payload.boxLocation, 500) || textValue(payload.awarenessPlace, 500),
-            installDate: textValue(payload.boxHangDate, 30) || activityDate,
-            reasonForPlace: textValue(payload.boxChoiceReason, 1000),
-            chosenBy: textValue(payload.boxChooserName, 200),
-            branch,
-            boxCount: requestedBoxCount,
-            sourceType: "AWARENESS",
-            sourceAwarenessId: created.id,
-            sourceBoxIndex: 0,
-            sourceBoxKey: `${requestKey}:0`,
-            projectSector: projectDataText(project.data, ["sector", "sectorMain", "القطاع", "القطاع الرئيسي"]).slice(0, 200),
-            projectUnit: projectDataText(project.data, ["unit", "الوحدة", "الوحده"]).slice(0, 200),
-            funder: projectDataText(project.data, ["funder", "الممول"]).slice(0, 200),
-          },
-        })
+        for (const box of normalizedBoxes) {
+          await tx.fieldBox.create({
+            data: {
+              boxNumber: box.boxNumber || `AWR-${created.id.slice(0, 8).toUpperCase()}-${String(box.index + 1).padStart(2, "0")}`,
+              projectNumber: project.projectNumber,
+              projectName: project.projectName,
+              installLocation: box.location,
+              installDate: box.installDate,
+              reasonForPlace: box.reason,
+              chosenBy: box.chosenBy,
+              branch,
+              boxCount: 1,
+              sourceType: "AWARENESS",
+              sourceAwarenessId: created.id,
+              sourceBoxIndex: box.index,
+              sourceBoxKey: `${requestKey}:${box.index}`,
+              projectSector: projectDataText(project.data, ["sector", "sectorMain", "القطاع", "القطاع الرئيسي"]).slice(0, 200),
+              projectUnit: projectDataText(project.data, ["unit", "الوحدة", "الوحده"]).slice(0, 200),
+              funder: projectDataText(project.data, ["funder", "الممول"]).slice(0, 200),
+            },
+          })
+        }
         await tx.auditLog.create({
           data: {
             operationId: created.id,
-            action: "FIELD_BOX_CREATED_FROM_AWARENESS",
+            action: "FIELD_BOXES_CREATED_FROM_AWARENESS",
             performedBy: user.id,
-            details: JSON.stringify({ projectNumber: created.projectNumber, boxCount: requestedBoxCount }),
+            details: JSON.stringify({
+              projectNumber: created.projectNumber,
+              boxCount: normalizedBoxes.length,
+              boxes: normalizedBoxes.map(box => ({ boxNumber: box.boxNumber || null, location: box.location, installDate: box.installDate })),
+            }),
           },
         })
       }
