@@ -18,6 +18,50 @@ function parseDetails(value: string | null): Record<string, unknown> {
   }
 }
 
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  if (user.role !== DATA_ENTRY_ROLE || !user.branch) {
+    return NextResponse.json({ error: "هذه الشاشة مخصصة لمدخل البيانات المرتبط بالفرع." }, { status: 403 })
+  }
+  const { id } = await params
+  const operation = await prisma.complaintOperation.findFirst({
+    where: { OR: [{ id }, { operationNumber: id }], branch: user.branch, createdById: user.id },
+    select: {
+      id: true, operationNumber: true, applicantName: true, phone: true, gender: true,
+      applicantRole: true, defendant: true, subject: true, description: true,
+      governorate: true, directorate: true, subDistrict: true, villageOrNeighborhood: true,
+      additionalData: true,
+    },
+  })
+  if (!operation) return NextResponse.json({ error: "العملية غير متاحة للتعديل أو لا تتبع حسابك." }, { status: 404 })
+  const details = parseDetails(operation.additionalData)
+  if (details.workflowStatus !== "RETURNED_TO_ENTRY") {
+    return NextResponse.json({ error: "العملية ليست معادة إلى مدخل البيانات للتصحيح." }, { status: 409 })
+  }
+  return NextResponse.json({
+    operation: {
+      id: operation.id,
+      operationNumber: operation.operationNumber,
+      applicantName: operation.applicantName,
+      phone: operation.phone,
+      gender: operation.gender,
+      applicantRole: operation.applicantRole || "",
+      defendant: operation.defendant || "",
+      subject: operation.subject,
+      description: operation.description,
+      governorate: operation.governorate || "",
+      directorate: operation.directorate || "",
+      subDistrict: operation.subDistrict || "",
+      villageOrNeighborhood: operation.villageOrNeighborhood || "",
+      reviewNote: typeof details.reviewNote === "string" ? details.reviewNote : "",
+    },
+  }, { headers: { "Cache-Control": "no-store" } })
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
