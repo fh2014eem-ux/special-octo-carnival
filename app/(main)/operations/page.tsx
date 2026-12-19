@@ -30,6 +30,7 @@ export default function OperationsPage() {
   const [dateTo, setDateTo] = useState("")
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
+  const [currentUser, setCurrentUser] = useState<{ id: string; name: string; role: string; branch: string } | null>(null)
 
   const loadComplaints = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
@@ -59,6 +60,10 @@ export default function OperationsPage() {
   useEffect(() => {
     const controller = new AbortController()
     void loadComplaints(controller.signal)
+    fetch("/api/session", { cache: "no-store", credentials: "same-origin", signal: controller.signal })
+      .then(async response => response.ok ? response.json() : null)
+      .then(payload => { if (payload?.user) setCurrentUser(payload.user) })
+      .catch(() => undefined)
     return () => controller.abort()
   }, [loadComplaints])
 
@@ -87,6 +92,33 @@ export default function OperationsPage() {
       return matchesSearch && matchesStatus && matchesType && matchesChannel && matchesReview && matchesProject && matchesDateFrom && matchesDateTo
     })
   }, [complaints, searchTerm, statusFilter, typeFilter, channelFilter, reviewFilter, projectFilter, dateFrom, dateTo])
+
+  const handleWorkflowAction = async (item: Complaint, action: "approve" | "return_to_entry" | "return_to_branch") => {
+    const labels = {
+      approve: "اعتماد العملية",
+      return_to_entry: "إعادة العملية إلى مدخل البيانات للتصحيح",
+      return_to_branch: "إعادة العملية إلى الفرع",
+    }
+    const note = action === "approve" ? "" : window.prompt(`يرجى إدخال سبب ${labels[action]}:`)?.trim() || ""
+    if (action !== "approve" && note.length < 3) {
+      toast.error("يجب إدخال سبب واضح للإعادة.")
+      return
+    }
+    try {
+      const response = await fetch(`/api/operations/${encodeURIComponent(item.id)}/workflow`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, note }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error || "تعذر تنفيذ إجراء المراجعة.")
+      toast.success(`تم ${labels[action]} بنجاح.`)
+      await loadComplaints()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر تنفيذ إجراء المراجعة.")
+    }
+  }
 
   const handleExportFilteredExcel = () => {
     if (filteredComplaints.length === 0) {
@@ -231,11 +263,12 @@ export default function OperationsPage() {
                   <th className="p-3">الحالة</th>
                   <th className="p-3">مراجعة الفرع</th>
                   <th className="p-3">تاريخ التسجيل</th>
+                  <th className="p-3">إجراءات المراجعة</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredComplaints.length === 0 ? (
-                  <tr><td colSpan={12} className="p-6 text-center text-slate-500">لا توجد سجلات فعلية مطابقة للبحث والتصفية.</td></tr>
+                  <tr><td colSpan={13} className="p-6 text-center text-slate-500">لا توجد سجلات فعلية مطابقة للبحث والتصفية.</td></tr>
                 ) : filteredComplaints.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                     <td className="p-3 font-mono font-bold text-blue-900">{item.referenceNo}</td>
@@ -250,6 +283,16 @@ export default function OperationsPage() {
                     <td className="p-3"><span className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">{statusLabels[item.status] ?? item.status}</span></td>
                     <td className="p-3 text-xs">{({ PENDING_BRANCH_REVIEW: "بانتظار المراجعة", APPROVED: "معتمدة", RETURNED_TO_ENTRY: "معادة للتصحيح", RETURNED_TO_BRANCH: "معادة للفرع" } as Record<string, string>)[item.workflowStatus || "APPROVED"] || "—"}</td>
                     <td className="p-3 text-slate-600">{item.createdAt ? new Date(item.createdAt).toLocaleDateString("ar") : "—"}</td>
+                    <td className="p-3">
+                      {currentUser && (currentUser.role === "مدير النظام" || currentUser.role === "مسؤول شكاوى وامتثال") && item.workflowStatus === "PENDING_BRANCH_REVIEW" ? (
+                        <div className="flex flex-wrap gap-1 min-w-44">
+                          <Button size="sm" className="h-7 text-[10px] bg-emerald-700" onClick={() => void handleWorkflowAction(item, "approve")}>اعتماد</Button>
+                          <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => void handleWorkflowAction(item, "return_to_entry")}>إعادة للمُدخل</Button>
+                        </div>
+                      ) : currentUser?.role === "مدير النظام" && item.workflowStatus === "APPROVED" ? (
+                        <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => void handleWorkflowAction(item, "return_to_branch")}>إعادة للفرع</Button>
+                      ) : "—"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
