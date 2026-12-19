@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import ProjectReferencePicker, { type ReferenceProjectOption } from "@/components/project-reference-picker"
 
 export default function FieldMonitoringPage() {
-  const [monitorings, setMonitorings] = useState<Array<{ id: string; project: string; date: string; location: string; officer: string; result: string }>>([])
+  const [monitorings, setMonitorings] = useState<Array<{ id: string; project: string; date: string; location: string; officer: string; result: string; attachments: Array<{ id: string; fileName: string }> }>>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
 
@@ -25,7 +25,7 @@ export default function FieldMonitoringPage() {
         if (!cancelled) setMonitorings(items.map((item: any) => ({
           id: String(item.id), project: `${item.projectName} (${item.projectNumber})`,
           date: String(item.visitStartDate || "").slice(0, 10), location: String(item.location || ""),
-          officer: String(item.team || ""), result: String(item.result || ""),
+          officer: String(item.team || ""), result: String(item.result || ""), attachments: Array.isArray(item.attachments) ? item.attachments.map((file: any) => ({ id: String(file.id), fileName: String(file.fileName) })) : [],
         })))
       })
       .catch(error => { if (!cancelled) setLoadError(error instanceof Error ? error.message : "تعذر جلب التقارير.") })
@@ -42,20 +42,21 @@ export default function FieldMonitoringPage() {
   const [location, setLocation] = useState("")
   const [officer, setOfficer] = useState("")
   const [result, setResult] = useState("")
+  const [monitoringFiles, setMonitoringFiles] = useState<File[]>([])
 
   const handleAdd = async () => {
     if (saving) return
-    if (!selectedProject || selectedProject.id !== projectNo.trim() || !result.trim() || !officer.trim() || !date || !dateEnd || !goal.trim()) {
+    if (!selectedProject || selectedProject.id !== projectNo.trim() || !result.trim() || !officer.trim() || !date || !dateEnd || !goal.trim() || dateEnd < date) {
       toast.error("اختر مشروعاً معتمداً، وأدخل فترة الزيارة وهدفها واسم الفريق ونتائج المتابعة.")
       return
     }
     setSaving(true)
     try {
+      const form = new FormData()
+      form.append("payload", JSON.stringify({ projectNumber: selectedProject.id, visitStartDate: date, visitEndDate: dateEnd, location, team: officer, goal, result }))
+      monitoringFiles.forEach(file => form.append("attachments", file))
       const response = await fetch("/api/field-monitoring", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ projectNumber: selectedProject.id, visitStartDate: date, visitEndDate: dateEnd, location, team: officer, goal, result }),
+        method: "POST", credentials: "same-origin", body: form,
       })
       const payload = await response.json()
       if (!response.ok) throw new Error(payload.error || "تعذر حفظ تقرير المتابعة.")
@@ -73,6 +74,7 @@ export default function FieldMonitoringPage() {
       setLocation("")
       setOfficer("")
       setResult("")
+      setMonitoringFiles([])
       toast.success("تم حفظ تقرير المتابعة في قاعدة البيانات المركزية.")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر حفظ التقرير. لم يتم تأكيد العملية.")
@@ -130,6 +132,11 @@ export default function FieldMonitoringPage() {
             <label className="block font-semibold mb-1">نتائج المتابعة والملاحظات والتقرير *</label>
             <Textarea rows={3} value={result} onChange={(e) => setResult(e.target.value)} placeholder="اكتب نتائج المتابعة الميدانية والملاحظات الإدارية والفنية..." />
           </div>
+          <div>
+            <label className="block font-semibold mb-1">مرفقات الزيارة (PDF / JPG / PNG، حتى 5 ملفات)</label>
+            <Input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onChange={event => setMonitoringFiles(Array.from(event.target.files || []))} />
+            <p className="mt-1 text-slate-500">{monitoringFiles.length ? monitoringFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p>
+          </div>
           <div className="flex justify-end pt-2">
             <Button onClick={handleAdd} disabled={saving}>{saving ? "جارٍ الحفظ..." : "حفظ وإرسال التقرير الميداني"}</Button>
           </div>
@@ -150,10 +157,11 @@ export default function FieldMonitoringPage() {
                 <th className="p-2 border">الموقع</th>
                 <th className="p-2 border">المنفذ</th>
                 <th className="p-2 border">النتائج والملاحظات</th>
+                <th className="p-2 border">المرفقات</th>
               </tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan={6} className="p-4 text-center text-slate-500">جارٍ تحميل التقارير...</td></tr>}
+              {loading && <tr><td colSpan={7} className="p-4 text-center text-slate-500">جارٍ تحميل التقارير...</td></tr>}
               {loadError && <tr><td colSpan={6} className="p-4 text-center text-red-700">{loadError}</td></tr>}
               {!loading && !loadError && monitorings.length === 0 && <tr><td colSpan={6} className="p-4 text-center text-slate-500">لا توجد تقارير متابعة مسجلة لهذا النطاق.</td></tr>}
               {monitorings.map((m, idx) => (
@@ -164,6 +172,7 @@ export default function FieldMonitoringPage() {
                   <td className="p-2 border">{m.location}</td>
                   <td className="p-2 border">{m.officer}</td>
                   <td className="p-2 border">{m.result}</td>
+                  <td className="p-2 border">{m.attachments.length ? m.attachments.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/field-monitoring/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>) : "—"}</td>
                 </tr>
               ))}
             </tbody>
