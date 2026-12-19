@@ -277,6 +277,11 @@ export default function FieldManagementPage() {
             id: String(file.id || ""), fileName: String(file.fileName || ""),
             mimeType: String(file.mimeType || ""), fileSize: Number(file.fileSize || 0),
           })) : [],
+          boxes: Array.isArray(item.boxes) ? item.boxes.map((box: any) => ({
+            id: String(box.id || ""), boxNumber: String(box.boxNumber || ""),
+            installLocation: String(box.installLocation || ""), installDate: String(box.installDate || ""),
+            status: String(box.status || ""),
+          })) : [],
         })))
       }
       setRequestKey(createAwarenessRequestKey())
