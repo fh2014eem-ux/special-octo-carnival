@@ -146,10 +146,54 @@ export async function POST(request: Request) {
     projectName = minute.projectName
   }
 
+  const operationNature = textValue(payload.operationNature, 20) || "جديدة"
+  if (!["جديدة", "مكررة"].includes(operationNature)) {
+    return NextResponse.json({ error: "طبيعة العملية غير صحيحة." }, { status: 422 })
+  }
+  const parentOperationId = textValue(payload.parentOperationId, 100)
+  const parentOperationNumber = textValue(payload.parentOperationNumber, 100)
+  let parentOperation: {
+    id: string; operationNumber: string; applicantName: string; phone: string;
+    governorate: string | null; directorate: string | null; subDistrict: string | null;
+    villageOrNeighborhood: string | null; projectNumber: string | null; projectName: string | null;
+  } | null = null
+  if (operationNature === "مكررة") {
+    if (!parentOperationId || !parentOperationNumber) {
+      return NextResponse.json({ error: "يجب تحديد العملية الرئيسة عند تسجيل عملية مكررة." }, { status: 422 })
+    }
+    parentOperation = await prisma.complaintOperation.findFirst({
+      where: {
+        id: parentOperationId,
+        operationNumber: parentOperationNumber,
+        ...(isSystemAdministrator(user) ? {} : { branch: { in: branchNames } }),
+      },
+      select: {
+        id: true, operationNumber: true, applicantName: true, phone: true,
+        governorate: true, directorate: true, subDistrict: true,
+        villageOrNeighborhood: true, projectNumber: true, projectName: true,
+      },
+    })
+    if (!parentOperation) return NextResponse.json({ error: "العملية الرئيسة غير موجودة ضمن نطاق صلاحياتك." }, { status: 404 })
+    if ((parentOperation.projectNumber || "") !== projectNumber) {
+      return NextResponse.json({ error: "يجب أن يتطابق مشروع العملية المكررة مع مشروع العملية الرئيسة." }, { status: 422 })
+    }
+  } else if (parentOperationId || parentOperationNumber) {
+    return NextResponse.json({ error: "لا يجوز ربط عملية جديدة بعملية رئيسة." }, { status: 422 })
+  }
+
+  const storedApplicantName = parentOperation?.applicantName || applicantName
+  const storedPhone = parentOperation?.phone || phone
+  const storedGovernorate = parentOperation?.governorate || governorate
+  const storedDirectorate = parentOperation?.directorate || directorate
+  const storedSubDistrict = parentOperation?.subDistrict || subDistrict
+  const storedVillage = parentOperation?.villageOrNeighborhood || villageOrNeighborhood
   const isPraise = type === "إطراء"
-  const location = [governorate, directorate, subDistrict, villageOrNeighborhood].join(" - ")
+  const location = [storedGovernorate, storedDirectorate, storedSubDistrict, storedVillage].join(" - ")
   const additionalData = {
     ...payload,
+    operationNature,
+    parentOperationId: parentOperation?.id || null,
+    parentOperationNumber: parentOperation?.operationNumber || null,
     capacity: textValue(payload.capacity, 100),
     accusedPerson: textValue(payload.accusedPerson, 300),
     sensitivity: textValue(payload.sensitivity, 100),
@@ -173,17 +217,17 @@ export async function POST(request: Request) {
           status: isPraise ? "CLOSED" : "NEW",
           priority: priorityValue(textValue(payload.priority, 80)),
           channel,
-          applicantName,
+          applicantName: storedApplicantName,
           gender,
-          phone,
+          phone: storedPhone,
           secondaryPhone: textValue(payload.altPhone, 30) || null,
           citizenEmail: textValue(payload.email, 200) || null,
           applicantRole: textValue(payload.capacity, 100),
           defendant: textValue(payload.accusedPerson, 300) || null,
-          governorate,
-          directorate,
-          subDistrict,
-          villageOrNeighborhood,
+          governorate: storedGovernorate,
+          directorate: storedDirectorate,
+          subDistrict: storedSubDistrict,
+          villageOrNeighborhood: storedVillage,
           location,
           subject,
           description,
