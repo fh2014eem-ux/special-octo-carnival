@@ -65,6 +65,7 @@ export default function FieldMonitoringPage() {
         id: String(item.id), project: `${item.projectName} (${item.projectNumber})`,
         date: String(item.visitStartDate || "").slice(0, 10), location: String(item.location || ""),
         officer: String(item.team || ""), result: String(item.result || ""),
+        attachments: Array.isArray(item.attachments) ? item.attachments.map((file: any) => ({ id: String(file.id), fileName: String(file.fileName) })) : [],
       }, ...prev])
       setProjectNo("")
       setSelectedProject(null)
