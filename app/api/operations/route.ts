@@ -114,13 +114,14 @@ export async function POST(request: Request) {
 
   const projectNumber = textValue(payload.projectNo, 100)
   let projectName = textValue(payload.projectName, 500)
+  let projectData: Record<string, unknown> = {}
   if (!projectNumber) {
     return NextResponse.json({ error: "اختيار مشروع معتمد إلزامي قبل حفظ العملية." }, { status: 422 })
   }
   if (projectNumber) {
     const project = await prisma.chmReferenceProject.findUnique({
       where: { projectNumber },
-      select: { projectNumber: true, projectName: true, branch: true, active: true },
+      select: { projectNumber: true, projectName: true, branch: true, active: true, data: true },
     })
     if (!project || !project.active) {
       return NextResponse.json({ error: "رقم المشروع غير موجود في سجل المشاريع المعتمد؛ لم تُحفظ العملية." }, { status: 422 })
@@ -129,6 +130,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "المشروع لا يتبع فرع حسابك." }, { status: 403 })
     }
     projectName = project.projectName
+    projectData = project.data && typeof project.data === "object" && !Array.isArray(project.data)
+      ? project.data as Record<string, unknown>
+      : {}
   }
 
   const minuteReference = textValue(payload.minuteId, 120)
@@ -215,6 +219,8 @@ export async function POST(request: Request) {
     submittedAt: new Date().toISOString(),
     entryType: payload.entryType === "GROUP" ? "جماعي" : "فردي",
     batchId: textValue(payload.batchId, 100) || null,
+    projectFunder: (() => { const data = projectData; return data.funder || data.donor || data.funderName || "" })(),
+    projectSector: (() => { const data = projectData; return data.sector || data.mainSector || data.sectorName || "" })(),
     savedAt: new Date().toISOString(),
   }
 
