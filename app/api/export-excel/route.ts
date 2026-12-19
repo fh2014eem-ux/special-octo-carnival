@@ -12,6 +12,16 @@ function dateOnly(value: Date | null | undefined) {
   return value ? value.toISOString().slice(0, 10) : ""
 }
 
+function additionalDetails(value: string | null | undefined): Record<string, unknown> {
+  if (!value) return {}
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
+  } catch {
+    return {}
+  }
+}
+
 export async function GET(req: NextRequest) {
   const user = await getAuthenticatedUser()
   if (!user) {
@@ -38,6 +48,20 @@ export async function GET(req: NextRequest) {
         createdAt: true,
         type: true,
         applicantName: true,
+        applicantRole: true,
+        defendant: true,
+        secondaryPhone: true,
+        citizenEmail: true,
+        description: true,
+        priority: true,
+        sensitivity: true,
+        internalNotes: true,
+        responseMessage: true,
+        responseChannels: true,
+        finalEvaluation: true,
+        needsAnalysis: true,
+        dueDate: true,
+        additionalData: true,
         gender: true,
         phone: true,
         governorate: true,
@@ -57,13 +81,22 @@ export async function GET(req: NextRequest) {
         branch: true,
       },
     })
-    dataToExport = records.map((record) => ({
+    dataToExport = records.map((record) => {
+      const details = additionalDetails(record.additionalData)
+      return {
       "رقم العملية": record.operationNumber,
       "تاريخ القيد": dateOnly(record.createdAt),
       "نوع العملية": record.type,
+      "طبيعة العملية": String(details.operationNature || "جديدة"),
+      "رقم العملية الرئيس": String(details.parentOperationNumber || ""),
+      "نوع الإدخال": String(details.intakeMode || "فردي"),
       "اسم مقدم العملية": record.applicantName,
+      "صفة مقدم العملية": record.applicantRole ?? "",
       "الجنس": record.gender,
       "رقم الهاتف": record.phone,
+      "هاتف إضافي": record.secondaryPhone ?? "",
+      "البريد الإلكتروني": record.citizenEmail ?? "",
+      "الطرف المشكو به": record.defendant ?? "",
       "المحافظة": record.governorate ?? "",
       "المديرية": record.directorate ?? "",
       "العزلة": record.subDistrict ?? "",
@@ -72,14 +105,25 @@ export async function GET(req: NextRequest) {
       "اسم المشروع": record.projectName ?? "",
       "قناة الاستقبال": record.channel,
       "حالة العملية": record.status,
+      "الأولوية": record.priority,
+      "الحساسية": record.sensitivity ?? "",
+      "ملخص العملية": record.description,
+      "بيانات إضافية": String(details.additionalData || ""),
       "التصنيف الرئيسي": record.primaryCategory ?? "",
       "التصنيف الفرعي": record.subCategory ?? "",
       "التصنيف الفرعي الثاني": record.secondSubCategory ?? "",
       "جهة المعالجة": record.assignedTo ?? "",
+      "ملاحظات المعالجة الداخلية": record.internalNotes ?? "",
       "الرد النهائي": record.finalResponse ?? "",
+      "نص رسالة الرد": record.responseMessage ?? "",
+      "قناة إرسال الرد": record.responseChannels ?? "",
+      "التقييم النهائي": record.finalEvaluation ?? "",
+      "يتطلب التحليل": record.needsAnalysis ?? "",
+      "تاريخ الاستحقاق": dateOnly(record.dueDate),
       "تاريخ الإغلاق": dateOnly(record.closedAt),
       "الفرع": record.branch,
-    }))
+      }
+    })
   } else if (type === "awareness") {
     sheetName = "التوعية الميدانية"
     const records = await prisma.fieldAwareness.findMany({
