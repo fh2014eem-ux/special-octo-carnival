@@ -42,6 +42,7 @@ export async function PATCH(
       id: true, operationNumber: true, branch: true, createdById: true,
       additionalData: true, applicantName: true, phone: true, gender: true,
       applicantRole: true, defendant: true, subject: true, description: true,
+      governorate: true, directorate: true, subDistrict: true, villageOrNeighborhood: true,
     },
   })
   if (!existing) {
@@ -60,13 +61,18 @@ export async function PATCH(
   const defendant = typeof body.defendant === "string" ? body.defendant.trim().slice(0, 300) : existing.defendant
   const subject = typeof body.subject === "string" ? body.subject.trim().slice(0, 500) : existing.subject
   const description = typeof body.description === "string" ? body.description.trim().slice(0, 10000) : existing.description
+  const governorate = typeof body.governorate === "string" ? body.governorate.trim().slice(0, 100) : existing.governorate || ""
+  const directorate = typeof body.directorate === "string" ? body.directorate.trim().slice(0, 150) : existing.directorate || ""
+  const subDistrict = typeof body.subDistrict === "string" ? body.subDistrict.trim().slice(0, 150) : existing.subDistrict || ""
+  const villageOrNeighborhood = typeof body.villageOrNeighborhood === "string" ? body.villageOrNeighborhood.trim().slice(0, 200) : existing.villageOrNeighborhood || ""
 
   if (applicantName.length < 2) return NextResponse.json({ error: "اسم مقدم العملية مطلوب." }, { status: 422 })
   if (!/^\d{9}$/.test(phone)) return NextResponse.json({ error: "رقم الهاتف يجب أن يتكون من 9 أرقام." }, { status: 422 })
   if (!["ذكر", "أنثى"].includes(gender)) return NextResponse.json({ error: "يرجى تحديد الجنس." }, { status: 422 })
-  if (applicantRole.length < 2) return NextResponse.json({ error: "صفة مقدم العملية مطلوبة." }, { status: 422 })
+  if ((applicantRole || "").length < 2) return NextResponse.json({ error: "صفة مقدم العملية مطلوبة." }, { status: 422 })
   if (subject.length < 3) return NextResponse.json({ error: "موضوع العملية مطلوب." }, { status: 422 })
   if (description.length < 10) return NextResponse.json({ error: "ملخص العملية يجب ألا يقل عن 10 أحرف." }, { status: 422 })
+  if (!governorate || !directorate || !subDistrict || !villageOrNeighborhood) return NextResponse.json({ error: "بيانات الموقع الأربعة مطلوبة." }, { status: 422 })
 
   const now = new Date().toISOString()
   const history = Array.isArray(details.reviewHistory) ? details.reviewHistory : []
@@ -98,6 +104,11 @@ export async function PATCH(
           defendant: defendant || null,
           subject,
           description,
+          governorate,
+          directorate,
+          subDistrict,
+          villageOrNeighborhood,
+          location: [governorate, directorate, subDistrict, villageOrNeighborhood].join(" - "),
           additionalData: JSON.stringify(nextDetails),
         },
         select: { id: true, operationNumber: true, updatedAt: true },
