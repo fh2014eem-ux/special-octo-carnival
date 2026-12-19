@@ -99,6 +99,7 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
     )
   }
 
+  const operationId = op.id
   const location = [op.province, op.directorate, op.isolation, op.village].filter(Boolean).join(" / ")
   const isSystemAdmin = currentUser?.role === "مدير النظام"
   const canReview = isSystemAdmin || currentUser?.role === "مسؤول شكاوى وامتثال"
@@ -115,7 +116,7 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
     setDraftError("")
     setDraftSuccess("")
     try {
-      const response = await fetch(`/api/operations/${encodeURIComponent(op.id)}/draft`, {
+      const response = await fetch(`/api/operations/${encodeURIComponent(operationId)}/draft`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -149,7 +150,7 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
     setReviewError("")
     setReviewSuccess("")
     try {
-      const response = await fetch(`/api/operations/${encodeURIComponent(op.id)}/review`, {
+      const response = await fetch(`/api/operations/${encodeURIComponent(operationId)}/review`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -257,7 +258,7 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
                   <p className="text-xs text-muted-foreground">{attachmentStageLabels[attachment.stage] || "مرفق"} · {(attachment.fileSize / 1024).toFixed(1)} كيلوبايت</p>
                 </div>
                 <Button asChild size="sm" variant="outline">
-                  <a href={`/api/operations/${encodeURIComponent(op.id)}/attachments/${encodeURIComponent(attachment.id)}`}>تنزيل المرفق</a>
+                  <a href={`/api/operations/${encodeURIComponent(operationId)}/attachments/${encodeURIComponent(attachment.id)}`}>تنزيل المرفق</a>
                 </Button>
               </div>
             ))}
