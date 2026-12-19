@@ -23,6 +23,10 @@ export default function OperationsPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<"الكل" | ComplaintStatus>("الكل")
   const [typeFilter, setTypeFilter] = useState("الكل")
+  const [channelFilter, setChannelFilter] = useState("الكل")
+  const [projectFilter, setProjectFilter] = useState("")
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
 
@@ -67,29 +71,42 @@ export default function OperationsPage() {
         item.title,
         item.location,
         item.description,
+        item.projectNumber,
+        item.projectName,
+        item.parentOperationNumber,
       ].some((value) => String(value ?? "").toLocaleLowerCase().includes(query))
       const matchesStatus = statusFilter === "الكل" || item.status === statusFilter
-      const matchesType = typeFilter === "الكل" || item.category === typeFilter
-      return matchesSearch && matchesStatus && matchesType
+      const matchesType = typeFilter === "الكل" || (item.type || item.category) === typeFilter
+      const matchesChannel = channelFilter === "الكل" || item.channel === channelFilter
+      const matchesProject = !projectFilter.trim() || [item.projectNumber, item.projectName].some(value => String(value || "").toLocaleLowerCase().includes(projectFilter.trim().toLocaleLowerCase()))
+      const createdDate = item.createdAt ? new Date(item.createdAt).toISOString().slice(0, 10) : ""
+      const matchesDateFrom = !dateFrom || createdDate >= dateFrom
+      const matchesDateTo = !dateTo || createdDate <= dateTo
+      return matchesSearch && matchesStatus && matchesType && matchesChannel && matchesProject && matchesDateFrom && matchesDateTo
     })
-  }, [complaints, searchTerm, statusFilter, typeFilter])
+  }, [complaints, searchTerm, statusFilter, typeFilter, channelFilter, projectFilter, dateFrom, dateTo])
 
   const handleExportFilteredExcel = () => {
     if (filteredComplaints.length === 0) {
       toast.error("لا توجد سجلات فعلية مطابقة للتصدير.")
       return
     }
-    const headers = ["رقم العملية", "نوع العملية", "الحالة", "مقدم الطلب", "الهاتف", "الموقع", "الموضوع", "القناة", "تاريخ التسجيل"]
+    const headers = ["رقم العملية", "نوع العملية", "طبيعة العملية", "رقم العملية الرئيس", "رقم المشروع", "اسم المشروع", "الحالة", "مقدم الطلب", "الهاتف", "الموقع", "الموضوع", "القناة", "الفرع", "تاريخ التسجيل"]
     const escapeCsv = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`
     const rows = filteredComplaints.map((item) => [
       item.referenceNo,
-      categoryLabels[item.category] ?? item.category,
+      categoryLabels[item.type || item.category] ?? item.type ?? item.category,
+      item.operationNature || "جديدة",
+      item.parentOperationNumber || "",
+      item.projectNumber || "",
+      item.projectName || "",
       statusLabels[item.status] ?? item.status,
       item.citizenName ?? "",
       item.citizenPhone ?? "",
       item.location ?? "",
       item.title,
       channelLabels[item.channel ?? ""] ?? item.channel ?? "",
+      item.branch || "",
       item.createdAt ? new Date(item.createdAt).toLocaleString("ar") : "",
     ])
     const csvContent = "\uFEFF" + [headers, ...rows].map((row) => row.map(escapeCsv).join(",")).join("\r\n")
@@ -151,6 +168,25 @@ export default function OperationsPage() {
               <option value="إطراء">إطراء</option>
             </select>
           </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">قناة الاستقبال:</label>
+            <select value={channelFilter} onChange={event => setChannelFilter(event.target.value)} className="w-full p-2 border rounded-lg text-xs bg-white">
+              <option value="الكل">جميع القنوات</option>
+              {[...new Set(complaints.map(item => item.channel).filter((value): value is string => Boolean(value)))].sort().map(value => <option key={value} value={value}>{channelLabels[value] || value}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">المشروع (رقم أو اسم):</label>
+            <Input value={projectFilter} onChange={event => setProjectFilter(event.target.value)} placeholder="ابحث بالمشروع" className="text-xs bg-slate-50" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">من تاريخ:</label>
+            <Input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} className="text-xs bg-slate-50" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">إلى تاريخ:</label>
+            <Input type="date" min={dateFrom || undefined} value={dateTo} onChange={event => setDateTo(event.target.value)} className="text-xs bg-slate-50" />
+          </div>
         </CardContent>
       </Card>
 
@@ -172,6 +208,10 @@ export default function OperationsPage() {
                 <tr>
                   <th className="p-3">رقم العملية</th>
                   <th className="p-3">النوع</th>
+                  <th className="p-3">طبيعة العملية</th>
+                  <th className="p-3">العملية الرئيسة</th>
+                  <th className="p-3">المشروع</th>
+                  <th className="p-3">القناة</th>
                   <th className="p-3">مقدم الطلب</th>
                   <th className="p-3">الموضوع</th>
                   <th className="p-3">الموقع</th>
@@ -181,11 +221,15 @@ export default function OperationsPage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredComplaints.length === 0 ? (
-                  <tr><td colSpan={7} className="p-6 text-center text-slate-500">لا توجد سجلات فعلية مطابقة للبحث والتصفية.</td></tr>
+                  <tr><td colSpan={11} className="p-6 text-center text-slate-500">لا توجد سجلات فعلية مطابقة للبحث والتصفية.</td></tr>
                 ) : filteredComplaints.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                     <td className="p-3 font-mono font-bold text-blue-900">{item.referenceNo}</td>
-                    <td className="p-3 font-bold">{categoryLabels[item.category] ?? item.category}</td>
+                    <td className="p-3 font-bold">{categoryLabels[item.type || item.category] ?? item.type ?? item.category}</td>
+                    <td className="p-3">{item.operationNature || "جديدة"}</td>
+                    <td className="p-3 font-mono">{item.parentOperationNumber || "—"}</td>
+                    <td className="p-3">{item.projectNumber ? item.projectNumber + " — " + (item.projectName || "") : "—"}</td>
+                    <td className="p-3">{channelLabels[item.channel ?? ""] ?? item.channel ?? "—"}</td>
                     <td className="p-3 font-semibold">{item.citizenName || "—"}</td>
                     <td className="p-3 text-slate-600">{item.title}</td>
                     <td className="p-3 text-slate-600">{item.location || "—"}</td>
