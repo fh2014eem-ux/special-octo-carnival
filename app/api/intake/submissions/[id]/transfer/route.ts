@@ -99,6 +99,71 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ message: "تم ترحيل العملية إلى سجل العمليات بالحالة «مستلمة».", item: { ...row, status: "RECEIVED" } })
     }
 
+    if (submission.module === "FIELD_ADMINISTRATION") {
+      const pickText = (...keys: string[]) => {
+        for (const key of keys) {
+          const value = payload[key]
+          if (typeof value === "string" && value.trim()) return value.trim()
+        }
+        return ""
+      }
+      const awarenessType = pickText("awarenessType", "نوع التوعية")
+      const projectType = pickText("projectType", "نوع المشروع")
+      const facilitator = pickText("facilitator", "awarenessExecutor", "منفذ التوعية")
+      const committeeType = pickText("committeeType", "نوع اللجنة")
+      const startValue = pickText("startDate", "تاريخ البدء")
+      const endValue = pickText("endDate", "تاريخ الانتهاء")
+      const activityStatus = pickText("activityStatus", "حالة النشاط")
+      const activityTypeDetail = pickText("activityTypeDetail", "نوع النشاط التفصيلي")
+      const trainingLocation = pickText("trainingLocation", "مكان التدريب", "العنوان")
+      const description = pickText("description", "activityDescription", "وصف النشاط")
+      const startDate = startValue ? new Date(startValue) : null
+      const endDate = endValue ? new Date(endValue) : null
+      const count = (...keys: string[]) => {
+        for (const key of keys) if (payload[key] !== undefined && payload[key] !== null && payload[key] !== "") return Number(payload[key])
+        return 0
+      }
+      const traineesMale = count("traineesMale", "المتدربين ذكور")
+      const traineesFemale = count("traineesFemale", "المتدربين اناث")
+      const totalTrainees = count("totalTrainees", "اجمالي المتدربين") || traineesMale + traineesFemale
+      const directBeneficiaries = count("directBeneficiaries", "اجمالي المستفيدين المباشرين") || count("directMale", "عدد المستفيدين المباشرين الذكور") + count("directFemale", "عدد المستفيدين المباشرين الاناث")
+      const indirectBeneficiaries = count("indirectBeneficiaries", "اجمالي المستفيدين الغير مباشرين") || count("indirectMale", "عدد المستفيدين الغير مباشرين الذكور") + count("indirectFemale", "عدد المستفيدين الغير مباشرين الاناث")
+      const postersCount = count("postersCount", "عدد الملصقات")
+      const brochuresCount = count("brochuresCount", "عدد البروشورات")
+      const boxesCount = count("boxesCount", "عدد الصناديق")
+      const counts = [traineesMale, traineesFemale, totalTrainees, directBeneficiaries, indirectBeneficiaries, postersCount, brochuresCount, boxesCount]
+      if (!projectNumber || !awarenessType || !projectType || !facilitator || !activityStatus || !activityTypeDetail || !trainingLocation || !description || !startDate || !endDate || Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate < startDate || counts.some(value => !Number.isSafeInteger(value) || value < 0 || value > 1000000)) {
+        return NextResponse.json({ error: "بيانات الإدارة الميدانية ناقصة أو غير صحيحة؛ تحقق من المشروع ونوع التوعية ونوع المشروع والمنفذ والفترة وحالة النشاط والتفاصيل والمكان والأعداد." }, { status: 422 })
+      }
+      const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true } })
+      if (!project || !project.active) return NextResponse.json({ error: "المشروع غير موجود أو غير نشط في المرجع المركزي." }, { status: 422 })
+      if (project.branch && !branchNames(submission.branch).includes(project.branch) && !isSystemAdministrator(user)) return NextResponse.json({ error: "المشروع المحدد لا يتبع فرع المدخل." }, { status: 403 })
+      const branchConfig = BRANCHES[submission.branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === submission.branch)
+      const recordNumber = pickText("recordNumber", "رقم السجل") || `FA-${submission.submissionNumber.slice(-8)}`
+      const duplicate = await prisma.fieldAdministrationRecord.findUnique({ where: { recordNumber }, select: { id: true } })
+      if (duplicate) return NextResponse.json({ error: "رقم سجل الإدارة الميدانية مستخدم مسبقاً." }, { status: 409 })
+      const row = await prisma.$transaction(async tx => {
+        const created = await tx.fieldAdministrationRecord.create({
+          data: {
+            recordNumber, branch: submission.branch, projectNumber, projectName: project.projectName,
+            awarenessType, projectType, facilitator, committeeType: committeeType || null,
+            startDate, endDate, activityStatus, activityTypeDetail, trainingLocation, description,
+            totalTrainees, directBeneficiaries, indirectBeneficiaries, postersCount, brochuresCount, boxesCount,
+            status: "APPROVED", payload: { ...payload, traineesMale, traineesFemale, totalTrainees, branchProvinceScope: branchConfig?.provinces || [] } as never,
+            createdById: user.id, createdByName: user.name || user.id, approvedAt: new Date(), approvedBy: user.name || user.id,
+            attachments: submission.attachments.length ? { create: submission.attachments.map(file => ({
+              fileName: file.fileName, mimeType: file.mimeType, fileSize: file.fileSize, fileContent: file.fileContent,
+            })) } : undefined,
+          },
+          select: { id: true, recordNumber: true, projectNumber: true, projectName: true },
+        })
+        await tx.externalSubmission.update({ where: { id }, data: { status: "TRANSFERRED", targetRecordId: created.id, targetRecordType: "FieldAdministrationRecord", reviewedAt: new Date(), reviewedById: user.id, reviewedByName: user.name || user.id } })
+        await tx.auditLog.create({ data: { operationId: created.id, action: "EXTERNAL_SUBMISSION_TRANSFERRED", performedBy: user.name || user.id, details: JSON.stringify({ submissionId: id, submissionNumber: submission.submissionNumber, module: submission.module }) } })
+        return created
+      })
+      return NextResponse.json({ message: "تم ترحيل سجل الإدارة الميدانية وفق حقول القالب التشغيلي.", item: row })
+    }
+
     if (submission.module === "AWARENESS_REPORT") {
       const activityDate = text(payload.awarenessDate ?? payload.activityDate, 30)
       const goal = text(payload.activityObjective ?? payload.activityGoal ?? payload.goal, 3000)
