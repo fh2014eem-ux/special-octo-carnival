@@ -69,6 +69,21 @@ export default function IntakePage() {
 
   useEffect(() => { void load() }, [load])
 
+  async function transfer(item: IntakeItem) {
+    setBusyId(item.id)
+    setError("")
+    try {
+      const response = await fetch("/api/intake/submissions/" + encodeURIComponent(item.id) + "/transfer", { method: "POST", credentials: "same-origin" })
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.error || "تعذر ترحيل المدخل.")
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر ترحيل المدخل.")
+    } finally {
+      setBusyId("")
+    }
+  }
+
   async function decide(item: IntakeItem, action: "APPROVE" | "RETURN" | "REJECT") {
     const note = notes[item.id] || ""
     if (action === "RETURN" && !note.trim()) { setError("اكتب المطلوب استكماله قبل إعادة المدخل."); return }
@@ -124,7 +139,7 @@ export default function IntakePage() {
         <div className="space-y-3">
           {items.map(item => {
             const payload = item.payload && typeof item.payload === "object" ? item.payload as Record<string, unknown> : {}
-            const canDecide = ["RECEIVED", "RETURNED_FOR_COMPLETION"].includes(item.status)
+            const canDecide = ["RECEIVED", "RETURNED_FOR_COMPLETION"].includes(item.status)\n            const canTransfer = item.status === "APPROVED_FOR_TRANSFER"
             return (
               <section key={item.id} className="overflow-hidden rounded-xl border bg-card">
                 <button type="button" onClick={() => setExpandedId(expandedId === item.id ? "" : item.id)} className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-right hover:bg-muted/40">
@@ -147,7 +162,7 @@ export default function IntakePage() {
                     {item.attachments.length > 0 && <div><h3 className="mb-2 font-semibold">المرفقات</h3><div className="flex flex-wrap gap-2">{item.attachments.map(file => <a key={file.id} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-primary hover:bg-muted" href={`/api/intake/submissions/${encodeURIComponent(item.id)}/attachments/${encodeURIComponent(file.id)}`}><Paperclip className="size-4" />{file.fileName} ({(file.fileSize / 1024).toFixed(0)} KB)</a>)}</div></div>}
                     {item.reviewNote && <p className="rounded-lg bg-amber-50 p-3 text-sm">ملاحظة المراجعة: {item.reviewNote}</p>}
                     {item.rejectionReason && <p className="rounded-lg bg-red-50 p-3 text-sm">سبب الرفض: {item.rejectionReason}</p>}
-                    {canDecide && <div className="space-y-3 border-t pt-3">
+                    {canTransfer && <div className="border-t pt-3"><p className="mb-2 text-sm text-amber-700">تم اعتماد المدخل. نفّذ الترحيل لإنشاء السجل التشغيلي في المحور المحدد.</p><Button disabled={busyId === item.id} onClick={() => void transfer(item)}><CheckCircle2 className="ml-2 size-4" /> ترحيل إلى {moduleLabels[item.module] || item.module}</Button></div>}\n                    {canDecide && <div className="space-y-3 border-t pt-3">
                       <label className="block space-y-1 text-sm"><span className="font-semibold">{status === "RECEIVED" ? "ملاحظات المراجعة / متطلبات الاستكمال / سبب الرفض" : "متطلبات الاستكمال أو سبب الرفض"}</span><textarea rows={3} value={notes[item.id] || ""} onChange={event => setNotes(current => ({ ...current, [item.id]: event.target.value }))} className="w-full rounded-lg border bg-background p-2" placeholder="اكتب ملاحظات واضحة..." /></label>
                       <div className="flex flex-wrap gap-2">
                         <Button disabled={busyId === item.id} onClick={() => void decide(item, "APPROVE")}><CheckCircle2 className="ml-2 size-4" /> قبول للمراجعة النهائية والترحيل</Button>
