@@ -128,7 +128,7 @@ export async function GET(request: Request) {
       select: {
         id: true, submissionNumber: true, module: true, source: true, sourceReference: true,
         branch: true, status: true, payload: true, receivedAt: true, reviewedAt: true,
-        reviewedByName: true, reviewNote: true, rejectionReason: true, targetRecordId: true,
+        reviewedByName: true, reviewNote: true, rejectionReason: true, targetRecordId: true, targetRecordType: true,
         attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
       },
     })
