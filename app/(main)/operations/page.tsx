@@ -290,12 +290,13 @@ export default function OperationsPage() {
                   <th className="p-3">الحالة</th>
                   <th className="p-3">مراجعة الفرع</th>
                   <th className="p-3">تاريخ التسجيل</th>
-                  <th className="p-3">إجراءات المراجعة</th>
+                  <th className="p-3">التفاصيل</th>
+                  <th className="p-3">إجراءات المراجعة والتعديل</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredComplaints.length === 0 ? (
-                  <tr><td colSpan={13} className="p-6 text-center text-slate-500">لا توجد سجلات فعلية مطابقة للبحث والتصفية.</td></tr>
+                  <tr><td colSpan={14} className="p-6 text-center text-slate-500">لا توجد سجلات فعلية مطابقة للبحث والتصفية.</td></tr>
                 ) : filteredComplaints.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                     <td className="p-3 font-mono font-bold text-blue-900">{item.referenceNo}</td>
@@ -310,6 +311,7 @@ export default function OperationsPage() {
                     <td className="p-3"><span className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">{statusLabels[item.status] ?? item.status}</span></td>
                     <td className="p-3 text-xs">{({ PENDING_BRANCH_REVIEW: "بانتظار المراجعة", APPROVED: "معتمدة", RETURNED_TO_ENTRY: "معادة للتصحيح", RETURNED_TO_BRANCH: "معادة للفرع" } as Record<string, string>)[item.workflowStatus || "APPROVED"] || "—"}</td>
                     <td className="p-3 text-slate-600">{item.createdAt ? new Date(item.createdAt).toLocaleDateString("ar") : "—"}</td>
+                    <td className="p-3"><Link href={`/operations/${encodeURIComponent(item.id)}`}><Button size="sm" variant="outline" className="h-7 text-[10px]">فتح التفاصيل</Button></Link></td>
                     <td className="p-3">
                       {currentUser && (currentUser.role === "مدير النظام" || currentUser.role === "مسؤول شكاوى وامتثال") && item.workflowStatus === "PENDING_BRANCH_REVIEW" ? (
                         <div className="flex flex-wrap gap-1 min-w-44">
