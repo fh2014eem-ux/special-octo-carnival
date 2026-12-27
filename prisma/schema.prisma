@@ -543,3 +543,119 @@ model FieldAwarenessAttachment {
 
   @@index([fieldAwarenessId])
 }
+
+// Centralized staging area for submissions arriving from Wasil, Google Forms,
+// the public website, and other explicitly authorized external channels.
+// Accepted submissions remain traceable here; module-specific promotion is
+// performed by a separate, audited workflow.
+model ExternalSubmission {
+  id                String   @id @default(uuid())
+  submissionNumber  String   @unique
+  module            String
+  source            String
+  sourceReference   String?
+  idempotencyKey    String?  @unique
+  branch            String
+  status            String   @default("RECEIVED")
+  payload           Json     @db.JsonB
+  receivedAt        DateTime @default(now()) @db.Timestamp(3)
+  reviewedAt        DateTime? @db.Timestamp(3)
+  reviewedById      String?
+  reviewedByName    String?
+  reviewNote        String?
+  rejectionReason   String?
+  targetRecordId    String?
+  targetRecordType  String?
+  createdAt         DateTime @default(now()) @db.Timestamp(3)
+  updatedAt         DateTime @updatedAt @db.Timestamp(3)
+
+  attachments ExternalSubmissionAttachment[]
+
+  @@index([branch, status, receivedAt])
+  @@index([module, status, receivedAt])
+  @@index([source, receivedAt])
+}
+
+model ExternalSubmissionAttachment {
+  id            String   @id @default(uuid())
+  submissionId  String
+  fileName      String
+  mimeType      String
+  fileSize      Int
+  fileContent   Bytes
+  createdAt     DateTime @default(now()) @db.Timestamp(3)
+
+  submission ExternalSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([submissionId])
+}
+
+// Separate audit trail for the MIS -> CHM-SFD reference synchronization path.
+model ChmMisSyncLog {
+  id          String   @id @default(uuid())
+  batchId     String   @unique
+  direction   String   @default("MIS_TO_CHM")
+  status      String
+  summary     Json     @db.JsonB
+  startedAt   DateTime @default(now()) @db.Timestamp(3)
+  completedAt DateTime? @db.Timestamp(3)
+  error       String?
+
+  @@index([startedAt])
+  @@index([status, startedAt])
+}
+
+// Field administration activity record aligned with the approved
+// "الإدارة_الميدانية" operational workbook sheet. The JSON payload preserves
+// every workbook column while searchable/high-value fields remain explicit.
+model FieldAdministrationRecord {
+  id                   String   @id @default(uuid())
+  recordNumber         String   @unique
+  branch               String
+  projectNumber        String
+  projectName          String
+  awarenessType        String
+  projectType          String
+  facilitator          String
+  committeeType        String?
+  startDate            DateTime? @db.Timestamp(3)
+  endDate              DateTime? @db.Timestamp(3)
+  activityStatus       String?
+  activityTypeDetail   String?
+  trainingLocation     String?
+  description          String?
+  totalTrainees        Int      @default(0)
+  directBeneficiaries  Int      @default(0)
+  indirectBeneficiaries Int     @default(0)
+  postersCount         Int      @default(0)
+  brochuresCount       Int      @default(0)
+  boxesCount           Int      @default(0)
+  status               String   @default("APPROVED")
+  payload              Json     @db.JsonB
+  createdById          String?
+  createdByName        String?
+  approvedAt           DateTime? @db.Timestamp(3)
+  approvedBy           String?
+  createdAt            DateTime @default(now()) @db.Timestamp(3)
+  updatedAt            DateTime @updatedAt @db.Timestamp(3)
+
+  attachments FieldAdministrationAttachment[]
+
+  @@index([branch, status, createdAt])
+  @@index([projectNumber, createdAt])
+  @@index([activityStatus, createdAt])
+}
+
+model FieldAdministrationAttachment {
+  id            String   @id @default(uuid())
+  recordId      String
+  fileName      String
+  mimeType      String
+  fileSize      Int
+  fileContent   Bytes
+  createdAt     DateTime @default(now()) @db.Timestamp(3)
+
+  record FieldAdministrationRecord @relation(fields: [recordId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([recordId])
+}

@@ -52,6 +52,7 @@ export function ProcessingPanel({ op }: { op: Operation }) {
   const [replyChannels, setReplyChannels] = useState<string[]>(op.replyChannels ?? [])
   const [message, setMessage] = useState(op.message ?? "")
   const [evaluation, setEvaluation] = useState(op.evaluation ?? "")
+  const [closingAttachment, setClosingAttachment] = useState<File | null>(null)
 
   const needsMessage = replyChannels.some((c) => MESSAGE_CHANNELS.includes(c))
 
@@ -72,19 +73,25 @@ export function ProcessingPanel({ op }: { op: Operation }) {
       toast.error("قناة الرد المختارة تتطلب كتابة نص الرسالة.")
       return
     }
+    if (!closingAttachment) {
+      toast.error("أرفق مستند الإغلاق قبل إغلاق العملية.")
+      return
+    }
 
     void (async () => {
       try {
+        const form = new FormData()
+        form.append("payload", JSON.stringify({
+          finalClosingText: closure.trim(),
+          replyChannels,
+          replyMessage: message.trim(),
+          finalEvaluation: evaluation,
+          status: STATUS.CLOSED,
+        }))
+        form.append("attachment3", closingAttachment)
         const response = await fetch(`/api/operations/${encodeURIComponent(op.id)}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            finalClosingText: closure.trim(),
-            replyChannels,
-            replyMessage: message.trim(),
-            finalEvaluation: evaluation,
-            status: STATUS.CLOSED,
-          }),
+          body: form,
         })
         const result = await response.json()
         if (!response.ok) {
@@ -224,6 +231,16 @@ export function ProcessingPanel({ op }: { op: Operation }) {
               onChange={setEvaluation}
             />
           </div>
+
+          <Field label="مرفق الإغلاق" hint="إلزامي: PDF أو JPG أو PNG، بحد أقصى 4 ميجابايت">
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              onChange={(event) => setClosingAttachment(event.target.files?.[0] || null)}
+              className="block w-full text-sm"
+            />
+            {closingAttachment && <span className="text-xs text-muted-foreground">{closingAttachment.name}</span>}
+          </Field>
 
           <div className="flex justify-end pt-2">
             <Button

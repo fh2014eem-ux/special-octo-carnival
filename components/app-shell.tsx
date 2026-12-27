@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth-context"
 import { NAV_ITEMS } from "@/lib/nav"
 import { LoginScreen } from "@/components/login-screen"
 import { SYSTEM_NAME, OFFICIAL_NAME } from "@/lib/data/constants"
+import { IntakeNotificationBell } from "@/components/intake-notification-bell"
 import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
@@ -29,7 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-import { ShieldCheck, Menu, LogOut, UserCog, ClipboardList, FilePlus2 } from "lucide-react"
+import { ShieldCheck, Menu, LogOut, UserCog, ClipboardList, FilePlus2, Inbox as InboxIcon } from "lucide-react"
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
@@ -57,6 +58,17 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
           <span>إدارة العمليات</span>
         </Link>
         <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
+          <Link href="/intake" onClick={onNavigate} className={cn("rounded-md px-3 py-2 text-xs transition-colors", pathname.startsWith("/intake") ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground")}>
+            <InboxIcon /> صفحات الاستقبال المركزية
+          </Link>
+          <div className="mr-3 flex flex-col gap-1 border-r border-sidebar-border pr-3 text-[11px]">
+            <Link href="/intake/operations" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال العمليات</Link>
+            <Link href="/intake/field-administration" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال الإدارة الميدانية</Link>
+            <Link href="/intake/awareness-reports" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال تقارير التوعية</Link>
+            <Link href="/intake/box-opening-minutes" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال محاضر فتح الصناديق</Link>
+            <Link href="/intake/monitoring" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال المتابعة والتقييم</Link>
+            <Link href="/intake/inventory" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال إدارة المخزون</Link>
+          </div>
           <Link
             href="/operations/new"
             onClick={onNavigate}
@@ -255,7 +267,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <UserMenu />
+          <div className="flex items-center gap-2"><IntakeNotificationBell /><UserMenu /></div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6">{children}</main>

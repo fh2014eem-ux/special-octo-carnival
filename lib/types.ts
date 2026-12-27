@@ -2,7 +2,7 @@
 // هذا الملف يجمع نماذج V0 الحالية مع نماذج التشغيل الموروثة من V10
 // حتى لا تفقد الوحدات القديمة وظائفها أثناء توحيد النظام.
 
-export type ComplaintStatus = "NEW" | "IN_PROGRESS" | "RESOLVED" | "CLOSED" | "REJECTED"
+export type ComplaintStatus = "RECEIVED" | "NEW" | "IN_PROGRESS" | "RESOLVED" | "CLOSED" | "REJECTED"
 export type ComplaintPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | "URGENT"
 export type ComplaintCategory = "COMPLAINT" | "REPORT" | "REQUEST" | "PROPOSAL" | string
 export type ComplaintChannel = "BOX" | "PHONE" | "WEB" | "FIELD" | "ONLINE" | "IN_PERSON" | string
@@ -51,12 +51,12 @@ export interface Complaint {
   projectId?: string | null
 }
 
-export const STATUS_ORDER: ComplaintStatus[] = ["NEW", "IN_PROGRESS", "RESOLVED", "CLOSED", "REJECTED"]
+export const STATUS_ORDER: ComplaintStatus[] = ["RECEIVED", "NEW", "IN_PROGRESS", "RESOLVED", "CLOSED", "REJECTED"]
 export const PRIORITY_ORDER: ComplaintPriority[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 export const CATEGORIES = ["COMPLAINT", "REPORT", "REQUEST", "PROPOSAL"] as const
 
 export const statusLabels: Record<ComplaintStatus, string> = {
-  NEW: "جديدة", IN_PROGRESS: "قيد المعالجة", RESOLVED: "تم الحل", CLOSED: "مغلقة", REJECTED: "مرفوضة",
+  RECEIVED: "مستلمة", NEW: "جديدة", IN_PROGRESS: "قيد المعالجة", RESOLVED: "تم الحل", CLOSED: "مغلقة", REJECTED: "مرفوضة",
 }
 export const priorityLabels: Record<ComplaintPriority, string> = {
   LOW: "منخفضة", MEDIUM: "متوسطة", HIGH: "عالية", CRITICAL: "حرجة", URGENT: "عاجلة",

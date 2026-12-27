@@ -23,6 +23,8 @@ export default function NewOperationPage() {
   const router = useRouter()
   const [isSaving, setIsSaving] = useState(false)
   const [step, setStep] = useState(1)
+  const [operationId, setOperationId] = useState<string | null>(null)
+  const [operationNumber, setOperationNumber] = useState<string | null>(null)
   const [categoryHierarchy, setCategoryHierarchy] = useState<Record<string, Record<string, string[]>>>({})
   const [availableGovernorates, setAvailableGovernorates] = useState<string[]>([])
   const [availableDirectorates, setAvailableDirectorates] = useState<string[]>([])
@@ -91,6 +93,63 @@ export default function NewOperationPage() {
   const filteredProjects = projectResults
 
   useEffect(() => {
+    const resumeId = new URLSearchParams(window.location.search).get("resume")
+    if (!resumeId) return
+    let cancelled = false
+    fetch("/api/operations/" + encodeURIComponent(resumeId), { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر تحميل العملية المحفوظة.")
+        const op = result.operation
+        const extra = op.additionalData && typeof op.additionalData === "object" ? op.additionalData : {}
+        if (cancelled) return
+        setOperationId(op.id)
+        setOperationNumber(op.operationNo)
+        setType(op.type || "")
+        setChannel(op.channel || "")
+        setName(op.name || "")
+        setGender(op.gender || "")
+        setCapacity(op.capacity || "")
+        setPhone(op.phone || "")
+        setAltPhone(op.altPhone || "")
+        setEmail(op.email || "")
+        setAccusedPerson(op.accusedPerson || "")
+        setProvince(op.province || "")
+        setDirectorate(op.directorate || "")
+        setIsolation(op.isolation || "")
+        setVillage(op.village || "")
+        setSubject(op.subject || "")
+        setDescription(op.description || "")
+        setAdditionalData(typeof extra.additionalData === "string" ? extra.additionalData : "")
+        setOperationNature(extra.operationNature === "مكررة" ? "مكررة" : "جديدة")
+        setSearchNo(op.projectNo || op.projectNumber || "")
+        setSearchName(op.projectName || "")
+        setMainClass(op.mainClass || "")
+        setSubClass(op.subClass || "")
+        setSubClass2(op.subClass2 || "")
+        setSensitivity(op.sensitivity || "منخفضة الحساسية")
+        setPriority(op.priority || "عادية (افتراضي)")
+        setSelectedMinutesId(op.minutesNo || "")
+        setReferredTo(op.referredTo || "")
+        setInternalReply(op.internalReply || op.officerReply || "")
+        setFinalClosingText(op.finalClosingText || op.closure || "")
+        setClosingChannel(op.closingChannel || "")
+        setReplyMessage(op.replyMessage || op.message || "")
+        setFinalEvaluation(op.finalEvaluation || op.evaluation || "")
+        setRequiresAnalysis(op.requiresAnalysis || op.needsAnalysis || "نعم")
+        if (extra.stage3Saved === true) {
+          toast.info("هذه العملية مكتملة ومغلقة بالفعل.")
+          router.replace("/operations/" + encodeURIComponent(op.id))
+        } else {
+          setStep(extra.stage2Saved === true ? 3 : 2)
+          toast.success("تم استرجاع بيانات العملية المحفوظة؛ يمكنك استكمال المرحلة التالية.")
+        }
+      })
+      .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر استرجاع العملية.") })
+    return () => { cancelled = true }
+  }, [router])
+
+  useEffect(() => {
     let cancelled = false
     fetch("/api/reference-data?kind=branch-context", { credentials: "same-origin", cache: "no-store" })
       .then(async response => {
@@ -99,7 +158,7 @@ export default function NewOperationPage() {
         if (!cancelled) {
           const governorates = Array.isArray(result.governorates) ? result.governorates : []
           setAvailableGovernorates(governorates)
-          setProvince(result.defaultGovernorate || (governorates.length === 1 ? governorates[0] : ""))
+          if (!new URLSearchParams(window.location.search).get("resume")) setProvince(result.defaultGovernorate || (governorates.length === 1 ? governorates[0] : ""))
         }
       })
       .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر تحديد محافظات الفرع") })
@@ -289,52 +348,58 @@ export default function NewOperationPage() {
     }
   }
 
-  const handleFinalSave = async () => {
+  const saveStage = async (stage: "RECEIPT" | "CLASSIFICATION" | "CLOSING") => {
     if (isSaving) return
+    if (stage === "RECEIPT" && !validateStep1()) return
+    if (stage === "CLASSIFICATION" && !validateStep2()) return
+    if (stage === "CLOSING" && (!finalClosingText.trim() || !finalEvaluation || !attachment3)) {
+      toast.error("أكمل نص الإغلاق والتقييم وأرفق مستند الإغلاق قبل الحفظ.")
+      return
+    }
+    if (stage !== "RECEIPT" && !operationId) {
+      toast.error("احفظ المرحلة الأولى أولاً حتى يتم إنشاء رقم العملية.")
+      return
+    }
     setIsSaving(true)
-    const computedStatus = type === "إطراء" ? "مغلقة" : stage1StatusName
-    const computedEvaluation = isSimpleType ? "محقة" : finalEvaluation
     const payload = {
+      stage, operationId,
       type, operationNature, parentOperationId: selectedParent?.id || null,
       parentOperationNumber: selectedParent?.operationNumber || null,
       channel, name, gender, capacity, phone, altPhone, email, accusedPerson,
       province, directorate, isolation, village, subject, description, additionalData,
       mainClass: isSimpleType ? type : mainClass, subClass, subClass2, sensitivity, priority,
       projectNo: searchNo, projectName: searchName, minuteId: selectedMinutesId,
-      referredTo, internalReply,
-      finalClosingText: isSimpleType ? "معالجة تلقائية عملية مبسطة" : finalClosingText,
-      closingChannel: closingChannel || "الرسائل النصية",
-      replyMessage, finalEvaluation: computedEvaluation,
+      referredTo, internalReply, finalClosingText, closingChannel,
+      replyMessage, finalEvaluation: isSimpleType ? "محقة" : finalEvaluation,
       requiresAnalysis: isSimpleType ? "لا" : requiresAnalysis,
-      status: computedStatus,
     }
-
     const formData = new FormData()
     formData.append("payload", JSON.stringify(payload))
-    if (attachment1) formData.append("attachment1", attachment1)
-    if (attachment2) formData.append("attachment2", attachment2)
-    if (attachment3) formData.append("attachment3", attachment3)
-
+    if (stage === "RECEIPT" && attachment1) formData.append("attachment1", attachment1)
+    if (stage === "CLASSIFICATION" && attachment2) formData.append("attachment2", attachment2)
+    if (stage === "CLOSING" && attachment3) formData.append("attachment3", attachment3)
     try {
-      const response = await fetch("/api/operations", {
-        method: "POST",
-        body: formData,
-        credentials: "same-origin",
-      })
+      const response = await fetch("/api/operations/stage", { method: "POST", body: formData, credentials: "same-origin" })
       const result = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        const details = result?.errors && typeof result.errors === "object"
-          ? Object.values(result.errors).join(" ")
-          : ""
-        throw new Error([result?.error || "تعذر حفظ العملية.", details].filter(Boolean).join(" "))
+      if (!response.ok) throw new Error(result?.error || "تعذر حفظ المرحلة.")
+      if (stage === "RECEIPT") {
+        const savedId = result?.operation?.id
+        const savedNumber = result?.operation?.operationNumber
+        if (!savedId || !savedNumber) throw new Error("لم يؤكد الخادم رقم العملية؛ تحقق من السجل قبل إعادة المحاولة.")
+        setOperationId(savedId)
+        setOperationNumber(savedNumber)
+        toast.success(`حُفظت المرحلة الأولى. رقم العملية: ${savedNumber}`)
+        setStep(2)
+      } else if (stage === "CLASSIFICATION") {
+        toast.success("تم حفظ التصنيف والمعالجة بصورة مستقلة.")
+        if (type === "إطراء") router.push("/operations")
+        else setStep(3)
+      } else {
+        toast.success(`تم حفظ الرد وإغلاق العملية ${operationNumber || ""} مع مرفق الإغلاق.`)
+        router.push("/operations")
       }
-      const operationNumber = result?.operation?.operationNumber
-      if (!operationNumber) throw new Error("لم يُرجع الخادم رقم العملية؛ لم يتم تأكيد الحفظ.")
-      if (typeof result?.warning === "string" && result.warning) toast.warning(result.warning, { duration: 9000 })
-      toast.success(`تم حفظ العملية في قاعدة البيانات. رقم العملية: ${operationNumber}`)
-      router.push("/operations")
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر حفظ العملية في قاعدة البيانات.")
+      toast.error(error instanceof Error ? error.message : "تعذر حفظ المرحلة في قاعدة البيانات.")
     } finally {
       setIsSaving(false)
     }
@@ -345,7 +410,7 @@ export default function NewOperationPage() {
       <div className="bg-white p-4 rounded-xl shadow-sm border flex justify-between items-center border-l-4 border-l-blue-900">
         <div>
           <h1 className="text-lg font-bold text-slate-900">إدارة العمليات — إدخال عملية جديدة</h1>
-          <p className="text-xs text-slate-500 mt-1">فرع تعز - قواعد الضبط المتسلسلة والربط التلقائي بمحاضر الفتح</p>
+          <p className="text-xs text-slate-500 mt-1">{operationNumber ? `رقم العملية المحفوظة: ${operationNumber}` : "يتم حفظ كل مرحلة مستقلة قبل الانتقال للمرحلة التالية."}</p>
         </div>
         <div className="flex gap-2 text-xs font-bold">
           <span className={`px-3 py-1 rounded-lg ${step === 1 ? 'bg-blue-900 text-white' : 'bg-slate-100 text-slate-600'}`}>1. البيانات الأساسية</span>
@@ -519,7 +584,7 @@ export default function NewOperationPage() {
             </div>
 
             <div className="flex justify-end pt-4">
-              <Button onClick={() => validateStep1() && setStep(2)} className="bg-blue-900 text-white font-bold">التالي: التصنيف والمعالجة ➔</Button>
+              <Button onClick={() => void saveStage("RECEIPT")} disabled={isSaving} className="bg-blue-900 text-white font-bold">{isSaving ? "جارٍ حفظ المرحلة..." : "حفظ المرحلة الأولى والمتابعة"}</Button>
             </div>
           </CardContent>
         </Card>
@@ -637,8 +702,8 @@ export default function NewOperationPage() {
 
             <div className="flex justify-between pt-4">
               <Button variant="outline" onClick={() => setStep(1)}>السابق</Button>
-              <Button onClick={() => { if(validateStep2()) { if(type === "إطراء") { handleFinalSave(); } else { setStep(3); } } }} className="bg-blue-900 text-white font-bold">
-                {type === "إطراء" ? "حفظ نهائي (إطراء مغلق مباشرة) ✓" : "التالي: الرد والإغلاق ➔"}
+              <Button onClick={() => void saveStage("CLASSIFICATION")} disabled={isSaving} className="bg-blue-900 text-white font-bold">
+                {isSaving ? "جارٍ حفظ المرحلة..." : "حفظ المرحلة الثانية والمتابعة"}
               </Button>
             </div>
           </CardContent>
@@ -703,8 +768,8 @@ export default function NewOperationPage() {
 
             <div className="flex justify-between pt-4">
               <Button variant="outline" onClick={() => setStep(2)}>السابق</Button>
-              <Button onClick={handleFinalSave} disabled={isSaving} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6">
-                {isSaving ? "جارٍ الحفظ..." : "حفظ نهائي وإغلاق العملية ✓"}
+              <Button onClick={() => void saveStage("CLOSING")} disabled={isSaving} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6">
+                {isSaving ? "جارٍ حفظ المرحلة..." : "حفظ المرحلة الثالثة وإغلاق العملية ✓"}
               </Button>
             </div>
           </CardContent>

@@ -66,6 +66,7 @@ const categoryConfig = {
 } satisfies ChartConfig
 
 const statusColors: Record<ComplaintStatus, string> = {
+  RECEIVED: "var(--chart-5)",
   NEW: "var(--chart-1)",
   IN_PROGRESS: "var(--chart-3)",
   RESOLVED: "var(--chart-2)",

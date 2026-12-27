@@ -63,6 +63,7 @@ export async function GET(
     branch: operation.branch,
     workflowStatus: String(extra.workflowStatus ?? "APPROVED"),
     reviewNote: String(extra.reviewNote ?? ""),
+    additionalData: extra,
     createdById: operation.createdById,
     channel: operation.channel,
     phone: operation.phone,
@@ -130,8 +131,20 @@ export async function PATCH(
   }
 
   let body: Record<string, unknown>
+  let closingFile: File | null = null
   try {
-    body = await request.json()
+    if ((request.headers.get("content-type") || "").includes("multipart/form-data")) {
+      const form = await request.formData()
+      const raw = form.get("payload")
+      if (typeof raw !== "string") throw new Error("payload missing")
+      const parsed: unknown = JSON.parse(raw)
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("payload invalid")
+      body = parsed as Record<string, unknown>
+      const candidate = form.get("attachment3")
+      closingFile = candidate instanceof File && candidate.size > 0 ? candidate : null
+    } else {
+      body = await request.json()
+    }
   } catch {
     return NextResponse.json({ error: "صيغة الطلب غير صحيحة." }, { status: 400 })
   }
@@ -140,7 +153,10 @@ export async function PATCH(
   const branchFilter = isSystemAdministrator(user) ? {} : { branch: user.branch }
   const existing = await prisma.complaintOperation.findFirst({
     where: { OR: [{ id }, { operationNumber: id }], ...branchFilter },
-    select: { id: true, additionalData: true, status: true, branch: true },
+    select: {
+      id: true, additionalData: true, status: true, branch: true,
+      attachments: { where: { stage: "FINAL_CLOSING" }, select: { id: true }, take: 1 },
+    },
   })
   if (!existing) return NextResponse.json({ error: "العملية غير موجودة أو خارج نطاق فرعك." }, { status: 404 })
 
@@ -175,6 +191,32 @@ export async function PATCH(
   }
 
   const data: Prisma.ComplaintOperationUpdateInput = {}
+  let closingAttachmentData: { stage: string; fileName: string; mimeType: string; fileSize: number; fileContent: Uint8Array<ArrayBuffer> } | null = null
+  if (body.status === STATUS.CLOSED) {
+    if (!closingFile && existing.attachments.length === 0) {
+      return NextResponse.json({ error: "لا يمكن إغلاق العملية دون إرفاق مستند الإغلاق." }, { status: 422 })
+    }
+    if (closingFile) {
+      const allowedMime = new Set(["application/pdf", "image/jpeg", "image/png"])
+      if (closingFile.size > 4 * 1024 * 1024 || !allowedMime.has(closingFile.type)) {
+        return NextResponse.json({ error: "مرفق الإغلاق يجب أن يكون PDF أو JPG أو PNG وبحد أقصى 4 ميجابايت." }, { status: 422 })
+      }
+      const bytes = Buffer.from(await closingFile.arrayBuffer())
+      const validPdf = closingFile.type === "application/pdf" && bytes.subarray(0, 5).toString("ascii") === "%PDF-"
+      const validJpeg = closingFile.type === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+      const validPng = closingFile.type === "image/png" && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      if (!validPdf && !validJpeg && !validPng) return NextResponse.json({ error: "محتوى مرفق الإغلاق لا يطابق نوع الملف." }, { status: 415 })
+      const fileContent = new Uint8Array(bytes.byteLength)
+      fileContent.set(bytes)
+      closingAttachmentData = {
+        stage: "FINAL_CLOSING",
+        fileName: closingFile.name.replace(/[/\\\\\\r\\n\\0]/g, "_").slice(0, 255) || "closing-document",
+        mimeType: closingFile.type,
+        fileSize: closingFile.size,
+        fileContent,
+      }
+    }
+  }
   if (body.status !== undefined) data.status = allowedStatuses[String(body.status)]
   if (body.mainClass !== undefined) data.primaryCategory = textField(body.mainClass, 200) ?? ""
   if (body.subClass !== undefined) data.subCategory = textField(body.subClass, 200) ?? ""
@@ -205,6 +247,9 @@ export async function PATCH(
     data.closedAt = null
   }
 
+  if (closingAttachmentData) {
+    data.attachments = { create: [closingAttachmentData] }
+  }
   const updated = await prisma.$transaction(async (tx) => {
     const row = await tx.complaintOperation.update({ where: { id: existing.id }, data })
     await tx.auditLog.create({
