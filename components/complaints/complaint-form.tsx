@@ -9,7 +9,6 @@ import { PageHeader } from "@/components/page-header"
 
 const fieldCls = "h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
 type ProjectOption = { id: string; name: string }
-type ReferenceResponse = { items?: string[] | ProjectOption[]; error?: string }
 
 export function ComplaintForm() {
   const [submitting, setSubmitting] = useState(false)
@@ -27,6 +26,7 @@ export function ComplaintForm() {
   const [form, setForm] = useState({
     type: "شكوى",
     category: CATEGORIES[0] || "",
+    priority: "MEDIUM",
     title: "",
     description: "",
     citizenName: "",
@@ -224,6 +224,11 @@ export function ComplaintForm() {
           <Field label="الفئة (للاسترشاد)" error={errors.category}>
             <select className={fieldCls} value={form.category} onChange={event => update("category", event.target.value)}>
               {CATEGORIES.map(item => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </Field>
+          <Field label="الأولوية التقديرية">
+            <select className={fieldCls} value={form.priority} onChange={event => update("priority", event.target.value)}>
+              {PRIORITY_ORDER.map(item => <option key={item} value={item}>{PRIORITY_LABELS[item]}</option>)}
             </select>
           </Field>
         </div>
