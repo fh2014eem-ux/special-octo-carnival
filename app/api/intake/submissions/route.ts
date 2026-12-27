@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   const branch = typeof payload.branch === "string" ? payload.branch.trim() : ""
   const sourceReference = typeof payload.sourceReference === "string" ? payload.sourceReference.trim().slice(0, 200) : ""
   const idempotencyKey = (request.headers.get("idempotency-key") || (typeof payload.idempotencyKey === "string" ? payload.idempotencyKey : "")).trim().slice(0, 200)
-  if (!MODULES.has(module) || !SOURCES.has(source) || !branch || !branchNames(branch).some(name => name === branch)) {
+  const knownBranch = Object.values(BRANCHES).some(item => item.key === branch || item.name === branch)\n  if (!MODULES.has(module) || !SOURCES.has(source) || !branch || !knownBranch) {
     return NextResponse.json({ error: "يجب تحديد محور وقناة وفرع معتمد." }, { status: 422 })
   }
   if (!idempotencyKey) return NextResponse.json({ error: "مفتاح منع التكرار مطلوب." }, { status: 422 })
