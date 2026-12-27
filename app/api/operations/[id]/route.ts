@@ -191,7 +191,7 @@ export async function PATCH(
   }
 
   const data: Prisma.ComplaintOperationUpdateInput = {}
-  let closingAttachmentData: { stage: string; fileName: string; mimeType: string; fileSize: number; fileContent: Buffer } | null = null
+  let closingAttachmentData: { stage: string; fileName: string; mimeType: string; fileSize: number; fileContent: Uint8Array<ArrayBuffer> } | null = null
   if (body.status === STATUS.CLOSED) {
     if (!closingFile && existing.attachments.length === 0) {
       return NextResponse.json({ error: "لا يمكن إغلاق العملية دون إرفاق مستند الإغلاق." }, { status: 422 })
