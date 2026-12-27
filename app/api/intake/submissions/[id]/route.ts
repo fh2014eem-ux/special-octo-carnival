@@ -40,8 +40,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const action = typeof body.action === "string" ? body.action : ""
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 3000) : ""
   const rejectionReason = typeof body.rejectionReason === "string" ? body.rejectionReason.trim().slice(0, 3000) : ""
-  if (!["UPDATE", "APPROVE", "RETURN", "REJECT"].includes(action)) return NextResponse.json({ error: "قرار المراجعة غير معروف." }, { status: 422 })\n  if (action !== "UPDATE" && !canReview(user.role)) return NextResponse.json({ error: "قرار الاعتماد أو الرفض أو الإعادة متاح لمسؤول المراجعة فقط." }, { status: 403 })
-  if (action === "UPDATE" && (!body.payload || typeof body.payload !== "object" || Array.isArray(body.payload))) return NextResponse.json({ error: "بيانات التعديل يجب أن تكون كائناً صحيحاً." }, { status: 422 })\n  if (action === "RETURN" && !note) return NextResponse.json({ error: "اكتب متطلبات الاستكمال قبل إعادة المدخل." }, { status: 422 })
+  if (!["UPDATE", "APPROVE", "RETURN", "REJECT"].includes(action)) return NextResponse.json({ error: "قرار المراجعة غير معروف." }, { status: 422 })
+  if (action !== "UPDATE" && !canReview(user.role)) return NextResponse.json({ error: "قرار الاعتماد أو الرفض أو الإعادة متاح لمسؤول المراجعة فقط." }, { status: 403 })
+  if (action === "UPDATE" && (!body.payload || typeof body.payload !== "object" || Array.isArray(body.payload))) return NextResponse.json({ error: "بيانات التعديل يجب أن تكون كائناً صحيحاً." }, { status: 422 })
+  if (action === "RETURN" && !note) return NextResponse.json({ error: "اكتب متطلبات الاستكمال قبل إعادة المدخل." }, { status: 422 })
   if (action === "REJECT" && !rejectionReason) return NextResponse.json({ error: "سبب الرفض إلزامي." }, { status: 422 })
 
   const { id } = await params
