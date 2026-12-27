@@ -53,13 +53,17 @@ export async function POST(request: Request) {
       const data = record(item.data)
       const standard: Record<string, unknown> = { ...data }
       const optionalValues: Record<string, unknown> = {
-        status: item.status ?? data.status,\n        projectStatus: item.projectStatus ?? data.projectStatus ?? item.status ?? data.status,
+        status: item.status ?? data.status,
+        projectStatus: item.projectStatus ?? data.projectStatus ?? item.status ?? data.status,
         completionRate: item.completionRate ?? data.completionRate,
         disbursementRate: item.disbursementRate ?? data.disbursementRate,
         projectOfficer: item.projectOfficer ?? data.projectOfficer,
         projectManager: item.projectManager ?? data.projectManager,
         sector: item.sector ?? data.sector,
-        funder: item.funder ?? data.funder,\n        team: item.team ?? data.team,\n        teamMembers: item.teamMembers ?? data.teamMembers,\n        responsiblePersons: item.responsiblePersons ?? data.responsiblePersons,
+        funder: item.funder ?? data.funder,
+        team: item.team ?? data.team,
+        teamMembers: item.teamMembers ?? data.teamMembers,
+        responsiblePersons: item.responsiblePersons ?? data.responsiblePersons,
         misUpdatedAt: item.updatedAt,
       }
       for (const [key, value] of Object.entries(optionalValues)) {
