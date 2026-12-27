@@ -30,9 +30,10 @@ function canReview(user: { role?: string }) {
 }
 
 export async function POST(request: Request) {
-  const configuredKey = process.env.CHM_PUBLIC_INTAKE_API_KEY
-  if (!configuredKey) return NextResponse.json({ error: "خدمة الاستقبال الخارجي غير مفعلة بعد." }, { status: 503 })
-  const suppliedKey = request.headers.get("x-chm-intake-key") || ""
+  const intakeChannel = request.headers.get("x-chm-intake-channel") === "TEAM" ? "TEAM" : "PUBLIC"
+  const configuredKey = intakeChannel === "TEAM" ? process.env.CHM_TEAM_SUBMISSION_API_KEY : process.env.CHM_PUBLIC_INTAKE_API_KEY
+  if (!configuredKey) return NextResponse.json({ error: "مفتاح قناة الاستقبال غير مهيأ في هذه البيئة." }, { status: 503 })
+  const suppliedKey = intakeChannel === "TEAM" ? (request.headers.get("x-chm-team-key") || "") : (request.headers.get("x-chm-intake-key") || "")
   if (!suppliedKey || !sameSecret(suppliedKey, configuredKey)) {
     return NextResponse.json({ error: "بيانات اعتماد قناة الاستقبال غير صحيحة." }, { status: 401 })
   }
