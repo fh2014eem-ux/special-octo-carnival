@@ -51,18 +51,25 @@ export async function POST(request: Request) {
       const projectName = text(item.projectName ?? item.name, 500)
       if (!projectNumber || !projectName) throw new Error(`بيانات المشروع رقم ${index + 1} ناقصة.`)
       const data = record(item.data)
-      const standard = {
-        ...data,
-        status: text(item.status, 100) || text(data.status, 100),
-        completionRate: item.completionRate ?? data.completionRate ?? null,
-        disbursementRate: item.disbursementRate ?? data.disbursementRate ?? null,
-        projectOfficer: text(item.projectOfficer ?? data.projectOfficer, 200),
-        projectManager: text(item.projectManager ?? data.projectManager, 200),
-        sector: text(item.sector ?? data.sector, 200),
-        funder: text(item.funder ?? data.funder, 200),
-        misUpdatedAt: text(item.updatedAt, 80) || null,
+      const standard: Record<string, unknown> = { ...data }
+      const optionalValues: Record<string, unknown> = {
+        status: item.status ?? data.status,
+        completionRate: item.completionRate ?? data.completionRate,
+        disbursementRate: item.disbursementRate ?? data.disbursementRate,
+        projectOfficer: item.projectOfficer ?? data.projectOfficer,
+        projectManager: item.projectManager ?? data.projectManager,
+        sector: item.sector ?? data.sector,
+        funder: item.funder ?? data.funder,
+        misUpdatedAt: item.updatedAt,
       }
-      return { projectNumber, projectName, branch: text(item.branch, 100), active: item.active !== false, data: standard as never }
+      for (const [key, value] of Object.entries(optionalValues)) {
+        if (value !== undefined) standard[key] = value
+      }
+      return {
+        projectNumber, projectName, branch: text(item.branch, 100),
+        active: item.active !== false, activeProvided: typeof item.active === "boolean",
+        data: standard as never,
+      }
     })
     const normalizedLocations = locations.map((value, index) => {
       const item = record(value)
@@ -75,25 +82,38 @@ export async function POST(request: Request) {
         subDistrict: text(item.subDistrict, 150),
         village: text(item.village, 200),
         active: item.active !== false,
+        activeProvided: typeof item.active === "boolean",
+        subDistrictProvided: typeof item.subDistrict === "string",
+        villageProvided: typeof item.village === "string",
       }
     })
 
     await prisma.$transaction(async tx => {
       for (const project of normalizedProjects) {
+        const previous = await tx.chmReferenceProject.findUnique({ where: { projectNumber: project.projectNumber }, select: { data: true, branch: true, active: true } })
+        const { activeProvided, ...createData } = project
         await tx.chmReferenceProject.upsert({
           where: { projectNumber: project.projectNumber },
-          create: project,
-          update: { projectName: project.projectName, branch: project.branch, active: project.active, data: project.data },
+          create: createData,
+          update: {
+            projectName: project.projectName,
+            ...(project.branch ? { branch: project.branch } : {}),
+            ...(activeProvided ? { active: project.active } : {}),
+            data: { ...record(previous?.data), ...record(project.data) } as never,
+          },
         })
         projectCount++
       }
       for (const location of normalizedLocations) {
+        const { activeProvided, subDistrictProvided, villageProvided, ...createData } = location
         await tx.chmReferenceLocation.upsert({
           where: { locationKey: location.locationKey },
-          create: location,
+          create: createData,
           update: {
             governorate: location.governorate, directorate: location.directorate,
-            subDistrict: location.subDistrict, village: location.village, active: location.active,
+            ...(subDistrictProvided ? { subDistrict: location.subDistrict } : {}),
+            ...(villageProvided ? { village: location.village } : {}),
+            ...(activeProvided ? { active: location.active } : {}),
           },
         })
         locationCount++
