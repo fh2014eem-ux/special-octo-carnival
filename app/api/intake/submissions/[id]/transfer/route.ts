@@ -208,6 +208,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
             attachments: submission.attachments.length ? submission.attachments.map(file => file.fileName).join(", ") : null,
             status: "مسجل", branch: targetBranch, details: { ...payload, externalSubmissionId: submission.id } as never,
             hasBox: false, boxCount: 0,
+            files: submission.attachments.length ? { create: submission.attachments.map(file => ({
+              fileName: file.fileName, mimeType: file.mimeType, fileSize: file.fileSize, fileContent: file.fileContent,
+            })) } : undefined,
           },
           select: { id: true, projectNumber: true, projectName: true, status: true },
         })
