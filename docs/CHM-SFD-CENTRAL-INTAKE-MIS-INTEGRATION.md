@@ -51,7 +51,8 @@ Implemented transfer targets:
 
 Configure only through the deployment environment's secret manager:
 
-- `CHM_PUBLIC_INTAKE_API_KEY`\n- `CHM_TEAM_SUBMISSION_API_KEY`
+- `CHM_PUBLIC_INTAKE_API_KEY`
+- `CHM_TEAM_SUBMISSION_API_KEY`
 - `CHM_MIS_INTEGRATION_API_KEY`
 - `CHM_WASIL_REFERENCE_API_KEY`
 
