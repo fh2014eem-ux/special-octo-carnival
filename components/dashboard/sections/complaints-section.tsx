@@ -65,6 +65,7 @@ const statusVariant: Record<
   ComplaintStatus,
   "default" | "secondary" | "destructive" | "outline"
 > = {
+  RECEIVED: "secondary",
   NEW: "default",
   IN_PROGRESS: "secondary",
   RESOLVED: "outline",
