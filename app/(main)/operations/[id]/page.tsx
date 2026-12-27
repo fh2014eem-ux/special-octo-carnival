@@ -13,7 +13,7 @@ import { ArrowRight, Loader2, CheckCircle2, CornerUpLeft, Building2 } from "luci
 import { useAuth } from "@/lib/auth-context"
 
 type OperationAttachment = { id: string; stage: string; fileName: string; mimeType: string; fileSize: number; createdAt: string }
-type OperationWithAttachments = Operation & { attachmentRecords?: OperationAttachment[] }
+type OperationWithAttachments = Operation & { attachmentRecords?: OperationAttachment[]; additionalData?: Record<string, unknown> }
 
 const attachmentStageLabels: Record<string, string> = {
   RECEIPT: "مرفقات الاستقبال",
@@ -245,6 +245,24 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
         </CardContent>
       </Card>
 
+      <Card className="border-border/60">
+        <CardHeader className="bg-gray-50/50 py-3 border-b">
+          <CardTitle className="text-sm font-bold text-gray-800">تفاصيل التصنيف والمعالجة والرد والإغلاق</CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          <div><span className="text-gray-400 block mb-0.5">التصنيف الرئيسي / الفرعي:</span><strong>{op.mainClass || "—"} / {op.subClass || "—"} / {op.subClass2 || "—"}</strong></div>
+          <div><span className="text-gray-400 block mb-0.5">الحساسية والأولوية:</span><strong>{op.sensitivity || "—"} / {op.priority || "—"}</strong></div>
+          <div><span className="text-gray-400 block mb-0.5">المشروع:</span><strong>{op.projectNo || op.projectNumber || "—"} — {op.projectName || "—"}</strong></div>
+          <div className="md:col-span-2 lg:col-span-3 rounded-lg border bg-slate-50 p-3"><span className="block text-gray-400 mb-1 font-semibold">بيانات إضافية:</span><p className="whitespace-pre-wrap">{String((op as OperationWithAttachments).additionalData?.additionalData || "—")}</p></div>
+          <div className="md:col-span-2 lg:col-span-3 rounded-lg border p-3"><span className="block text-gray-400 mb-1 font-semibold">المعالجة / الرد الداخلي:</span><p className="whitespace-pre-wrap">{op.officerReply || "—"}</p></div>
+          <div className="md:col-span-2 lg:col-span-3 rounded-lg border p-3"><span className="block text-gray-400 mb-1 font-semibold">الإجراء المتخذ / الإغلاق:</span><p className="whitespace-pre-wrap">{op.closure || "—"}</p></div>
+          <div className="md:col-span-2 lg:col-span-3 rounded-lg border p-3"><span className="block text-gray-400 mb-1 font-semibold">رسالة الرد النهائية:</span><p className="whitespace-pre-wrap">{op.message || "—"}</p></div>
+          <div><span className="text-gray-400 block mb-0.5">قنوات الرد:</span><strong>{op.replyChannels?.join("، ") || "—"}</strong></div>
+          <div><span className="text-gray-400 block mb-0.5">التقييم النهائي:</span><strong>{op.evaluation || "—"}</strong></div>
+          <div><span className="text-gray-400 block mb-0.5">يتطلب تحليلاً:</span><strong>{op.needsAnalysis || "—"}</strong></div>
+          <div><span className="text-gray-400 block mb-0.5">حالة حفظ المراحل:</span><strong>{(op as OperationWithAttachments).additionalData?.stage3Saved ? "المراحل الثلاث محفوظة" : (op as OperationWithAttachments).additionalData?.stage2Saved ? "المرحلتان الأولى والثانية محفوظتان" : (op as OperationWithAttachments).additionalData?.stage1Saved ? "المرحلة الأولى محفوظة" : "سجل سابق / حالة غير محددة"}</strong></div>
+        </CardContent>
+      </Card>
       {(op as OperationWithAttachments).attachmentRecords?.length ? (
         <Card className="border-border/60">
           <CardHeader className="bg-gray-50/50 py-3 border-b">
