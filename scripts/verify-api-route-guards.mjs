@@ -5,6 +5,37 @@ const apiRoot = join(process.cwd(), "app", "api")
 const exemptRoutes = new Set([
   join("auth", "[...all]", "route.ts"),
 ])
+
+// These routes are intentionally public or machine-to-machine. Each has a
+// route-specific guard checked below instead of a browser session.
+const specialRouteChecks = new Map([
+  ["public/intake/route.ts", source =>
+    source.includes('from "@/app/api/intake/submissions/route"') && source.includes("POST")],
+  ["public/complaints/route.ts", source =>
+    source.includes("CHM_PUBLIC_INTAKE_API_KEY") &&
+    source.includes('headers.set("x-chm-intake-key", key)') &&
+    source.includes("receiveSubmission")],
+  ["public/reference-data/route.ts", source =>
+    source.includes("export async function GET") &&
+    source.includes("chmReferenceLocation.findMany") &&
+    source.includes("chmReferenceProject.findMany") &&
+    !/export async function (POST|PATCH|PUT|DELETE)/.test(source)],
+  ["integrations/team-submissions/route.ts", source =>
+    source.includes('headers.set("x-chm-intake-channel", "TEAM")') &&
+    source.includes("receiveSubmission")],
+  ["integrations/mis/reference-sync/route.ts", source =>
+    source.includes("CHM_MIS_INTEGRATION_API_KEY") &&
+    source.includes("timingSafeEqual") &&
+    source.includes("export async function POST")],
+  ["integrations/wasil/reference/route.ts", source =>
+    source.includes("CHM_WASIL_REFERENCE_API_KEY") &&
+    source.includes("timingSafeEqual") &&
+    source.includes("export async function GET")],
+  ["integrations/tracking/[submissionNumber]/route.ts", source =>
+    source.includes("CHM_PUBLIC_INTAKE_API_KEY") &&
+    source.includes("timingSafeEqual") &&
+    source.includes("export async function GET")],
+])
 const authMarkers = [
   /getAuthenticatedUser\s*\(/,
   /auth\.api\.getSession\s*\(/,
@@ -25,22 +56,34 @@ const routes = collectRoutes(apiRoot)
 
 for (const absolute of routes) {
   const path = relative(apiRoot, absolute)
-  if (exemptRoutes.has(path)) continue
-
+  const normalizedPath = path.split(sep).join("/")
   const source = readFileSync(absolute, "utf8")
+  const specialCheck = specialRouteChecks.get(normalizedPath)
+  if (specialCheck) {
+    if (!specialCheck(source)) failures.push(normalizedPath + " (route-specific public/integration guard)")
+    continue
+  }
+  if (exemptRoutes.has(path)) continue
   if (!authMarkers.some((marker) => marker.test(source))) {
-    failures.push(path.split(sep).join("/"))
+    failures.push(normalizedPath)
   }
 }
 
-const publicIntakePath = join(apiRoot, "complaints", "route.ts")
-const publicIntake = readFileSync(publicIntakePath, "utf8")
+const centralIntakePath = join(apiRoot, "intake", "submissions", "route.ts")
+const centralIntake = readFileSync(centralIntakePath, "utf8")
 if (
-  !publicIntake.includes("POST remains the public beneficiary intake endpoint") ||
-  !publicIntake.includes("CHM_PUBLIC_INTAKE_BRANCH") ||
-  !publicIntake.includes("استقبال الشكاوى العامة غير مهيأ بعد")
+  !centralIntake.includes("CHM_PUBLIC_INTAKE_API_KEY") ||
+  !centralIntake.includes("CHM_TEAM_SUBMISSION_API_KEY") ||
+  !centralIntake.includes("timingSafeEqual") ||
+  !centralIntake.includes("Idempotency-Key")
 ) {
-  failures.push("complaints/route.ts (public intake safeguards)")
+  failures.push("intake/submissions/route.ts (external intake authentication and idempotency)")
+}
+
+const legacyComplaintsPath = join(apiRoot, "complaints", "route.ts")
+const legacyComplaints = readFileSync(legacyComplaintsPath, "utf8")
+if (!legacyComplaints.includes("status: 410") || !legacyComplaints.includes("/complaints/new")) {
+  failures.push("complaints/route.ts (legacy direct public writes must remain disabled)")
 }
 
 if (failures.length) {
