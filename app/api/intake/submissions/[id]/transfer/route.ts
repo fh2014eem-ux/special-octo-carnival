@@ -143,7 +143,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       const boxNumber = text(payload.boxNumber, 100)
       const minuteNumber = text(payload.minuteNumber, 100) || `MIN-${submission.submissionNumber.slice(-8)}`
       const numeric = (key: string) => Number(payload[key] ?? 0)
-      const counts = ["totalOperations", "complaintsCount", "reportsCount", "requestsCount", "proposalsCount", "inquiriesCount", "praisesCount", "acceptedAttachments", "rejectedAttachments"].map(numeric)
+      const counts = ["totalOperations", "complaintsCount", "reportsCount", "requestsCount", "proposalsCount", "inquiriesCount", "praisesCount", "acceptedAttachments", "rejectedAttachments"].map(key => numeric(key))
       const dates = ["openingDate", "expectedDate", "deliveryDate", "entryDate"].map(key => text(payload[key], 30))
       const committee = text(payload.openingCommittee, 2000)
       if (!boxNumber || !projectNumber || !committee || dates.some(value => !/^\\d{4}-\\d{2}-\\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) || counts.some(value => !Number.isSafeInteger(value) || value < 0 || value > 1000000)) {
