@@ -93,6 +93,63 @@ export default function NewOperationPage() {
   const filteredProjects = projectResults
 
   useEffect(() => {
+    const resumeId = new URLSearchParams(window.location.search).get("resume")
+    if (!resumeId) return
+    let cancelled = false
+    fetch("/api/operations/" + encodeURIComponent(resumeId), { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || "تعذر تحميل العملية المحفوظة.")
+        const op = result.operation
+        const extra = op.additionalData && typeof op.additionalData === "object" ? op.additionalData : {}
+        if (cancelled) return
+        setOperationId(op.id)
+        setOperationNumber(op.operationNo)
+        setType(op.type || "")
+        setChannel(op.channel || "")
+        setName(op.name || "")
+        setGender(op.gender || "")
+        setCapacity(op.capacity || "")
+        setPhone(op.phone || "")
+        setAltPhone(op.altPhone || "")
+        setEmail(op.email || "")
+        setAccusedPerson(op.accusedPerson || "")
+        setProvince(op.province || "")
+        setDirectorate(op.directorate || "")
+        setIsolation(op.isolation || "")
+        setVillage(op.village || "")
+        setSubject(op.subject || "")
+        setDescription(op.description || "")
+        setAdditionalData(typeof extra.additionalData === "string" ? extra.additionalData : "")
+        setOperationNature(extra.operationNature === "مكررة" ? "مكررة" : "جديدة")
+        setSearchNo(op.projectNo || op.projectNumber || "")
+        setSearchName(op.projectName || "")
+        setMainClass(op.mainClass || "")
+        setSubClass(op.subClass || "")
+        setSubClass2(op.subClass2 || "")
+        setSensitivity(op.sensitivity || "منخفضة الحساسية")
+        setPriority(op.priority || "عادية (افتراضي)")
+        setSelectedMinutesId(op.minutesNo || "")
+        setReferredTo(op.referredTo || "")
+        setInternalReply(op.internalReply || op.officerReply || "")
+        setFinalClosingText(op.finalClosingText || op.closure || "")
+        setClosingChannel(op.closingChannel || "")
+        setReplyMessage(op.replyMessage || op.message || "")
+        setFinalEvaluation(op.finalEvaluation || op.evaluation || "")
+        setRequiresAnalysis(op.requiresAnalysis || op.needsAnalysis || "نعم")
+        if (extra.stage3Saved === true) {
+          toast.info("هذه العملية مكتملة ومغلقة بالفعل.")
+          router.replace("/operations/" + encodeURIComponent(op.id))
+        } else {
+          setStep(extra.stage2Saved === true ? 3 : 2)
+          toast.success("تم استرجاع بيانات العملية المحفوظة؛ يمكنك استكمال المرحلة التالية.")
+        }
+      })
+      .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر استرجاع العملية.") })
+    return () => { cancelled = true }
+  }, [router])
+
+  useEffect(() => {
     let cancelled = false
     fetch("/api/reference-data?kind=branch-context", { credentials: "same-origin", cache: "no-store" })
       .then(async response => {
