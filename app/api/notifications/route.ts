@@ -1,0 +1,46 @@
+import { NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
+import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
+import { BRANCHES, COMPLAINTS_MANAGER_ROLE, DATA_ENTRY_ROLE, GENERAL_ADMIN_ROLE, SYSTEM_ADMIN_ROLE } from "@/lib/data/constants"
+
+export const dynamic = "force-dynamic"
+
+function names(branch: string) {
+  const item = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(value => value.name === branch)
+  return item ? [item.key, item.name] : [branch]
+}
+
+export async function GET() {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  const allBranches = isSystemAdministrator(user) || user.role === GENERAL_ADMIN_ROLE
+  if (!allBranches && !user.branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+  const branchFilter = allBranches ? {} : { branch: { in: names(user.branch || "") } }
+
+  try {
+    const [external, operations, inventory] = await Promise.all([
+      prisma.externalSubmission.groupBy({ by: ["module"], where: { ...branchFilter, status: "RECEIVED" }, _count: { _all: true } }),
+      user.role === DATA_ENTRY_ROLE ? Promise.resolve([]) : prisma.complaintOperation.findMany({
+        where: { ...branchFilter, status: { not: "CLOSED" } },
+        select: { additionalData: true },
+        take: 1000,
+      }),
+      [COMPLAINTS_MANAGER_ROLE, GENERAL_ADMIN_ROLE, SYSTEM_ADMIN_ROLE].includes(user.role as never)
+        ? prisma.inventoryRequest.count({ where: { ...branchFilter, status: "PENDING" } })
+        : Promise.resolve(0),
+    ])
+    const operationReviewCount = operations.filter(row => {
+      try { const extra = row.additionalData ? JSON.parse(row.additionalData) : {}; return extra.workflowStatus === "PENDING_BRANCH_REVIEW" || extra.workflowStatus === "RETURNED_TO_BRANCH" } catch { return false }
+    }).length
+    const externalTotal = external.reduce((sum, item) => sum + item._count._all, 0)
+    return NextResponse.json({
+      total: externalTotal + operationReviewCount + inventory,
+      external: Object.fromEntries(external.map(item => [item.module, item._count._all])),
+      operations: operationReviewCount,
+      inventory,
+    })
+  } catch (error) {
+    console.error("Notification counts failed", error)
+    return NextResponse.json({ error: "تعذر تحميل أعداد الإشعارات." }, { status: 500 })
+  }
+}
