@@ -11,7 +11,7 @@ import { toast } from "sonner"
 import * as XLSX from "xlsx"
 
 const STATUS_FILTERS: Array<{ value: "الكل" | ComplaintStatus; label: string }> = [
-  { value: "الكل", label: "جميع الحالات" },
+  { value: "الكل", label: "جميع الحالات" },\n  { value: "RECEIVED", label: statusLabels.RECEIVED },
   { value: "NEW", label: statusLabels.NEW },
   { value: "IN_PROGRESS", label: statusLabels.IN_PROGRESS },
   { value: "RESOLVED", label: statusLabels.RESOLVED },
