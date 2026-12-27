@@ -63,6 +63,7 @@ export async function GET(
     branch: operation.branch,
     workflowStatus: String(extra.workflowStatus ?? "APPROVED"),
     reviewNote: String(extra.reviewNote ?? ""),
+    additionalData: extra,
     createdById: operation.createdById,
     channel: operation.channel,
     phone: operation.phone,
