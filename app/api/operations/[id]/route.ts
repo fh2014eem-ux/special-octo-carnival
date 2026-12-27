@@ -206,12 +206,14 @@ export async function PATCH(
       const validJpeg = closingFile.type === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
       const validPng = closingFile.type === "image/png" && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
       if (!validPdf && !validJpeg && !validPng) return NextResponse.json({ error: "محتوى مرفق الإغلاق لا يطابق نوع الملف." }, { status: 415 })
+      const fileContent = new Uint8Array(bytes.byteLength)
+      fileContent.set(bytes)
       closingAttachmentData = {
         stage: "FINAL_CLOSING",
         fileName: closingFile.name.replace(/[/\\\\\\r\\n\\0]/g, "_").slice(0, 255) || "closing-document",
         mimeType: closingFile.type,
         fileSize: closingFile.size,
-        fileContent: bytes,
+        fileContent,
       }
     }
   }
