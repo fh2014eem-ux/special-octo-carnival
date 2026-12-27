@@ -60,7 +60,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       const location = await prisma.chmReferenceLocation.findFirst({ where: { active: true, governorate, directorate, subDistrict, village } })
       if (!location) return NextResponse.json({ error: "الموقع غير مطابق للمرجع المركزي؛ صحح المحافظة والمديرية والعزلة والقرية قبل الترحيل." }, { status: 422 })
       const duplicate = await prisma.complaintOperation.findFirst({
-        where: { branch: submission.branch, type, phone, subject: { equals: subject, mode: "insensitive" }, status: { not: "CLOSED" } },
+        where: { branch: targetBranch, type, phone, subject: { equals: subject, mode: "insensitive" }, status: { not: "CLOSED" } },
         select: { operationNumber: true, status: true },
       })
       if (duplicate) return NextResponse.json({ error: `اشتباه تكرار: توجد عملية ${duplicate.operationNumber} بالهاتف والموضوع نفسيهما. راجع السجل قبل الترحيل.` }, { status: 409 })
