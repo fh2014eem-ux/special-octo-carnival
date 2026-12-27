@@ -54,7 +54,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       if (!type || applicantName.length < 2 || !/^\d{9}$/.test(phone) || !subject || !description || !governorate || !directorate || !subDistrict || !village || !projectNumber) {
         return NextResponse.json({ error: "لا يمكن ترحيل العملية: أكمل النوع وبيانات مقدمها والهاتف والموقع والموضوع والملخص والمشروع." }, { status: 422 })
       }
-      if (["شكوى", "بلاغ"].includes(type) && submission.attachments.length === 0) return NextResponse.json({ error: "لا يمكن ترحيل الشكوى أو البلاغ دون مرفق استقبال." }, { status: 422 })\n      const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true } })
+      if (["شكوى", "بلاغ"].includes(type) && submission.attachments.length === 0) return NextResponse.json({ error: "لا يمكن ترحيل الشكوى أو البلاغ دون مرفق استقبال." }, { status: 422 })
+      const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true } })
       if (!project || !project.active) return NextResponse.json({ error: "لا يمكن الترحيل: المشروع غير موجود أو غير نشط في المرجع المركزي." }, { status: 422 })
       if (project.branch && !branchNames(submission.branch).includes(project.branch) && !isSystemAdministrator(user)) {
         return NextResponse.json({ error: "المشروع المحدد لا يتبع فرع المدخل." }, { status: 403 })
