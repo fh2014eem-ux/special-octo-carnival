@@ -312,7 +312,7 @@ export default function OperationsPage() {
                     <td className="p-3"><span className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">{statusLabels[item.status] ?? item.status}</span></td>
                     <td className="p-3 text-xs">{({ PENDING_BRANCH_REVIEW: "بانتظار المراجعة", APPROVED: "معتمدة", RETURNED_TO_ENTRY: "معادة للتصحيح", RETURNED_TO_BRANCH: "معادة للفرع" } as Record<string, string>)[item.workflowStatus || "APPROVED"] || "—"}</td>
                     <td className="p-3 text-slate-600">{item.createdAt ? new Date(item.createdAt).toLocaleDateString("ar") : "—"}</td>
-                    <td className="p-3"><Link href={`/operations/${encodeURIComponent(item.id)}`}><Button size="sm" variant="outline" className="h-7 text-[10px]">فتح التفاصيل</Button></Link></td>
+                    <td className="p-3"><div className="flex flex-wrap gap-1"><Link href={`/operations/${encodeURIComponent(item.id)}`}><Button size="sm" variant="outline" className="h-7 text-[10px]">فتح التفاصيل</Button></Link>{currentUser && ["مدير النظام", "مسؤول شكاوى وامتثال", "إدارة عامة"].includes(currentUser.role) && item.status !== "CLOSED" && <Link href={`/operations/new?resume=${encodeURIComponent(item.id)}`}><Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]">تعديل</Button></Link>}</div></td>
                     <td className="p-3">
                       {currentUser && (currentUser.role === "مدير النظام" || currentUser.role === "مسؤول شكاوى وامتثال") && item.workflowStatus === "PENDING_BRANCH_REVIEW" ? (
                         <div className="flex flex-wrap gap-1 min-w-44">
