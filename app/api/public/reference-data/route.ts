@@ -75,7 +75,7 @@ export async function GET(request: Request) {
       const projects = await prisma.chmReferenceProject.findMany({
         where: {
           active: true,
-          ...(branch ? { OR: [{ branch: branch.key }, { branch: branch.name }, { branch: "" }] } : {}),
+          ...(branch ? { OR: [{ branch: branch.key }, { branch: branch.name }, ...(branch.key === "Mukalla" ? [{ branch: "فرع حضرموت" }] : []), { branch: "" }] } : {}),
           AND: search,
         },
         select: { projectNumber: true, projectName: true },
