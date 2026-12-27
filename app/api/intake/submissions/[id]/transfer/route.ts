@@ -51,10 +51,10 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       const directorate = text(payload.directorate, 150)
       const subDistrict = text(payload.subDistrict ?? payload.isolation, 150)
       const village = text(payload.villageOrNeighborhood ?? payload.village, 200)
-      if (!type || applicantName.length < 2 || !phone || !subject || !description || !governorate || !directorate || !subDistrict || !village || !projectNumber) {
+      if (!type || applicantName.length < 2 || !/^\\d{9}$/.test(phone) || !subject || !description || !governorate || !directorate || !subDistrict || !village || !projectNumber) {
         return NextResponse.json({ error: "لا يمكن ترحيل العملية: أكمل النوع وبيانات مقدمها والهاتف والموقع والموضوع والملخص والمشروع." }, { status: 422 })
       }
-      const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true } })
+      if (["شكوى", "بلاغ"].includes(type) && submission.attachments.length === 0) return NextResponse.json({ error: "لا يمكن ترحيل الشكوى أو البلاغ دون مرفق استقبال." }, { status: 422 })\n      const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true } })
       if (!project || !project.active) return NextResponse.json({ error: "لا يمكن الترحيل: المشروع غير موجود أو غير نشط في المرجع المركزي." }, { status: 422 })
       if (project.branch && !branchNames(submission.branch).includes(project.branch) && !isSystemAdministrator(user)) {
         return NextResponse.json({ error: "المشروع المحدد لا يتبع فرع المدخل." }, { status: 403 })
@@ -87,6 +87,100 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       targetRecordId = row.id
       targetRecordType = "ComplaintOperation"
       return NextResponse.json({ message: "تم ترحيل العملية إلى سجل العمليات بالحالة «مستلمة».", item: { ...row, status: "RECEIVED" } })
+    }
+
+    if (submission.module === "AWARENESS_REPORT") {
+      const activityDate = text(payload.awarenessDate ?? payload.activityDate, 30)
+      const goal = text(payload.activityObjective ?? payload.activityGoal ?? payload.goal, 3000)
+      const topic = text(payload.activitySubject ?? payload.topic, 1000)
+      const governorate = text(payload.governorate, 100)
+      const directorate = text(payload.directorate, 150)
+      const mode = text(payload.awarenessMode ?? payload.awarenessType, 100)
+      const projectCategory = text(payload.projectType ?? payload.projectCategory, 100)
+      const place = text(payload.awarenessPlace ?? payload.location, 500)
+      const targetAudience = text(payload.brochuresTarget ?? payload.targetAudience, 1000)
+      const duration = text(payload.activityDuration ?? payload.duration, 100)
+      const description = text(payload.awarenessDescription ?? payload.description, 10000)
+      const menCount = Number(payload.menCount ?? payload.males ?? 0)
+      const womenCount = Number(payload.womenCount ?? payload.females ?? 0)
+      const direct = Number(payload.directBeneficiaries ?? 0)
+      const indirect = Number(payload.indirectBeneficiaries ?? 0)
+      const dateValid = /^\\d{4}-\\d{2}-\\d{2}$/.test(activityDate) && !Number.isNaN(Date.parse(activityDate))
+      const countsValid = [menCount, womenCount, direct, indirect].every(value => Number.isSafeInteger(value) && value >= 0 && value <= 1000000)
+      if (!projectNumber || !dateValid || !goal || !topic || !governorate || !directorate || !mode || !projectCategory || !place || !targetAudience || !duration || !description || !countsValid) {
+        return NextResponse.json({ error: "بيانات تقرير التوعية ناقصة أو غير صحيحة؛ تحقق من المشروع والتاريخ والموقع ونوع التوعية والهدف والموضوع والفئات والأعداد والوصف." }, { status: 422 })
+      }
+      const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, data: true, active: true } })
+      if (!project || !project.active) return NextResponse.json({ error: "المشروع غير موجود أو غير نشط." }, { status: 422 })
+      if (project.branch && !branchNames(submission.branch).includes(project.branch) && !isSystemAdministrator(user)) return NextResponse.json({ error: "المشروع لا يتبع فرع المدخل." }, { status: 403 })
+      const projectData = payloadObject(project.data)
+      const sector = text(payload.sector ?? projectData.sector ?? projectData["القطاع"], 200)
+      const row = await prisma.$transaction(async tx => {
+        const created = await tx.fieldAwareness.create({
+          data: {
+            projectNumber, projectName: project.projectName, sector, governorate, directorate,
+            awarenessType: mode.includes("تكرار") ? "التوعية المتكررة" : "التوعية الأساسية",
+            projectCategory, activityDate, location: place, targetAudience, activityGoal: goal, topic, duration,
+            totalBeneficiaries: menCount + womenCount, menCount, womenCount,
+            directBeneficiaries: direct, indirectBeneficiaries: indirect, description,
+            attachments: submission.attachments.length ? submission.attachments.map(file => file.fileName).join(", ") : null,
+            status: "مسجل", branch: submission.branch, details: { ...payload, externalSubmissionId: submission.id } as never,
+            hasBox: false, boxCount: 0,
+          },
+          select: { id: true, projectNumber: true, projectName: true, status: true },
+        })
+        if (submission.attachments.length) await tx.fieldAwarenessAttachment.createMany({ data: submission.attachments.map(file => ({
+          fieldAwarenessId: created.id, fileName: file.fileName, mimeType: file.mimeType, fileSize: file.fileSize, fileContent: file.fileContent,
+        })) })
+        await tx.externalSubmission.update({ where: { id }, data: { status: "TRANSFERRED", targetRecordId: created.id, targetRecordType: "FieldAwareness", reviewedAt: new Date(), reviewedById: user.id, reviewedByName: user.name || user.id } })
+        await tx.auditLog.create({ data: { operationId: created.id, action: "EXTERNAL_SUBMISSION_TRANSFERRED", performedBy: user.name || user.id, details: JSON.stringify({ submissionId: id, submissionNumber: submission.submissionNumber, module: submission.module }) } })
+        return created
+      })
+      return NextResponse.json({ message: "تم ترحيل تقرير التوعية إلى سجل التوعية الميدانية.", item: row })
+    }
+
+    if (submission.module === "BOX_OPENING_MINUTES") {
+      const boxNumber = text(payload.boxNumber, 100)
+      const minuteNumber = text(payload.minuteNumber, 100) || `MIN-${submission.submissionNumber.slice(-8)}`
+      const numeric = (key: string) => Number(payload[key] ?? 0)
+      const counts = ["totalOperations", "complaintsCount", "reportsCount", "requestsCount", "proposalsCount", "inquiriesCount", "praisesCount", "acceptedAttachments", "rejectedAttachments"].map(numeric)
+      const dates = ["openingDate", "expectedDate", "deliveryDate", "entryDate"].map(key => text(payload[key], 30))
+      const committee = text(payload.openingCommittee, 2000)
+      if (!boxNumber || !projectNumber || !committee || dates.some(value => !/^\\d{4}-\\d{2}-\\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) || counts.some(value => !Number.isSafeInteger(value) || value < 0 || value > 1000000)) {
+        return NextResponse.json({ error: "بيانات محضر فتح الصندوق ناقصة أو غير صحيحة؛ يلزم رقم الصندوق والمشروع واللجنة والتواريخ والأعداد." }, { status: 422 })
+      }
+      const box = await prisma.fieldBox.findFirst({ where: { boxNumber, ...(isSystemAdministrator(user) ? {} : { branch: { in: branchNames(submission.branch) } }) }, select: { boxNumber: true, projectNumber: true, projectName: true, branch: true } })
+      if (!box) return NextResponse.json({ error: "الصندوق غير موجود في سجل الفرع." }, { status: 422 })
+      if (box.projectNumber !== projectNumber) return NextResponse.json({ error: "المشروع المحدد لا يطابق المشروع المرتبط بالصندوق." }, { status: 422 })
+      const row = await prisma.$transaction(async tx => {
+        const created = await tx.boxOpeningMinute.create({
+          data: {
+            minuteNumber, boxNumber, projectNumber, projectName: box.projectName,
+            openingDate: dates[0], expectedDate: dates[1], deliveryDate: dates[2], entryDate: dates[3],
+            openingCommittee: committee, branch: submission.branch,
+            totalOperations: counts[0], complaintsCount: counts[1], reportsCount: counts[2], requestsCount: counts[3],
+            proposalsCount: counts[4], inquiriesCount: counts[5], praisesCount: counts[6],
+            acceptedAttachments: counts[7], rejectedAttachments: counts[8],
+            rejectionReasons: text(payload.rejectionReasons, 3000) || null,
+            minuteAttachment: submission.attachments.map(file => file.fileName).join(", ") || null,
+            minutesDate: text(payload.minutesDate, 30), totalDocuments: Number(payload.totalDocuments ?? 0),
+            delayStatus: text(payload.delayStatus, 100) || "ضمن المدة",
+            deliveredBy: text(payload.deliveredBy, 200) || null,
+            deliveryMethod: text(payload.deliveryMethod, 100) || "يدوياً",
+            deliveryDelayReason: text(payload.deliveryDelayReason, 1000) || null,
+            openingDelayReason: text(payload.openingDelayReason, 1000) || null,
+            submittedVia: submission.source,
+          },
+          select: { id: true, minuteNumber: true, boxNumber: true },
+        })
+        if (submission.attachments.length) await tx.boxOpeningMinuteAttachment.createMany({ data: submission.attachments.map(file => ({
+          minuteId: created.id, fileName: file.fileName, mimeType: file.mimeType, fileSize: file.fileSize, fileContent: file.fileContent,
+        })) })
+        await tx.externalSubmission.update({ where: { id }, data: { status: "TRANSFERRED", targetRecordId: created.id, targetRecordType: "BoxOpeningMinute", reviewedAt: new Date(), reviewedById: user.id, reviewedByName: user.name || user.id } })
+        await tx.auditLog.create({ data: { operationId: created.id, action: "EXTERNAL_SUBMISSION_TRANSFERRED", performedBy: user.name || user.id, details: JSON.stringify({ submissionId: id, submissionNumber: submission.submissionNumber, module: submission.module }) } })
+        return created
+      })
+      return NextResponse.json({ message: "تم ترحيل محضر فتح الصندوق إلى السجل المركزي.", item: row })
     }
 
     if (submission.module === "MONITORING") {
