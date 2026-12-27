@@ -8,7 +8,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 const MODULES = new Set(["OPERATIONS", "FIELD_ADMINISTRATION", "AWARENESS_REPORT", "BOX_OPENING_MINUTES", "MONITORING", "INVENTORY"])
-const SOURCES = new Set(["WASIL", "GOOGLE_FORMS", "PUBLIC_WEBSITE", "OTHER"])
+const SOURCES = new Set(["WASIL", "GOOGLE_FORMS", "PUBLIC_WEBSITE", "TEAM", "OTHER"])
 const MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"])
 const MAX_FILE_SIZE = 8 * 1024 * 1024
 const MAX_TOTAL_SIZE = 20 * 1024 * 1024
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
   const sourceReference = typeof payload.sourceReference === "string" ? payload.sourceReference.trim().slice(0, 200) : ""
   const idempotencyKey = (request.headers.get("idempotency-key") || (typeof payload.idempotencyKey === "string" ? payload.idempotencyKey : "")).trim().slice(0, 200)
   const knownBranch = Object.values(BRANCHES).some(item => item.key === branch || item.name === branch)
-  if (!MODULES.has(module) || !SOURCES.has(source) || !branch || !knownBranch) {
+  if (!MODULES.has(module) || !SOURCES.has(source) || !branch || !knownBranch || (intakeChannel === "TEAM" && source !== "TEAM") || (intakeChannel === "PUBLIC" && source === "TEAM")) {
     return NextResponse.json({ error: "يجب تحديد محور وقناة وفرع معتمد." }, { status: 422 })
   }
   if (!idempotencyKey) return NextResponse.json({ error: "مفتاح منع التكرار مطلوب." }, { status: 422 })
