@@ -17,7 +17,7 @@ Public channels submit records to `POST /api/public/intake` (also available at `
 
 Supported source identifiers: `WASIL`, `GOOGLE_FORMS`, `PUBLIC_WEBSITE`, `TEAM`, `OTHER`.
 
-The submission is staged as `RECEIVED`, with its JSON payload and uploaded files stored separately. Uploads are limited to 4 MB total per request to stay within the deployment platform request-body limit. The authenticated central intake page is `/intake`. Review decisions are:
+The submission is staged as `RECEIVED`, with its JSON payload and uploaded files stored separately. Uploads are limited to 4 MB total per request to stay within the deployment platform request-body limit. The authenticated central intake page is `/intake`. The public complaint link `/complaints/new` now uses the same intake pipeline through the same-origin `POST /api/public/complaints` adapter; it uses a server-held integration key, derives the receiving branch from the selected governorate, and requires the project, full location hierarchy, phone, and complaint attachment. A safe public reference endpoint exposes only active project names/numbers and location choices needed by that form. Review decisions are:
 
 - `RETURNED_FOR_COMPLETION` — return with a required note.
 - `REJECTED` — reject with a required reason.
@@ -34,7 +34,7 @@ Wasil reads current active references through `GET /api/integrations/wasil/refer
 
 ### Tracking and notifications
 - `GET /api/integrations/tracking/{submissionNumber}` exposes the submission's external status using the intake integration key; tracking lookups are written to the audit log.
-- `GET /api/notifications` returns permission- and branch-scoped counts for pending external submissions, operation review items, and pending inventory requests.
+- `GET /api/notifications` returns permission- and branch-scoped counts for pending external submissions, operation review items (including records returned to their originating data-entry user), and pending inventory requests. The header notification menu shows actual counts by intake module.
 
 ## 2. Promotion coverage
 
@@ -73,6 +73,6 @@ They add external submissions, binary attachments, and MIS sync audit records. T
 - Run Prisma format/validate/generate, TypeScript typecheck, lint, and production build.
 - Apply migrations to a disposable/test database and test rollback/recovery strategy.
 - Exercise public intake authentication, idempotency, upload validation, branch isolation, reviewer permissions, and all supported promotions.
-- Confirm the exact field-administration schema and implement its promotion.
+- Validate the field-administration field mapping against the approved operational workbook and exercise its promotion in Preview.
 - Configure the four secrets in Preview before end-to-end channel testing.
 - Do not merge to `main` or deploy Production without explicit approval.
