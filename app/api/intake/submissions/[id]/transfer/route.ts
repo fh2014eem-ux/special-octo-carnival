@@ -126,13 +126,17 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       }
       const traineesMale = count("traineesMale", "المتدربين ذكور")
       const traineesFemale = count("traineesFemale", "المتدربين اناث")
+      const directMale = count("directMale", "عدد المستفيدين المباشرين الذكور")
+      const directFemale = count("directFemale", "عدد المستفيدين المباشرين الاناث")
+      const indirectMale = count("indirectMale", "عدد المستفيدين الغير مباشرين الذكور")
+      const indirectFemale = count("indirectFemale", "عدد المستفيدين الغير مباشرين الاناث")
       const totalTrainees = count("totalTrainees", "اجمالي المتدربين") || traineesMale + traineesFemale
-      const directBeneficiaries = count("directBeneficiaries", "اجمالي المستفيدين المباشرين") || count("directMale", "عدد المستفيدين المباشرين الذكور") + count("directFemale", "عدد المستفيدين المباشرين الاناث")
-      const indirectBeneficiaries = count("indirectBeneficiaries", "اجمالي المستفيدين الغير مباشرين") || count("indirectMale", "عدد المستفيدين الغير مباشرين الذكور") + count("indirectFemale", "عدد المستفيدين الغير مباشرين الاناث")
+      const directBeneficiaries = count("directBeneficiaries", "اجمالي المستفيدين المباشرين") || directMale + directFemale
+      const indirectBeneficiaries = count("indirectBeneficiaries", "اجمالي المستفيدين الغير مباشرين") || indirectMale + indirectFemale
       const postersCount = count("postersCount", "عدد الملصقات")
       const brochuresCount = count("brochuresCount", "عدد البروشورات")
       const boxesCount = count("boxesCount", "عدد الصناديق")
-      const counts = [traineesMale, traineesFemale, totalTrainees, directBeneficiaries, indirectBeneficiaries, postersCount, brochuresCount, boxesCount]
+      const counts = [traineesMale, traineesFemale, totalTrainees, directMale, directFemale, directBeneficiaries, indirectMale, indirectFemale, indirectBeneficiaries, postersCount, brochuresCount, boxesCount]
       if (!projectNumber || !awarenessType || !projectType || !facilitator || !activityStatus || !activityTypeDetail || !trainingLocation || !description || !startDate || !endDate || Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate < startDate || counts.some(value => !Number.isSafeInteger(value) || value < 0 || value > 1000000)) {
         return NextResponse.json({ error: "بيانات الإدارة الميدانية ناقصة أو غير صحيحة؛ تحقق من المشروع ونوع التوعية ونوع المشروع والمنفذ والفترة وحالة النشاط والتفاصيل والمكان والأعداد." }, { status: 422 })
       }
