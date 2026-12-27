@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - chm-ui-implementation-pass1-2026-12-17
+      - chm-operations-staged-workflow-2026-12-27
     paths:
       - "prisma/**"
       - "app/**"
