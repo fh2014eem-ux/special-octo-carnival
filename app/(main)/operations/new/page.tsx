@@ -158,7 +158,7 @@ export default function NewOperationPage() {
         if (!cancelled) {
           const governorates = Array.isArray(result.governorates) ? result.governorates : []
           setAvailableGovernorates(governorates)
-          setProvince(result.defaultGovernorate || (governorates.length === 1 ? governorates[0] : ""))
+          if (!new URLSearchParams(window.location.search).get("resume")) setProvince(result.defaultGovernorate || (governorates.length === 1 ? governorates[0] : ""))
         }
       })
       .catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "تعذر تحديد محافظات الفرع") })
