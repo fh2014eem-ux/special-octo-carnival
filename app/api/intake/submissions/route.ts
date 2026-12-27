@@ -79,7 +79,7 @@ export async function POST(request: Request) {
           id, submissionNumber, module, source, sourceReference: sourceReference || null,
           idempotencyKey, branch, status: "RECEIVED", payload: payload as never,
           attachments: files.length ? { create: await Promise.all(files.map(async file => ({
-            fileName: file.name.replace(/[\\\\/\\r\\n\\0]/g, "_").slice(0, 180) || "attachment",
+            fileName: file.name.replace(/[/\\\r\n\0]/g, "_").slice(0, 180) || "attachment",
             mimeType: file.type, fileSize: file.size, fileContent: Buffer.from(await file.arrayBuffer()),
           }))) } : undefined,
         },
