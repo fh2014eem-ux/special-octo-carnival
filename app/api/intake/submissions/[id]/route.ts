@@ -56,6 +56,27 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "لا يمكن تغيير القرار بعد اعتماده أو رفضه نهائياً." }, { status: 409 })
   }
 
+  if (action === "UPDATE") {
+    if (JSON.stringify(body.payload).length > 500000) return NextResponse.json({ error: "حجم بيانات التعديل أكبر من الحد المسموح." }, { status: 413 })
+    const updated = await prisma.$transaction(async tx => {
+      const row = await tx.externalSubmission.update({
+        where: { id },
+        data: { payload: body.payload as never },
+        select: { id: true, submissionNumber: true, status: true, updatedAt: true },
+      })
+      await tx.auditLog.create({
+        data: {
+          operationId: id,
+          action: "EXTERNAL_SUBMISSION_EDITED",
+          performedBy: user.name || user.id,
+          details: JSON.stringify({ submissionNumber: existing.submissionNumber, module: existing.module, branch: existing.branch }),
+        },
+      })
+      return row
+    })
+    return NextResponse.json({ item: updated })
+  }
+
   const status = action === "APPROVE" ? "APPROVED_FOR_TRANSFER" : action === "RETURN" ? "RETURNED_FOR_COMPLETION" : "REJECTED"
   const updated = await prisma.$transaction(async tx => {
     const row = await tx.externalSubmission.update({
