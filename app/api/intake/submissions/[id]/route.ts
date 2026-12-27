@@ -1,19 +1,13 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
-import { COMPLAINTS_MANAGER_ROLE, GENERAL_ADMIN_ROLE, SYSTEM_ADMIN_ROLE } from "@/lib/data/constants"
+import { BRANCHES, COMPLAINTS_MANAGER_ROLE, GENERAL_ADMIN_ROLE, SYSTEM_ADMIN_ROLE, DATA_ENTRY_ROLE } from "@/lib/data/constants"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 function branchNames(branch: string) {
-  const item = Object.values({
-    Taiz: { key: "Taiz", name: "فرع تعز" }, Aden: { key: "Aden", name: "فرع عدن" },
-    Mukalla: { key: "Mukalla", name: "فرع المكلا" }, Marib: { key: "Marib", name: "مكتب مأرب" },
-    Sanaa: { key: "Sanaa", name: "فرع صنعاء" }, Amran: { key: "Amran", name: "فرع عمران" },
-    Hajjah: { key: "Hajjah", name: "فرع حجة" }, Hodeidah: { key: "Hodeidah", name: "فرع الحديدة" },
-    Ibb: { key: "Ibb", name: "فرع إب" }, General: { key: "General", name: "الإدارة العامة" },
-  }).find(value => value.key === branch || value.name === branch)
+  const item = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(value => value.name === branch)
   return item ? [item.key, item.name] : [branch]
 }
 
@@ -24,7 +18,7 @@ function canReview(role?: string) {
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
-  if (!canReview(user.role) && user.role !== "مدخل بيانات") return NextResponse.json({ error: "لا تملك صلاحية مراجعة المدخلات الخارجية." }, { status: 403 })
+  if (!canReview(user.role) && user.role !== DATA_ENTRY_ROLE) return NextResponse.json({ error: "لا تملك صلاحية مراجعة المدخلات الخارجية." }, { status: 403 })
   if (!isSystemAdministrator(user) && user.role !== GENERAL_ADMIN_ROLE && !user.branch) {
     return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
   }
