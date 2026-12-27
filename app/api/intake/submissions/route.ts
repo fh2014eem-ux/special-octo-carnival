@@ -53,10 +53,20 @@ export async function POST(request: Request) {
 
   const module = typeof payload.module === "string" ? payload.module.trim() : ""
   const source = typeof payload.source === "string" ? payload.source.trim() : ""
-  const branch = typeof payload.branch === "string" ? payload.branch.trim() : ""
+  const requestedBranch = typeof payload.branch === "string" ? payload.branch.trim() : ""
+  const governorate = typeof (payload.governorate ?? payload.province) === "string" ? String(payload.governorate ?? payload.province).trim() : ""
+  const derivedBranch = governorate
+    ? Object.values(BRANCHES).find(item => item.key !== "General" && item.provinces.includes(governorate))
+    : undefined
+  // Public website submissions are routed by the authoritative governorate-to-branch map,
+  // never by a branch value supplied by an anonymous browser.
+  const branch = intakeChannel === "PUBLIC" && derivedBranch ? derivedBranch.key : requestedBranch
   const sourceReference = typeof payload.sourceReference === "string" ? payload.sourceReference.trim().slice(0, 200) : ""
   const idempotencyKey = (request.headers.get("idempotency-key") || (typeof payload.idempotencyKey === "string" ? payload.idempotencyKey : "")).trim().slice(0, 200)
   const knownBranch = Object.values(BRANCHES).some(item => item.key === branch || item.name === branch)
+  if (intakeChannel === "PUBLIC" && module === "OPERATIONS" && source === "PUBLIC_WEBSITE" && !derivedBranch) {
+    return NextResponse.json({ error: "تعذر تحديد فرع الاستقبال من المحافظة المحددة." }, { status: 422 })
+  }
   if (!MODULES.has(module) || !SOURCES.has(source) || !branch || !knownBranch || (intakeChannel === "TEAM" && source !== "TEAM") || (intakeChannel === "PUBLIC" && source === "TEAM")) {
     return NextResponse.json({ error: "يجب تحديد محور وقناة وفرع معتمد." }, { status: 422 })
   }
