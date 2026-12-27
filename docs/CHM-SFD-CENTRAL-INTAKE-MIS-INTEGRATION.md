@@ -15,7 +15,7 @@ Public channels submit records to `POST /api/public/intake` (also available at `
 - `MONITORING`
 - `INVENTORY`
 
-Supported source identifiers: `WASIL`, `GOOGLE_FORMS`, `PUBLIC_WEBSITE`, `OTHER`.
+Supported source identifiers: `WASIL`, `GOOGLE_FORMS`, `PUBLIC_WEBSITE`, `TEAM`, `OTHER`.
 
 The submission is staged as `RECEIVED`, with its JSON payload and uploaded files stored separately. The authenticated central intake page is `/intake`. Review decisions are:
 
@@ -71,5 +71,5 @@ They add external submissions, binary attachments, and MIS sync audit records. T
 - Apply migrations to a disposable/test database and test rollback/recovery strategy.
 - Exercise public intake authentication, idempotency, upload validation, branch isolation, reviewer permissions, and all supported promotions.
 - Confirm the exact field-administration schema and implement its promotion.
-- Configure the three secrets in Preview before end-to-end channel testing.
+- Configure the four secrets in Preview before end-to-end channel testing.
 - Do not merge to `main` or deploy Production without explicit approval.
