@@ -75,7 +75,7 @@ if (
   !centralIntake.includes("CHM_PUBLIC_INTAKE_API_KEY") ||
   !centralIntake.includes("CHM_TEAM_SUBMISSION_API_KEY") ||
   !centralIntake.includes("timingSafeEqual") ||
-  !centralIntake.includes("Idempotency-Key")
+  !centralIntake.includes("idempotency-key")
 ) {
   failures.push("intake/submissions/route.ts (external intake authentication and idempotency)")
 }
