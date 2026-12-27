@@ -94,14 +94,7 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
     return (
       <div className="mx-auto max-w-7xl space-y-4 rounded-xl border bg-white p-6 text-right" dir="rtl">
         <p className="font-semibold text-red-700">{error || "العملية غير موجودة أو لا تملك صلاحية عرضها."}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {(op as OperationWithAttachments).additionalData?.stage1Saved === true && (op as OperationWithAttachments).additionalData?.stage3Saved !== true && op.status !== "مغلقة" && (
-            <Button asChild size="sm" className="bg-blue-900 text-white">
-              <Link href={"/operations/new?resume=" + encodeURIComponent(op.id)}>استكمال / تعديل المراحل</Link>
-            </Button>
-          )}
-          {backLink}
-        </div>
+        {backLink}
       </div>
     )
   }
@@ -183,7 +176,14 @@ export default function OperationDetailPage({ params }: { params: Promise<{ id: 
           <StatusBadge status={op.status} />
           <TypeBadge type={op.type} />
         </div>
-        {backLink}
+        <div className="flex flex-wrap items-center gap-2">
+          {(op as OperationWithAttachments).additionalData?.stage1Saved === true && (op as OperationWithAttachments).additionalData?.stage3Saved !== true && op.status !== "مغلقة" && (
+            <Button asChild size="sm" className="bg-blue-900 text-white">
+              <Link href={"/operations/new?resume=" + encodeURIComponent(op.id)}>استكمال / تعديل المراحل</Link>
+            </Button>
+          )}
+          {backLink}
+        </div>
       </div>
 
       <Card className="border-border/60">
