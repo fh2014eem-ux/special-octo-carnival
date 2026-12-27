@@ -33,9 +33,10 @@ export async function GET() {
       try { const extra = row.additionalData ? JSON.parse(row.additionalData) : {}; return extra.workflowStatus === "PENDING_BRANCH_REVIEW" || extra.workflowStatus === "RETURNED_TO_BRANCH" } catch { return false }
     }).length
     const externalTotal = external.reduce((sum, item) => sum + item._count._all, 0)
+    const externalByModule = external.reduce<Record<string, number>>((totals, item) => { totals[item.module] = (totals[item.module] || 0) + item._count._all; return totals }, {})
     return NextResponse.json({
       total: externalTotal + operationReviewCount + inventory,
-      external: Object.fromEntries(external.map(item => [item.module, item._count._all])),
+      external: externalByModule,
       operations: operationReviewCount,
       inventory,
     })
