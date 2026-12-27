@@ -67,6 +67,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "المرفقات: حتى 5 ملفات PDF أو JPG أو PNG، بحد 8 ميجابايت للملف و20 ميجابايت إجمالاً." }, { status: 422 })
   }
 
+  for (const file of files) {
+    const signature = Buffer.from(await file.slice(0, 8).arrayBuffer())
+    const validPdf = file.type === "application/pdf" && signature.subarray(0, 5).toString("ascii") === "%PDF-"
+    const validJpeg = file.type === "image/jpeg" && signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff
+    const validPng = file.type === "image/png" && signature.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    if (!validPdf && !validJpeg && !validPng) return NextResponse.json({ error: "نوع المرفق لا يطابق محتواه الفعلي." }, { status: 415 })
+  }
+
   try {
     const existing = await prisma.externalSubmission.findUnique({ where: { idempotencyKey }, select: { id: true, submissionNumber: true, status: true } })
     if (existing) return NextResponse.json({ item: existing, duplicate: true }, { status: 200 })
