@@ -589,3 +589,18 @@ model ExternalSubmissionAttachment {
 
   @@index([submissionId])
 }
+
+// Separate audit trail for the MIS -> CHM-SFD reference synchronization path.
+model ChmMisSyncLog {
+  id          String   @id @default(uuid())
+  batchId     String   @unique
+  direction   String   @default("MIS_TO_CHM")
+  status      String
+  summary     Json     @db.JsonB
+  startedAt   DateTime @default(now()) @db.Timestamp(3)
+  completedAt DateTime? @db.Timestamp(3)
+  error       String?
+
+  @@index([startedAt])
+  @@index([status, startedAt])
+}
