@@ -48,6 +48,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       const phone = text(payload.phone, 30)
       const subject = text(payload.subject, 500)
       const description = text(payload.description ?? payload.summary, 10000)
+      const requestedPriority = text(payload.priority, 20)
+      const priority = ["LOW", "MEDIUM", "HIGH"].includes(requestedPriority) ? requestedPriority : "MEDIUM"
       const governorate = text(payload.governorate ?? payload.province, 100)
       const directorate = text(payload.directorate, 150)
       const subDistrict = text(payload.subDistrict ?? payload.isolation, 150)
@@ -74,7 +76,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         const created = await tx.complaintOperation.create({
           data: {
             operationNumber: `CMP-${new Date().getFullYear()}-${submission.submissionNumber.slice(-8)}`,
-            type, status: "RECEIVED", priority: "MEDIUM", channel: text(payload.channel, 120) || submission.source,
+            type, status: "RECEIVED", priority, channel: text(payload.channel, 120) || submission.source,
             applicantName, gender: text(payload.gender, 40), phone,
             secondaryPhone: text(payload.secondaryPhone ?? payload.altPhone, 30) || null,
             citizenEmail: text(payload.email, 200) || null,
