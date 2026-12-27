@@ -30,7 +30,7 @@ const moduleLabels: Record<string, string> = {
 const sourceLabels: Record<string, string> = {
   WASIL: "تطبيق واصل",
   GOOGLE_FORMS: "نماذج Google",
-  PUBLIC_WEBSITE: "الموقع الإلكتروني / رابط الشكاوى",
+  PUBLIC_WEBSITE: "الموقع الإلكتروني / رابط الشكاوى",\n  TEAM: "فريق المشروع",
   OTHER: "قناة خارجية أخرى",
 }
 const statusLabels: Record<string, string> = {
