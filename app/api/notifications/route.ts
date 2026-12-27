@@ -23,7 +23,6 @@ export async function GET() {
       user.role === DATA_ENTRY_ROLE ? Promise.resolve([]) : prisma.complaintOperation.findMany({
         where: { ...branchFilter, status: { not: "CLOSED" } },
         select: { additionalData: true },
-        take: 1000,
       }),
       [COMPLAINTS_MANAGER_ROLE, GENERAL_ADMIN_ROLE, SYSTEM_ADMIN_ROLE].includes(user.role as never)
         ? prisma.inventoryRequest.count({ where: { ...branchFilter, status: "PENDING" } })
