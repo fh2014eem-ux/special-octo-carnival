@@ -7,7 +7,7 @@ import { BRANCHES, COMPLAINTS_MANAGER_ROLE, DATA_ENTRY_ROLE, SYSTEM_ADMIN_ROLE }
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-const MAX_FILE_SIZE = 8 * 1024 * 1024
+const MAX_FILE_SIZE = 4 * 1024 * 1024
 const ALLOWED_MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"])
 const text = (value: unknown, max = 10000) => typeof value === "string" ? value.trim().slice(0, max) : ""
 const branchConfig = (branch: string) => BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
@@ -23,7 +23,7 @@ async function readPayload(form: FormData) {
 async function uploadedFile(value: FormDataEntryValue | null) {
   if (!(value instanceof File) || value.size === 0) return null
   if (value.size > MAX_FILE_SIZE || !ALLOWED_MIME_TYPES.has(value.type)) {
-    throw new Error("المرفق يجب أن يكون PDF أو JPG أو PNG وبحد أقصى 8 ميجابايت.")
+    throw new Error("المرفق يجب أن يكون PDF أو JPG أو PNG وبحد أقصى 4 ميجابايت.")
   }
   const signature = Buffer.from(await value.slice(0, 8).arrayBuffer())
   const validPdf = value.type === "application/pdf" && signature.subarray(0, 5).toString("ascii") === "%PDF-"
