@@ -6,7 +6,7 @@ Work branch: `chm-operations-staged-workflow-2026-12-27`
 ## 1. Separate integration paths
 
 ### External operational intake
-External channels submit records to `POST /api/intake/submissions` using `x-chm-intake-key` and a unique `Idempotency-Key`. Supported module identifiers:
+Public channels submit records to `POST /api/public/intake` (also available at `POST /api/intake/submissions`) using `x-chm-intake-key` and a unique `Idempotency-Key`. Project teams submit through `POST /api/integrations/team-submissions` using the separate `x-chm-team-key` secret; team submissions must declare source `TEAM`. Supported module identifiers:
 
 - `OPERATIONS`
 - `FIELD_ADMINISTRATION`
@@ -51,7 +51,7 @@ Implemented transfer targets:
 
 Configure only through the deployment environment's secret manager:
 
-- `CHM_PUBLIC_INTAKE_API_KEY`
+- `CHM_PUBLIC_INTAKE_API_KEY`\n- `CHM_TEAM_SUBMISSION_API_KEY`
 - `CHM_MIS_INTEGRATION_API_KEY`
 - `CHM_WASIL_REFERENCE_API_KEY`
 
