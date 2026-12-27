@@ -20,11 +20,16 @@ async function readPayload(form: FormData) {
   return value as Record<string, unknown>
 }
 
-function uploadedFile(value: FormDataEntryValue | null) {
+async function uploadedFile(value: FormDataEntryValue | null) {
   if (!(value instanceof File) || value.size === 0) return null
   if (value.size > MAX_FILE_SIZE || !ALLOWED_MIME_TYPES.has(value.type)) {
     throw new Error("المرفق يجب أن يكون PDF أو JPG أو PNG وبحد أقصى 8 ميجابايت.")
   }
+  const signature = Buffer.from(await value.slice(0, 8).arrayBuffer())
+  const validPdf = value.type === "application/pdf" && signature.subarray(0, 5).toString("ascii") === "%PDF-"
+  const validJpeg = value.type === "image/jpeg" && signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff
+  const validPng = value.type === "image/png" && signature.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  if (!validPdf && !validJpeg && !validPng) throw new Error("محتوى المرفق لا يطابق نوع الملف المعلن.")
   return value
 }
 
@@ -80,7 +85,7 @@ export async function POST(request: Request) {
       description.length < 10 && "ملخص العملية مطلوب.",
     ].filter(Boolean)
     if (errors.length) return NextResponse.json({ error: errors.join(" ") }, { status: 422 })
-    const file = uploadedFile(form.get("attachment1"))
+    const file = await uploadedFile(form.get("attachment1"))
     if (["شكوى", "بلاغ"].includes(type) && !file) return NextResponse.json({ error: "أرفق مستند الاستقبال للشكاوى والبلاغات قبل حفظ المرحلة الأولى." }, { status: 422 })
     const operation = await prisma.$transaction(async tx => {
       const row = await tx.complaintOperation.create({
@@ -146,7 +151,7 @@ export async function POST(request: Request) {
       if (minute.projectNumber !== projectNumber) return NextResponse.json({ error: "المشروع لا يطابق المشروع المرتبط بمحضر الفتح." }, { status: 422 })
       minuteId = minute.id
     }
-    const file = uploadedFile(form.get("attachment2"))
+    const file = await uploadedFile(form.get("attachment2"))
     const updated = await prisma.$transaction(async tx => {
       const row = await tx.complaintOperation.update({
         where: { id: existing.id },
@@ -178,7 +183,7 @@ export async function POST(request: Request) {
     if (existing.status === "CLOSED") return NextResponse.json({ error: "العملية مغلقة بالفعل." }, { status: 409 })
     const closingText = text(payload.finalClosingText)
     const channel = text(payload.closingChannel, 120)
-    const file = uploadedFile(form.get("attachment3"))
+    const file = await uploadedFile(form.get("attachment3"))
     if (!closingText) return NextResponse.json({ error: "نص الرد النهائي/الإغلاق مطلوب." }, { status: 422 })
     if (!file) return NextResponse.json({ error: "لا يمكن إغلاق العملية دون إرفاق مستند الإغلاق." }, { status: 422 })
     if (!text(payload.finalEvaluation, 100)) return NextResponse.json({ error: "التقييم النهائي مطلوب." }, { status: 422 })
