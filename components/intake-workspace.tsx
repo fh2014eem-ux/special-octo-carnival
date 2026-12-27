@@ -46,7 +46,8 @@ export function IntakeWorkspace({ defaultModule = "ALL" }: { defaultModule?: str
   const [items, setItems] = useState<IntakeItem[]>([])
   const [status, setStatus] = useState("RECEIVED")
   const [module, setModule] = useState(defaultModule)
-  const [loading, setLoading] = useState(true)\n  const [canReview, setCanReview] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [canReview, setCanReview] = useState(false)
   const [busyId, setBusyId] = useState("")
   const [expandedId, setExpandedId] = useState("")
   const [notes, setNotes] = useState<Record<string, string>>({})
@@ -62,7 +63,8 @@ export function IntakeWorkspace({ defaultModule = "ALL" }: { defaultModule?: str
       const body = await response.json()
       if (!response.ok) throw new Error(body.error || "تعذر تحميل المدخلات.")
       const loaded = Array.isArray(body.items) ? body.items as IntakeItem[] : []
-      setItems(loaded)\n      setCanReview(body.canReview === true)
+      setItems(loaded)
+      setCanReview(body.canReview === true)
       setPayloadDrafts(current => ({ ...current, ...Object.fromEntries(loaded.map(item => [item.id, JSON.stringify(item.payload, null, 2)])) }))
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر تحميل صندوق الاستقبال.")
@@ -196,11 +198,11 @@ export function IntakeWorkspace({ defaultModule = "ALL" }: { defaultModule?: str
                     {canTransfer && canReview && <div className="border-t pt-3"><p className="mb-2 text-sm text-amber-700">تم اعتماد المدخل. نفّذ الترحيل لإنشاء السجل التشغيلي في المحور المحدد.</p><Button disabled={busyId === item.id} onClick={() => void transfer(item)}><CheckCircle2 className="ml-2 size-4" /> ترحيل إلى {moduleLabels[item.module] || item.module}</Button></div>}
                     {canDecide && <div className="space-y-3 border-t pt-3">
                       <label className="block space-y-1 text-sm"><span className="font-semibold">{status === "RECEIVED" ? "ملاحظات المراجعة / متطلبات الاستكمال / سبب الرفض" : "متطلبات الاستكمال أو سبب الرفض"}</span><textarea rows={3} value={notes[item.id] || ""} onChange={event => setNotes(current => ({ ...current, [item.id]: event.target.value }))} className="w-full rounded-lg border bg-background p-2" placeholder="اكتب ملاحظات واضحة..." /></label>
-                      <div className="flex flex-wrap gap-2">
+                      {canReview && <div className="flex flex-wrap gap-2">
                         <Button disabled={busyId === item.id} onClick={() => void decide(item, "APPROVE")}><CheckCircle2 className="ml-2 size-4" /> قبول للمراجعة النهائية والترحيل</Button>
                         <Button variant="outline" disabled={busyId === item.id} onClick={() => void decide(item, "RETURN")}><RotateCcw className="ml-2 size-4" /> إعادة للاستكمال</Button>
                         <Button variant="destructive" disabled={busyId === item.id} onClick={() => void decide(item, "REJECT")}><XCircle className="ml-2 size-4" /> رفض مع السبب</Button>
-                      </div>
+                      </div>}
                     </div>}
                   </div>
                 )}
