@@ -198,8 +198,8 @@ export async function PATCH(
     }
     if (closingFile) {
       const allowedMime = new Set(["application/pdf", "image/jpeg", "image/png"])
-      if (closingFile.size > 8 * 1024 * 1024 || !allowedMime.has(closingFile.type)) {
-        return NextResponse.json({ error: "مرفق الإغلاق يجب أن يكون PDF أو JPG أو PNG وبحد أقصى 8 ميجابايت." }, { status: 422 })
+      if (closingFile.size > 4 * 1024 * 1024 || !allowedMime.has(closingFile.type)) {
+        return NextResponse.json({ error: "مرفق الإغلاق يجب أن يكون PDF أو JPG أو PNG وبحد أقصى 4 ميجابايت." }, { status: 422 })
       }
       const bytes = Buffer.from(await closingFile.arrayBuffer())
       const validPdf = closingFile.type === "application/pdf" && bytes.subarray(0, 5).toString("ascii") === "%PDF-"
