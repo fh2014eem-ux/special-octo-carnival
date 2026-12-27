@@ -57,7 +57,7 @@ function chmFirstValue_(values, title) {
 }
 
 function chmDriveIds_(value) {
-  const matches = String(value || "").match(/[-\\w]{25,}/g) || [];
+  const matches = String(value || "").match(/[-\w]{25,}/g) || [];
   return Array.from(new Set(matches));
 }
 
@@ -74,7 +74,7 @@ function chmMultipart_(payload, files) {
   appendText("Content-Type: application/json; charset=utf-8\r\n\r\n");
   appendText(JSON.stringify(payload) + "\r\n");
   files.forEach(file => {
-    const safeName = file.name.replace(/["\\r\\n]/g, "_").slice(0, 180);
+    const safeName = file.name.replace(/["\r\n]/g, "_").slice(0, 180);
     appendText("--" + boundary + "\r\n");
     appendText('Content-Disposition: form-data; name="attachments"; filename="' + safeName + '"\r\n');
     appendText("Content-Type: " + file.mimeType + "\r\n\r\n");
