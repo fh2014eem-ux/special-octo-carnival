@@ -33,6 +33,14 @@ export async function GET(request: Request) {
         select: { categoryKey: true, primaryCategory: true, subCategory: true, secondSubCategory: true, updatedAt: true },
       }) : Promise.resolve([]),
     ])
+    await prisma.auditLog.create({
+      data: {
+        operationId: "WASIL_REFERENCE_READ",
+        action: "WASIL_REFERENCE_DATA_READ",
+        performedBy: (request.headers.get("x-chm-wasil-client") || "WASIL_API_CLIENT").slice(0, 120),
+        details: JSON.stringify({ kind, projectCount: projects.length, locationCount: locations.length, categoryCount: categories.length }),
+      },
+    })
     return NextResponse.json({
       generatedAt: new Date().toISOString(),
       source: "CHM-SFD",
