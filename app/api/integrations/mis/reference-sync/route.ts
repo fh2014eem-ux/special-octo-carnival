@@ -133,7 +133,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ batchId, status: "COMPLETED", projectsUpserted: projectCount, locationsUpserted: locationCount })
   } catch (error) {
     const message = error instanceof Error ? error.message.slice(0, 1000) : "تعذر تطبيق دفعة المزامنة."
-    await prisma.chmMisSyncLog.update({ where: { id: log.id }, data: { status: "FAILED", completedAt: new Date(), error: message, summary: { projectsReceived: projects.length, locationsReceived: locations.length, projectsAppliedBeforeFailure: projectCount, locationsAppliedBeforeFailure: locationCount } } })
+    await prisma.chmMisSyncLog.update({ where: { id: log.id }, data: { status: "FAILED", completedAt: new Date(), error: message, summary: { projectsReceived: projects.length, locationsReceived: locations.length, projectsAttemptedBeforeRollback: projectCount, locationsAttemptedBeforeRollback: locationCount } } })
     console.error("MIS reference sync failed", { batchId, error })
     return NextResponse.json({ error: message, batchId, status: "FAILED" }, { status: 422 })
   }
