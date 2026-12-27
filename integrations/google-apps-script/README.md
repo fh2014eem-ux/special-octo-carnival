@@ -29,3 +29,21 @@ This Apps Script integration reads the two approved Excel workbooks independentl
 - The API accepts requests only from a signed-in system administrator or a request carrying the configured shared secret.
 - Current API body limit is 4 MiB. If the complete workbook data exceeds this limit, synchronization fails without changing the database; do not split batches until a staged-import design is implemented.
 - The current implementation does not import classifications. Their authoritative source remains the approved Word classification reference, not either of these two workbooks.
+
+## Google Forms operational intake
+
+The separate file `CHM-SFD-Google-Forms-Intake.gs` sends each submitted Google Form response to the central operational intake API. It does not replace the Drive reference synchronization above; the two integrations serve different paths.
+
+1. Create/open the Apps Script project bound to the Google Form response spreadsheet.
+2. Copy `CHM-SFD-Google-Forms-Intake.gs` into the script project.
+3. In **Project Settings → Script Properties**, set:
+   - `CHM_INTAKE_URL`: Preview URL ending in `/api/public/intake`.
+   - `CHM_INTAKE_API_KEY`: the same secret configured as `CHM_PUBLIC_INTAKE_API_KEY` in Vercel Preview.
+   - `CHM_INTAKE_BRANCH`: approved branch key or branch name.
+   - `CHM_INTAKE_MODULE`: one of `OPERATIONS`, `FIELD_ADMINISTRATION`, `AWARENESS_REPORT`, `BOX_OPENING_MINUTES`, `MONITORING`, `INVENTORY`.
+   - `CHM_INTAKE_FIELD_MAP_JSON`: map each API field to its exact Google Form question title. Example: `{"type":"نوع العملية","applicantName":"اسم مقدم العملية","phone":"رقم الهاتف","subject":"موضوع العملية","description":"ملخص العملية","governorate":"المحافظة","directorate":"المديرية","subDistrict":"العزلة","villageOrNeighborhood":"القرية/الحي","projectNumber":"رقم المشروع"}`.
+   - Optional `CHM_INTAKE_ATTACHMENT_FIELD`: exact title of the Google Forms file-upload question.
+4. In **Triggers**, add an installable trigger for `chmSubmitGoogleForm`, event source **From spreadsheet**, event type **On form submit**. Authorize access to Drive and external requests.
+5. Submit one controlled test response and verify it appears in the matching page under `/intake`, with its source shown as «نماذج Google». Do not enable the trigger on a production form until Preview validation and permissions are confirmed.
+
+The adapter preserves a stable response reference and sends an `Idempotency-Key` to prevent duplicate records if Google retries a trigger. Uploaded files are sent as attachments (up to 5 files and 4 MB total); supported types are PDF, JPG and PNG. The form response and original Drive files are not edited or deleted.
