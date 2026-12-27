@@ -19,7 +19,7 @@ export async function GET() {
 
   try {
     const [external, operations, inventory] = await Promise.all([
-      prisma.externalSubmission.groupBy({ by: ["module"], where: { ...branchFilter, status: "RECEIVED" }, _count: { _all: true } }),
+      prisma.externalSubmission.groupBy({ by: ["module", "status"], where: { ...branchFilter, status: { in: ["RECEIVED", "RETURNED_FOR_COMPLETION", "APPROVED_FOR_TRANSFER"] } }, _count: { _all: true } }),
       user.role === DATA_ENTRY_ROLE ? Promise.resolve([]) : prisma.complaintOperation.findMany({
         where: { ...branchFilter, status: { not: "CLOSED" } },
         select: { additionalData: true },
