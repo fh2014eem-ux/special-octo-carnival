@@ -14,7 +14,7 @@ function text(value: unknown, max = 5000) {
 }
 function branchNames(branch: string) {
   const item = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(value => value.name === branch)
-  return item ? [item.key, item.name] : [branch]
+  return item ? Array.from(new Set([item.key, item.name, ...(item.key === "Mukalla" ? ["فرع حضرموت"] : [])])) : [branch]
 }
 function payloadObject(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}
