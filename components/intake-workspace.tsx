@@ -46,7 +46,7 @@ export function IntakeWorkspace({ defaultModule = "ALL" }: { defaultModule?: str
   const [items, setItems] = useState<IntakeItem[]>([])
   const [status, setStatus] = useState("RECEIVED")
   const [module, setModule] = useState(defaultModule)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(true)\n  const [canReview, setCanReview] = useState(false)
   const [busyId, setBusyId] = useState("")
   const [expandedId, setExpandedId] = useState("")
   const [notes, setNotes] = useState<Record<string, string>>({})
@@ -62,7 +62,7 @@ export function IntakeWorkspace({ defaultModule = "ALL" }: { defaultModule?: str
       const body = await response.json()
       if (!response.ok) throw new Error(body.error || "تعذر تحميل المدخلات.")
       const loaded = Array.isArray(body.items) ? body.items as IntakeItem[] : []
-      setItems(loaded)
+      setItems(loaded)\n      setCanReview(body.canReview === true)
       setPayloadDrafts(current => ({ ...current, ...Object.fromEntries(loaded.map(item => [item.id, JSON.stringify(item.payload, null, 2)])) }))
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر تحميل صندوق الاستقبال.")
@@ -193,7 +193,7 @@ export function IntakeWorkspace({ defaultModule = "ALL" }: { defaultModule?: str
                     {item.attachments.length > 0 && <div><h3 className="mb-2 font-semibold">المرفقات</h3><div className="flex flex-wrap gap-2">{item.attachments.map(file => <a key={file.id} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-primary hover:bg-muted" href={`/api/intake/submissions/${encodeURIComponent(item.id)}/attachments/${encodeURIComponent(file.id)}`}><Paperclip className="size-4" />{file.fileName} ({(file.fileSize / 1024).toFixed(0)} KB)</a>)}</div></div>}
                     {item.reviewNote && <p className="rounded-lg bg-amber-50 p-3 text-sm">ملاحظة المراجعة: {item.reviewNote}</p>}
                     {item.rejectionReason && <p className="rounded-lg bg-red-50 p-3 text-sm">سبب الرفض: {item.rejectionReason}</p>}
-                    {canTransfer && <div className="border-t pt-3"><p className="mb-2 text-sm text-amber-700">تم اعتماد المدخل. نفّذ الترحيل لإنشاء السجل التشغيلي في المحور المحدد.</p><Button disabled={busyId === item.id} onClick={() => void transfer(item)}><CheckCircle2 className="ml-2 size-4" /> ترحيل إلى {moduleLabels[item.module] || item.module}</Button></div>}
+                    {canTransfer && canReview && <div className="border-t pt-3"><p className="mb-2 text-sm text-amber-700">تم اعتماد المدخل. نفّذ الترحيل لإنشاء السجل التشغيلي في المحور المحدد.</p><Button disabled={busyId === item.id} onClick={() => void transfer(item)}><CheckCircle2 className="ml-2 size-4" /> ترحيل إلى {moduleLabels[item.module] || item.module}</Button></div>}
                     {canDecide && <div className="space-y-3 border-t pt-3">
                       <label className="block space-y-1 text-sm"><span className="font-semibold">{status === "RECEIVED" ? "ملاحظات المراجعة / متطلبات الاستكمال / سبب الرفض" : "متطلبات الاستكمال أو سبب الرفض"}</span><textarea rows={3} value={notes[item.id] || ""} onChange={event => setNotes(current => ({ ...current, [item.id]: event.target.value }))} className="w-full rounded-lg border bg-background p-2" placeholder="اكتب ملاحظات واضحة..." /></label>
                       <div className="flex flex-wrap gap-2">
