@@ -39,13 +39,14 @@ Wasil reads current active references through `GET /api/integrations/wasil/refer
 ## 2. Promotion coverage
 
 Implemented transfer targets:
+- `FIELD_ADMINISTRATION` → `FieldAdministrationRecord`, aligned with the approved workbook sheet and preserving the full incoming payload; attachments are copied.
 - `OPERATIONS` → `ComplaintOperation`, created with status `RECEIVED`; receipt attachments are copied.
 - `AWARENESS_REPORT` → `FieldAwareness`; attachments are copied.
 - `BOX_OPENING_MINUTES` → `BoxOpeningMinute`; requires an existing branch-scoped box and matching project; attachments are copied.
 - `MONITORING` → `FieldMonitoringVisit`; attachments are copied.
 - `INVENTORY` → `InventoryRequest`.
 
-`FIELD_ADMINISTRATION` remains staged for review, but promotion is intentionally blocked until its operational record schema and required fields are confirmed against the approved operational workbook. The API returns an explicit conflict and does not create a substitute record.
+The field-administration target preserves the full workbook-aligned payload in addition to explicit searchable fields for project, branch, facilitator, activity status, dates, trainee/beneficiary totals, posters, brochures, and boxes.
 
 ## 3. Environment variables
 
@@ -63,6 +64,7 @@ Never commit their values or include them in logs or URLs.
 Two migrations are included:
 - `20261227160000_external_submission_intake`
 - `20261227163000_mis_reference_sync_log`
+- `20261227170000_field_administration_intake`
 
 They add external submissions, binary attachments, and MIS sync audit records. They have not been applied to any database. Review the SQL and take a backup before applying to a test database. Production application requires separate approval.
 
