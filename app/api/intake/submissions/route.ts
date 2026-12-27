@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic"
 const MODULES = new Set(["OPERATIONS", "FIELD_ADMINISTRATION", "AWARENESS_REPORT", "BOX_OPENING_MINUTES", "MONITORING", "INVENTORY"])
 const SOURCES = new Set(["WASIL", "GOOGLE_FORMS", "PUBLIC_WEBSITE", "TEAM", "OTHER"])
 const MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"])
-const MAX_FILE_SIZE = 8 * 1024 * 1024
-const MAX_TOTAL_SIZE = 20 * 1024 * 1024
+const MAX_FILE_SIZE = 4 * 1024 * 1024
+const MAX_TOTAL_SIZE = 4 * 1024 * 1024
 const MAX_FILES = 5
 
 function sameSecret(a: string, b: string) {
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
   const files = form.getAll("attachments").filter((item): item is File => item instanceof File && item.size > 0)
   const totalSize = files.reduce((sum, file) => sum + file.size, 0)
   if (files.length > MAX_FILES || totalSize > MAX_TOTAL_SIZE || files.some(file => file.size > MAX_FILE_SIZE || !MIME_TYPES.has(file.type))) {
-    return NextResponse.json({ error: "المرفقات: حتى 5 ملفات PDF أو JPG أو PNG، بحد 8 ميجابايت للملف و20 ميجابايت إجمالاً." }, { status: 422 })
+    return NextResponse.json({ error: "المرفقات: حتى 5 ملفات PDF أو JPG أو PNG، بحد 4 ميجابايت للملف ولإجمالي الإرسال." }, { status: 422 })
   }
 
   for (const file of files) {
@@ -102,6 +102,11 @@ export async function POST(request: Request) {
     })
     return NextResponse.json({ item }, { status: 201 })
   } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? error.code : null
+    if (code === "P2002") {
+      const duplicate = await prisma.externalSubmission.findUnique({ where: { idempotencyKey }, select: { id: true, submissionNumber: true, status: true } })
+      if (duplicate) return NextResponse.json({ item: duplicate, duplicate: true }, { status: 200 })
+    }
     console.error("External submission intake failed", error)
     return NextResponse.json({ error: "تعذر تسجيل المدخل في صندوق الاستقبال." }, { status: 500 })
   }
