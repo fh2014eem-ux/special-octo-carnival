@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       applicantName.length < 2 && "اسم مقدم العملية مطلوب.",
       !text(payload.gender, 40) && "الجنس مطلوب.",
       !text(payload.capacity, 100) && "صفة مقدم العملية مطلوبة.",
-      !/^\\d{9}$/.test(phone) && "رقم الهاتف يجب أن يتكون من 9 أرقام.",
+      !/^\d{9}$/.test(phone) && "رقم الهاتف يجب أن يتكون من 9 أرقام.",
       (!governorate || !allowedGovernorates.includes(governorate)) && "المحافظة لا تتبع نطاق الفرع.",
       !directorate && "المديرية مطلوبة.",
       !subDistrict && "العزلة مطلوبة.",
