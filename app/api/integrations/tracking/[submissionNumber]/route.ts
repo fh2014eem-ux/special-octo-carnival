@@ -16,5 +16,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ subm
     select: { submissionNumber: true, module: true, source: true, status: true, receivedAt: true, reviewedAt: true, reviewNote: true, rejectionReason: true },
   })
   if (!item) return NextResponse.json({ error: "رقم الإرسال غير موجود." }, { status: 404 })
+  await prisma.auditLog.create({
+    data: {
+      operationId: item.submissionNumber,
+      action: "EXTERNAL_SUBMISSION_TRACKED",
+      performedBy: "EXTERNAL_TRACKING_API",
+      details: JSON.stringify({ submissionNumber: item.submissionNumber, status: item.status, source: item.source }),
+    },
+  })
   return NextResponse.json({ item }, { headers: { "Cache-Control": "private, no-store" } })
 }
