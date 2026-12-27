@@ -55,6 +55,15 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         return NextResponse.json({ error: "لا يمكن ترحيل العملية: أكمل النوع وبيانات مقدمها والهاتف والموقع والموضوع والملخص والمشروع." }, { status: 422 })
       }
       if (["شكوى", "بلاغ"].includes(type) && submission.attachments.length === 0) return NextResponse.json({ error: "لا يمكن ترحيل الشكوى أو البلاغ دون مرفق استقبال." }, { status: 422 })
+      const branchConfig = BRANCHES[submission.branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === submission.branch)
+      if (branchConfig && branchConfig.key !== "General" && !branchConfig.provinces.includes(governorate)) return NextResponse.json({ error: "الموقع المحدد خارج نطاق فرع الاستقبال." }, { status: 422 })
+      const location = await prisma.chmReferenceLocation.findFirst({ where: { active: true, governorate, directorate, subDistrict, village } })
+      if (!location) return NextResponse.json({ error: "الموقع غير مطابق للمرجع المركزي؛ صحح المحافظة والمديرية والعزلة والقرية قبل الترحيل." }, { status: 422 })
+      const duplicate = await prisma.complaintOperation.findFirst({
+        where: { branch: submission.branch, type, phone, subject: { equals: subject, mode: "insensitive" }, status: { not: "CLOSED" } },
+        select: { operationNumber: true, status: true },
+      })
+      if (duplicate) return NextResponse.json({ error: `اشتباه تكرار: توجد عملية ${duplicate.operationNumber} بالهاتف والموضوع نفسيهما. راجع السجل قبل الترحيل.` }, { status: 409 })
       const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true } })
       if (!project || !project.active) return NextResponse.json({ error: "لا يمكن الترحيل: المشروع غير موجود أو غير نشط في المرجع المركزي." }, { status: 422 })
       if (project.branch && !branchNames(submission.branch).includes(project.branch) && !isSystemAdministrator(user)) {
@@ -111,6 +120,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       if (!projectNumber || !dateValid || !goal || !topic || !governorate || !directorate || !mode || !projectCategory || !place || !targetAudience || !duration || !description || !countsValid) {
         return NextResponse.json({ error: "بيانات تقرير التوعية ناقصة أو غير صحيحة؛ تحقق من المشروع والتاريخ والموقع ونوع التوعية والهدف والموضوع والفئات والأعداد والوصف." }, { status: 422 })
       }
+      const location = await prisma.chmReferenceLocation.findFirst({ where: { active: true, governorate, directorate } })
+      if (!location) return NextResponse.json({ error: "الموقع غير مطابق لمرجع المواقع المركزي." }, { status: 422 })
       const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, data: true, active: true } })
       if (!project || !project.active) return NextResponse.json({ error: "المشروع غير موجود أو غير نشط." }, { status: 422 })
       if (project.branch && !branchNames(submission.branch).includes(project.branch) && !isSystemAdministrator(user)) return NextResponse.json({ error: "المشروع لا يتبع فرع المدخل." }, { status: 403 })
