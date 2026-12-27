@@ -13,7 +13,7 @@ function branchNames(branch: string) {
 
 function fileResponse(file: { fileName: string; mimeType: string; fileContent: Uint8Array }) {
   const filename = encodeURIComponent(file.fileName)
-  return new NextResponse(Buffer.from(file.fileContent), {
+  return new NextResponse(new Uint8Array(file.fileContent), {
     headers: {
       "Content-Type": file.mimeType,
       "Content-Disposition": `inline; filename*=UTF-8''${filename}`,
