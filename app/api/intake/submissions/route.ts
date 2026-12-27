@@ -1,0 +1,130 @@
+import { randomUUID, timingSafeEqual } from "node:crypto"
+import { NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
+import { BRANCHES, COMPLAINTS_MANAGER_ROLE, DATA_ENTRY_ROLE, GENERAL_ADMIN_ROLE, SYSTEM_ADMIN_ROLE } from "@/lib/data/constants"
+import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+
+const MODULES = new Set(["OPERATIONS", "FIELD_ADMINISTRATION", "AWARENESS_REPORT", "BOX_OPENING_MINUTES", "MONITORING", "INVENTORY"])
+const SOURCES = new Set(["WASIL", "GOOGLE_FORMS", "PUBLIC_WEBSITE", "OTHER"])
+const MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"])
+const MAX_FILE_SIZE = 8 * 1024 * 1024
+const MAX_TOTAL_SIZE = 20 * 1024 * 1024
+const MAX_FILES = 5
+
+function sameSecret(a: string, b: string) {
+  const left = Buffer.from(a)
+  const right = Buffer.from(b)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
+
+function branchNames(branch: string) {
+  const item = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(value => value.name === branch)
+  return item ? [item.key, item.name] : [branch]
+}
+
+function canReview(user: { role?: string }) {
+  return [COMPLAINTS_MANAGER_ROLE, GENERAL_ADMIN_ROLE, SYSTEM_ADMIN_ROLE].includes(user.role as never)
+}
+
+export async function POST(request: Request) {
+  const configuredKey = process.env.CHM_PUBLIC_INTAKE_API_KEY
+  if (!configuredKey) return NextResponse.json({ error: "خدمة الاستقبال الخارجي غير مفعلة بعد." }, { status: 503 })
+  const suppliedKey = request.headers.get("x-chm-intake-key") || ""
+  if (!suppliedKey || !sameSecret(suppliedKey, configuredKey)) {
+    return NextResponse.json({ error: "بيانات اعتماد قناة الاستقبال غير صحيحة." }, { status: 401 })
+  }
+
+  let form: FormData
+  let payload: Record<string, unknown>
+  try {
+    form = await request.formData()
+    const raw = form.get("payload")
+    if (typeof raw !== "string") throw new Error("payload missing")
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("payload invalid")
+    payload = parsed as Record<string, unknown>
+  } catch {
+    return NextResponse.json({ error: "بيانات الإرسال غير مكتملة أو غير صحيحة." }, { status: 400 })
+  }
+
+  const module = typeof payload.module === "string" ? payload.module.trim() : ""
+  const source = typeof payload.source === "string" ? payload.source.trim() : ""
+  const branch = typeof payload.branch === "string" ? payload.branch.trim() : ""
+  const sourceReference = typeof payload.sourceReference === "string" ? payload.sourceReference.trim().slice(0, 200) : ""
+  const idempotencyKey = (request.headers.get("idempotency-key") || (typeof payload.idempotencyKey === "string" ? payload.idempotencyKey : "")).trim().slice(0, 200)
+  if (!MODULES.has(module) || !SOURCES.has(source) || !branch || !branchNames(branch).some(name => name === branch)) {
+    return NextResponse.json({ error: "يجب تحديد محور وقناة وفرع معتمد." }, { status: 422 })
+  }
+  if (!idempotencyKey) return NextResponse.json({ error: "مفتاح منع التكرار مطلوب." }, { status: 422 })
+
+  const files = form.getAll("attachments").filter((item): item is File => item instanceof File && item.size > 0)
+  const totalSize = files.reduce((sum, file) => sum + file.size, 0)
+  if (files.length > MAX_FILES || totalSize > MAX_TOTAL_SIZE || files.some(file => file.size > MAX_FILE_SIZE || !MIME_TYPES.has(file.type))) {
+    return NextResponse.json({ error: "المرفقات: حتى 5 ملفات PDF أو JPG أو PNG، بحد 8 ميجابايت للملف و20 ميجابايت إجمالاً." }, { status: 422 })
+  }
+
+  try {
+    const existing = await prisma.externalSubmission.findUnique({ where: { idempotencyKey }, select: { id: true, submissionNumber: true, status: true } })
+    if (existing) return NextResponse.json({ item: existing, duplicate: true }, { status: 200 })
+
+    const id = randomUUID()
+    const submissionNumber = `IN-${new Date().getUTCFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`
+    const item = await prisma.$transaction(async tx => {
+      const created = await tx.externalSubmission.create({
+        data: {
+          id, submissionNumber, module, source, sourceReference: sourceReference || null,
+          idempotencyKey, branch, status: "RECEIVED", payload: payload as never,
+          attachments: files.length ? { create: await Promise.all(files.map(async file => ({
+            fileName: file.name.replace(/[\\\\/\\r\\n\\0]/g, "_").slice(0, 180) || "attachment",
+            mimeType: file.type, fileSize: file.size, fileContent: Buffer.from(await file.arrayBuffer()),
+          }))) } : undefined,
+        },
+        select: { id: true, submissionNumber: true, module: true, source: true, branch: true, status: true, receivedAt: true },
+      })
+      await tx.auditLog.create({ data: {
+        operationId: created.id, action: "EXTERNAL_SUBMISSION_RECEIVED", performedBy: source,
+        details: JSON.stringify({ module, source, branch, attachmentCount: files.length, sourceReference: sourceReference || null }),
+      } })
+      return created
+    })
+    return NextResponse.json({ item }, { status: 201 })
+  } catch (error) {
+    console.error("External submission intake failed", error)
+    return NextResponse.json({ error: "تعذر تسجيل المدخل في صندوق الاستقبال." }, { status: 500 })
+  }
+}
+
+export async function GET(request: Request) {
+  const user = await getAuthenticatedUser()
+  if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
+  if (!canReview(user) && user.role !== DATA_ENTRY_ROLE) return NextResponse.json({ error: "لا تملك صلاحية استقبال المدخلات الخارجية." }, { status: 403 })
+  if (!isSystemAdministrator(user) && !user.branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+
+  const params = new URL(request.url).searchParams
+  const module = params.get("module") || undefined
+  const status = params.get("status") || "RECEIVED"
+  if (module && !MODULES.has(module)) return NextResponse.json({ error: "المحور غير صحيح." }, { status: 422 })
+  const where = {
+    ...(module ? { module } : {}),
+    ...(status === "ALL" ? {} : { status }),
+    ...(isSystemAdministrator(user) || user.role === GENERAL_ADMIN_ROLE ? {} : { branch: { in: branchNames(user.branch || "") } }),
+  }
+  try {
+    const items = await prisma.externalSubmission.findMany({
+      where, orderBy: { receivedAt: "desc" }, take: 200,
+      select: {
+        id: true, submissionNumber: true, module: true, source: true, sourceReference: true,
+        branch: true, status: true, payload: true, receivedAt: true, reviewedAt: true,
+        reviewedByName: true, reviewNote: true, rejectionReason: true, targetRecordId: true,
+        attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
+      },
+    })
+    return NextResponse.json({ items })
+  } catch (error) {
+    console.error("External submissions listing failed", error)
+    return NextResponse.json({ error: "تعذر تحميل صندوق الاستقبال." }, { status: 500 })
+  }
+}
