@@ -132,7 +132,7 @@ export async function GET(request: Request) {
         attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
       },
     })
-    return NextResponse.json({ items })
+    return NextResponse.json({ items, canReview: canReview(user) })
   } catch (error) {
     console.error("External submissions listing failed", error)
     return NextResponse.json({ error: "تعذر تحميل صندوق الاستقبال." }, { status: 500 })
