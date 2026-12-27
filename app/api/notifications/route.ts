@@ -20,16 +20,24 @@ export async function GET() {
   try {
     const [external, operations, inventory] = await Promise.all([
       prisma.externalSubmission.groupBy({ by: ["module", "status"], where: { ...branchFilter, status: { in: ["RECEIVED", "RETURNED_FOR_COMPLETION", "APPROVED_FOR_TRANSFER"] } }, _count: { _all: true } }),
-      user.role === DATA_ENTRY_ROLE ? Promise.resolve([]) : prisma.complaintOperation.findMany({
-        where: { ...branchFilter, status: { not: "CLOSED" } },
-        select: { additionalData: true },
+      prisma.complaintOperation.findMany({
+        where: {
+          ...branchFilter,
+          status: { not: "CLOSED" },
+          ...(user.role === DATA_ENTRY_ROLE ? { createdById: user.id } : {}),
+        },
+        select: { additionalData: true, createdById: true },
       }),
       [COMPLAINTS_MANAGER_ROLE, GENERAL_ADMIN_ROLE, SYSTEM_ADMIN_ROLE].includes(user.role as never)
         ? prisma.inventoryRequest.count({ where: { ...branchFilter, status: "PENDING" } })
         : Promise.resolve(0),
     ])
     const operationReviewCount = operations.filter(row => {
-      try { const extra = row.additionalData ? JSON.parse(row.additionalData) : {}; return extra.workflowStatus === "PENDING_BRANCH_REVIEW" || extra.workflowStatus === "RETURNED_TO_BRANCH" } catch { return false }
+      try {
+        const extra = row.additionalData ? JSON.parse(row.additionalData) : {}
+        if (user.role === DATA_ENTRY_ROLE) return row.createdById === user.id && extra.workflowStatus === "RETURNED_TO_ENTRY"
+        return extra.workflowStatus === "PENDING_BRANCH_REVIEW" || extra.workflowStatus === "RETURNED_TO_BRANCH"
+      } catch { return false }
     }).length
     const externalTotal = external.reduce((sum, item) => sum + item._count._all, 0)
     const externalByModule = external.reduce<Record<string, number>>((totals, item) => { totals[item.module] = (totals[item.module] || 0) + item._count._all; return totals }, {})
