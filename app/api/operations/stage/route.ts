@@ -69,8 +69,10 @@ export async function POST(request: Request) {
       !type && "نوع العملية مطلوب.",
       !channel && "قناة الاستقبال مطلوبة.",
       applicantName.length < 2 && "اسم مقدم العملية مطلوب.",
+      !text(payload.gender, 40) && "الجنس مطلوب.",
+      !text(payload.capacity, 100) && "صفة مقدم العملية مطلوبة.",
       !/^\\d{9}$/.test(phone) && "رقم الهاتف يجب أن يتكون من 9 أرقام.",
-      !governorate || !allowedGovernorates.includes(governorate) && "المحافظة لا تتبع نطاق الفرع.",
+      (!governorate || !allowedGovernorates.includes(governorate)) && "المحافظة لا تتبع نطاق الفرع.",
       !directorate && "المديرية مطلوبة.",
       !subDistrict && "العزلة مطلوبة.",
       !village && "القرية/الحي مطلوب.",
@@ -119,6 +121,8 @@ export async function POST(request: Request) {
   try { const parsed = existing.additionalData ? JSON.parse(existing.additionalData) : {}; if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) extra = parsed } catch {}
 
   if (stage === "CLASSIFICATION") {
+    if (extra.stage1Saved !== true) return NextResponse.json({ error: "يجب حفظ المرحلة الأولى قبل التصنيف والمعالجة." }, { status: 409 })
+    if (existing.status === "CLOSED") return NextResponse.json({ error: "العملية مغلقة ولا يمكن تعديل مرحلتها الثانية." }, { status: 409 })
     const projectNumber = text(payload.projectNo, 100)
     if (!projectNumber) return NextResponse.json({ error: "اختيار مشروع معتمد إلزامي." }, { status: 422 })
     const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true } })
@@ -137,6 +141,8 @@ export async function POST(request: Request) {
           assignedTo: text(payload.referredTo, 200) || null,
           internalNotes: text(payload.internalReply) || null,
           minutesNo: text(payload.minuteId, 120) || null,
+          status: text(payload.type, 80) === "إطراء" ? "CLOSED" : existing.status,
+          closedAt: text(payload.type, 80) === "إطراء" ? new Date() : undefined,
           additionalData: JSON.stringify({ ...extra, ...payload, stage1Saved: true, stage2Saved: true, stage2SavedAt: new Date().toISOString() }),
           ...(file ? { attachments: { create: [{ stage: "INTERNAL_RESPONSE", fileName: file.name.slice(0,255), mimeType: file.type, fileSize: file.size, fileContent: Buffer.from(await file.arrayBuffer()) }] } } : {}),
         },
@@ -149,6 +155,8 @@ export async function POST(request: Request) {
   }
 
   if (stage === "CLOSING") {
+    if (extra.stage2Saved !== true) return NextResponse.json({ error: "يجب حفظ المرحلة الثانية قبل الإغلاق." }, { status: 409 })
+    if (existing.status === "CLOSED") return NextResponse.json({ error: "العملية مغلقة بالفعل." }, { status: 409 })
     const closingText = text(payload.finalClosingText)
     const channel = text(payload.closingChannel, 120)
     const file = uploadedFile(form.get("attachment3"))
