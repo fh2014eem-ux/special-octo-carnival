@@ -48,7 +48,7 @@ export default function IntakePage() {
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState("")
   const [expandedId, setExpandedId] = useState("")
-  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [notes, setNotes] = useState<Record<string, string>>({})\n  const [payloadDrafts, setPayloadDrafts] = useState<Record<string, string>>({})
   const [error, setError] = useState("")
 
   const load = useCallback(async () => {
@@ -59,7 +59,7 @@ export default function IntakePage() {
       const response = await fetch("/api/intake/submissions?" + query.toString(), { credentials: "same-origin", cache: "no-store" })
       const body = await response.json()
       if (!response.ok) throw new Error(body.error || "تعذر تحميل المدخلات.")
-      setItems(Array.isArray(body.items) ? body.items : [])
+      const loaded = Array.isArray(body.items) ? body.items as IntakeItem[] : []\n      setItems(loaded)\n      setPayloadDrafts(current => ({ ...current, ...Object.fromEntries(loaded.map(item => [item.id, JSON.stringify(item.payload, null, 2)])) }))
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر تحميل صندوق الاستقبال.")
     } finally {
@@ -68,6 +68,32 @@ export default function IntakePage() {
   }, [status, module])
 
   useEffect(() => { void load() }, [load])
+
+  async function savePayload(item: IntakeItem) {
+    let payload: unknown
+    try {
+      payload = JSON.parse(payloadDrafts[item.id] || "")
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("يجب أن تكون البيانات كائناً JSON.")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "صيغة JSON غير صحيحة.")
+      return
+    }
+    setBusyId(item.id)
+    setError("")
+    try {
+      const response = await fetch("/api/intake/submissions/" + encodeURIComponent(item.id), {
+        method: "PATCH", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "UPDATE", payload }),
+      })
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.error || "تعذر حفظ التعديلات.")
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر حفظ التعديلات.")
+    } finally {
+      setBusyId("")
+    }
+  }
 
   async function transfer(item: IntakeItem) {
     setBusyId(item.id)
@@ -158,7 +184,7 @@ export default function IntakePage() {
                       <p><span className="font-semibold">الفرع:</span> {item.branch}</p>
                       <p><span className="font-semibold">الحالة:</span> {statusLabels[item.status] || item.status}</p>
                     </div>
-                    <div><h3 className="mb-2 font-semibold">بيانات الإرسال</h3><pre className="max-h-72 overflow-auto rounded-lg bg-muted p-3 text-xs leading-6" dir="auto">{JSON.stringify(item.payload, null, 2)}</pre></div>
+                    <div><h3 className="mb-2 font-semibold">بيانات الإرسال (قابلة للتعديل)</h3><textarea dir="ltr" spellCheck={false} rows={12} value={payloadDrafts[item.id] ?? JSON.stringify(item.payload, null, 2)} onChange={event => setPayloadDrafts(current => ({ ...current, [item.id]: event.target.value }))} className="w-full rounded-lg border bg-muted p-3 font-mono text-xs leading-6" /><Button className="mt-2" size="sm" variant="outline" disabled={busyId === item.id || !canDecide} onClick={() => void savePayload(item)}>حفظ تعديل البيانات</Button></div>
                     {item.attachments.length > 0 && <div><h3 className="mb-2 font-semibold">المرفقات</h3><div className="flex flex-wrap gap-2">{item.attachments.map(file => <a key={file.id} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-primary hover:bg-muted" href={`/api/intake/submissions/${encodeURIComponent(item.id)}/attachments/${encodeURIComponent(file.id)}`}><Paperclip className="size-4" />{file.fileName} ({(file.fileSize / 1024).toFixed(0)} KB)</a>)}</div></div>}
                     {item.reviewNote && <p className="rounded-lg bg-amber-50 p-3 text-sm">ملاحظة المراجعة: {item.reviewNote}</p>}
                     {item.rejectionReason && <p className="rounded-lg bg-red-50 p-3 text-sm">سبب الرفض: {item.rejectionReason}</p>}
