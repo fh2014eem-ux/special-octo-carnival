@@ -56,7 +56,7 @@ export const PRIORITY_ORDER: ComplaintPriority[] = ["LOW", "MEDIUM", "HIGH", "CR
 export const CATEGORIES = ["COMPLAINT", "REPORT", "REQUEST", "PROPOSAL"] as const
 
 export const statusLabels: Record<ComplaintStatus, string> = {
-  NEW: "جديدة", IN_PROGRESS: "قيد المعالجة", RESOLVED: "تم الحل", CLOSED: "مغلقة", REJECTED: "مرفوضة",
+  RECEIVED: "مستلمة", NEW: "جديدة", IN_PROGRESS: "قيد المعالجة", RESOLVED: "تم الحل", CLOSED: "مغلقة", REJECTED: "مرفوضة",
 }
 export const priorityLabels: Record<ComplaintPriority, string> = {
   LOW: "منخفضة", MEDIUM: "متوسطة", HIGH: "عالية", CRITICAL: "حرجة", URGENT: "عاجلة",
