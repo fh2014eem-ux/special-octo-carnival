@@ -128,6 +128,24 @@ export async function POST(request: Request) {
     const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true } })
     if (!project || !project.active) return NextResponse.json({ error: "المشروع غير موجود في المرجع المعتمد." }, { status: 422 })
     if (project.branch && project.branch !== branch && !isAdmin) return NextResponse.json({ error: "المشروع لا يتبع فرع حسابك." }, { status: 403 })
+    if (!["استعلام", "مقترح", "طلب", "إطراء"].includes(text(payload.type, 80))) {
+      if (!text(payload.mainClass, 200) || !text(payload.subClass, 200) || !text(payload.subClass2, 200)) {
+        return NextResponse.json({ error: "التصنيفات الثلاثة مطلوبة للشكاوى والبلاغات." }, { status: 422 })
+      }
+      if (!text(payload.internalReply)) return NextResponse.json({ error: "الرد الداخلي مطلوب قبل حفظ المعالجة." }, { status: 422 })
+    }
+    let minuteId: string | null = null
+    if (["صناديق الشكاوى", "صندوق الشكاوى"].includes(text(payload.channel, 120))) {
+      const minuteRef = text(payload.minuteId, 120)
+      if (!minuteRef) return NextResponse.json({ error: "اختر محضر فتح معتمداً لقناة صناديق الشكاوى." }, { status: 422 })
+      const minute = await prisma.boxOpeningMinute.findFirst({
+        where: { OR: [{ id: minuteRef }, { minuteNumber: minuteRef }], ...(isAdmin ? {} : { branch }) },
+        select: { id: true, projectNumber: true, projectName: true },
+      })
+      if (!minute) return NextResponse.json({ error: "محضر الفتح غير موجود أو خارج نطاق الفرع." }, { status: 422 })
+      if (minute.projectNumber !== projectNumber) return NextResponse.json({ error: "المشروع لا يطابق المشروع المرتبط بمحضر الفتح." }, { status: 422 })
+      minuteId = minute.id
+    }
     const file = uploadedFile(form.get("attachment2"))
     const updated = await prisma.$transaction(async tx => {
       const row = await tx.complaintOperation.update({
@@ -141,6 +159,7 @@ export async function POST(request: Request) {
           assignedTo: text(payload.referredTo, 200) || null,
           internalNotes: text(payload.internalReply) || null,
           minutesNo: text(payload.minuteId, 120) || null,
+          boxMinuteId: minuteId,
           status: text(payload.type, 80) === "إطراء" ? "CLOSED" : existing.status,
           closedAt: text(payload.type, 80) === "إطراء" ? new Date() : undefined,
           additionalData: JSON.stringify({ ...extra, ...payload, stage1Saved: true, stage2Saved: true, stage2SavedAt: new Date().toISOString() }),
