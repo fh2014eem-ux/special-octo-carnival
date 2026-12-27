@@ -51,7 +51,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       const directorate = text(payload.directorate, 150)
       const subDistrict = text(payload.subDistrict ?? payload.isolation, 150)
       const village = text(payload.villageOrNeighborhood ?? payload.village, 200)
-      if (!type || applicantName.length < 2 || !/^\\d{9}$/.test(phone) || !subject || !description || !governorate || !directorate || !subDistrict || !village || !projectNumber) {
+      if (!type || applicantName.length < 2 || !/^\d{9}$/.test(phone) || !subject || !description || !governorate || !directorate || !subDistrict || !village || !projectNumber) {
         return NextResponse.json({ error: "لا يمكن ترحيل العملية: أكمل النوع وبيانات مقدمها والهاتف والموقع والموضوع والملخص والمشروع." }, { status: 422 })
       }
       if (["شكوى", "بلاغ"].includes(type) && submission.attachments.length === 0) return NextResponse.json({ error: "لا يمكن ترحيل الشكوى أو البلاغ دون مرفق استقبال." }, { status: 422 })\n      const project = await prisma.chmReferenceProject.findUnique({ where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true } })
@@ -105,7 +105,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       const womenCount = Number(payload.womenCount ?? payload.females ?? 0)
       const direct = Number(payload.directBeneficiaries ?? 0)
       const indirect = Number(payload.indirectBeneficiaries ?? 0)
-      const dateValid = /^\\d{4}-\\d{2}-\\d{2}$/.test(activityDate) && !Number.isNaN(Date.parse(activityDate))
+      const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(activityDate) && !Number.isNaN(Date.parse(activityDate))
       const countsValid = [menCount, womenCount, direct, indirect].every(value => Number.isSafeInteger(value) && value >= 0 && value <= 1000000)
       if (!projectNumber || !dateValid || !goal || !topic || !governorate || !directorate || !mode || !projectCategory || !place || !targetAudience || !duration || !description || !countsValid) {
         return NextResponse.json({ error: "بيانات تقرير التوعية ناقصة أو غير صحيحة؛ تحقق من المشروع والتاريخ والموقع ونوع التوعية والهدف والموضوع والفئات والأعداد والوصف." }, { status: 422 })
@@ -146,7 +146,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       const counts = ["totalOperations", "complaintsCount", "reportsCount", "requestsCount", "proposalsCount", "inquiriesCount", "praisesCount", "acceptedAttachments", "rejectedAttachments"].map(key => numeric(key))
       const dates = ["openingDate", "expectedDate", "deliveryDate", "entryDate"].map(key => text(payload[key], 30))
       const committee = text(payload.openingCommittee, 2000)
-      if (!boxNumber || !projectNumber || !committee || dates.some(value => !/^\\d{4}-\\d{2}-\\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) || counts.some(value => !Number.isSafeInteger(value) || value < 0 || value > 1000000)) {
+      if (!boxNumber || !projectNumber || !committee || dates.some(value => !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) || counts.some(value => !Number.isSafeInteger(value) || value < 0 || value > 1000000)) {
         return NextResponse.json({ error: "بيانات محضر فتح الصندوق ناقصة أو غير صحيحة؛ يلزم رقم الصندوق والمشروع واللجنة والتواريخ والأعداد." }, { status: 422 })
       }
       const box = await prisma.fieldBox.findFirst({ where: { boxNumber, ...(isSystemAdministrator(user) ? {} : { branch: { in: branchNames(submission.branch) } }) }, select: { boxNumber: true, projectNumber: true, projectName: true, branch: true } })
