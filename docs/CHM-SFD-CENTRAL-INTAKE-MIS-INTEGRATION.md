@@ -17,7 +17,7 @@ Public channels submit records to `POST /api/public/intake` (also available at `
 
 Supported source identifiers: `WASIL`, `GOOGLE_FORMS`, `PUBLIC_WEBSITE`, `TEAM`, `OTHER`.
 
-The submission is staged as `RECEIVED`, with its JSON payload and uploaded files stored separately. The authenticated central intake page is `/intake`. Review decisions are:
+The submission is staged as `RECEIVED`, with its JSON payload and uploaded files stored separately. Uploads are limited to 4 MB total per request to stay within the deployment platform request-body limit. The authenticated central intake page is `/intake`. Review decisions are:
 
 - `RETURNED_FOR_COMPLETION` — return with a required note.
 - `REJECTED` — reject with a required reason.
@@ -30,10 +30,10 @@ Do not treat approval as transfer. Transfer is a separate transaction and writes
 MIS calls `POST /api/integrations/mis/reference-sync` with `x-chm-mis-key`, a unique `batchId`, and project/location arrays. The operation upserts the central reference tables and records a separate `ChmMisSyncLog` row. Project status, completion/disbursement rates, project officers/managers, sector, funder, and other MIS attributes are preserved in the project's JSON data.
 
 ### Wasil reference access
-Wasil reads current active references through `GET /api/integrations/wasil/reference?kind=all|projects|locations|categories` with `x-chm-wasil-key`. This endpoint is read-only. Wasil must not connect directly to MIS or write to the central reference tables.
+Wasil reads current active references through `GET /api/integrations/wasil/reference?kind=all|projects|locations|categories` with `x-chm-wasil-key`. This endpoint is read-only, and each successful read is written to the central audit log. Wasil must not connect directly to MIS or write to the central reference tables.
 
 ### Tracking and notifications
-- `GET /api/integrations/tracking/{submissionNumber}` exposes the submission's external status using the intake integration key.
+- `GET /api/integrations/tracking/{submissionNumber}` exposes the submission's external status using the intake integration key; tracking lookups are written to the audit log.
 - `GET /api/notifications` returns permission- and branch-scoped counts for pending external submissions, operation review items, and pending inventory requests.
 
 ## 2. Promotion coverage
@@ -61,7 +61,7 @@ Never commit their values or include them in logs or URLs.
 
 ## 4. Database changes
 
-Two migrations are included:
+Three migrations are included:
 - `20261227160000_external_submission_intake`
 - `20261227163000_mis_reference_sync_log`
 - `20261227170000_field_administration_intake`
