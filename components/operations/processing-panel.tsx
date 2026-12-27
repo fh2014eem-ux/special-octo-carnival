@@ -232,7 +232,7 @@ export function ProcessingPanel({ op }: { op: Operation }) {
             />
           </div>
 
-          <Field label="مرفق الإغلاق" hint="إلزامي: PDF أو JPG أو PNG، بحد أقصى 8 ميجابايت">
+          <Field label="مرفق الإغلاق" hint="إلزامي: PDF أو JPG أو PNG، بحد أقصى 4 ميجابايت">
             <input
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
