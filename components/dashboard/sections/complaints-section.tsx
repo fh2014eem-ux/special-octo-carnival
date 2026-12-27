@@ -267,7 +267,7 @@ export function ComplaintsSection() {
         (c.location?.includes(query) ?? false)
       const matchesTab =
         tab === "all" ||
-        (tab === "open" && (c.status === "NEW" || c.status === "IN_PROGRESS")) ||
+        (tab === "open" && (c.status === "RECEIVED" || c.status === "NEW" || c.status === "IN_PROGRESS")) ||
         (tab === "resolved" &&
           (c.status === "RESOLVED" || c.status === "CLOSED")) ||
         (tab === "rejected" && c.status === "REJECTED")
