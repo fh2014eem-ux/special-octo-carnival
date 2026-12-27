@@ -1,0 +1,75 @@
+# CHM-SFD — Central Intake and MIS Integration
+
+Date: 2026-12-27
+Work branch: `chm-operations-staged-workflow-2026-12-27`
+
+## 1. Separate integration paths
+
+### External operational intake
+External channels submit records to `POST /api/intake/submissions` using `x-chm-intake-key` and a unique `Idempotency-Key`. Supported module identifiers:
+
+- `OPERATIONS`
+- `FIELD_ADMINISTRATION`
+- `AWARENESS_REPORT`
+- `BOX_OPENING_MINUTES`
+- `MONITORING`
+- `INVENTORY`
+
+Supported source identifiers: `WASIL`, `GOOGLE_FORMS`, `PUBLIC_WEBSITE`, `OTHER`.
+
+The submission is staged as `RECEIVED`, with its JSON payload and uploaded files stored separately. The authenticated central intake page is `/intake`. Review decisions are:
+
+- `RETURNED_FOR_COMPLETION` — return with a required note.
+- `REJECTED` — reject with a required reason.
+- `APPROVED_FOR_TRANSFER` — approved and awaiting a separate promotion action.
+- `TRANSFERRED` — a module record was actually created and linked.
+
+Do not treat approval as transfer. Transfer is a separate transaction and writes the target record ID/type back to the intake row.
+
+### MIS reference synchronization
+MIS calls `POST /api/integrations/mis/reference-sync` with `x-chm-mis-key`, a unique `batchId`, and project/location arrays. The operation upserts the central reference tables and records a separate `ChmMisSyncLog` row. Project status, completion/disbursement rates, project officers/managers, sector, funder, and other MIS attributes are preserved in the project's JSON data.
+
+### Wasil reference access
+Wasil reads current active references through `GET /api/integrations/wasil/reference?kind=all|projects|locations|categories` with `x-chm-wasil-key`. This endpoint is read-only. Wasil must not connect directly to MIS or write to the central reference tables.
+
+### Tracking and notifications
+- `GET /api/integrations/tracking/{submissionNumber}` exposes the submission's external status using the intake integration key.
+- `GET /api/notifications` returns permission- and branch-scoped counts for pending external submissions, operation review items, and pending inventory requests.
+
+## 2. Promotion coverage
+
+Implemented transfer targets:
+- `OPERATIONS` → `ComplaintOperation`, created with status `RECEIVED`; receipt attachments are copied.
+- `AWARENESS_REPORT` → `FieldAwareness`; attachments are copied.
+- `BOX_OPENING_MINUTES` → `BoxOpeningMinute`; requires an existing branch-scoped box and matching project; attachments are copied.
+- `MONITORING` → `FieldMonitoringVisit`; attachments are copied.
+- `INVENTORY` → `InventoryRequest`.
+
+`FIELD_ADMINISTRATION` remains staged for review, but promotion is intentionally blocked until its operational record schema and required fields are confirmed against the approved operational workbook. The API returns an explicit conflict and does not create a substitute record.
+
+## 3. Environment variables
+
+Configure only through the deployment environment's secret manager:
+
+- `CHM_PUBLIC_INTAKE_API_KEY`
+- `CHM_MIS_INTEGRATION_API_KEY`
+- `CHM_WASIL_REFERENCE_API_KEY`
+
+Never commit their values or include them in logs or URLs.
+
+## 4. Database changes
+
+Two migrations are included:
+- `20261227160000_external_submission_intake`
+- `20261227163000_mis_reference_sync_log`
+
+They add external submissions, binary attachments, and MIS sync audit records. They have not been applied to any database. Review the SQL and take a backup before applying to a test database. Production application requires separate approval.
+
+## 5. Release gates still required
+
+- Run Prisma format/validate/generate, TypeScript typecheck, lint, and production build.
+- Apply migrations to a disposable/test database and test rollback/recovery strategy.
+- Exercise public intake authentication, idempotency, upload validation, branch isolation, reviewer permissions, and all supported promotions.
+- Confirm the exact field-administration schema and implement its promotion.
+- Configure the three secrets in Preview before end-to-end channel testing.
+- Do not merge to `main` or deploy Production without explicit approval.
