@@ -604,3 +604,58 @@ model ChmMisSyncLog {
   @@index([startedAt])
   @@index([status, startedAt])
 }
+
+// Field administration activity record aligned with the approved
+// "الإدارة_الميدانية" operational workbook sheet. The JSON payload preserves
+// every workbook column while searchable/high-value fields remain explicit.
+model FieldAdministrationRecord {
+  id                   String   @id @default(uuid())
+  recordNumber         String   @unique
+  branch               String
+  projectNumber        String
+  projectName          String
+  awarenessType        String
+  projectType          String
+  facilitator          String
+  committeeType        String?
+  startDate            DateTime? @db.Timestamp(3)
+  endDate              DateTime? @db.Timestamp(3)
+  activityStatus       String?
+  activityTypeDetail   String?
+  trainingLocation     String?
+  description          String?
+  totalTrainees        Int      @default(0)
+  directBeneficiaries  Int      @default(0)
+  indirectBeneficiaries Int     @default(0)
+  postersCount         Int      @default(0)
+  brochuresCount       Int      @default(0)
+  boxesCount           Int      @default(0)
+  status               String   @default("APPROVED")
+  payload              Json     @db.JsonB
+  createdById          String?
+  createdByName        String?
+  approvedAt           DateTime? @db.Timestamp(3)
+  approvedBy           String?
+  createdAt            DateTime @default(now()) @db.Timestamp(3)
+  updatedAt            DateTime @updatedAt @db.Timestamp(3)
+
+  attachments FieldAdministrationAttachment[]
+
+  @@index([branch, status, createdAt])
+  @@index([projectNumber, createdAt])
+  @@index([activityStatus, createdAt])
+}
+
+model FieldAdministrationAttachment {
+  id            String   @id @default(uuid())
+  recordId      String
+  fileName      String
+  mimeType      String
+  fileSize      Int
+  fileContent   Bytes
+  createdAt     DateTime @default(now()) @db.Timestamp(3)
+
+  record FieldAdministrationRecord @relation(fields: [recordId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([recordId])
+}
