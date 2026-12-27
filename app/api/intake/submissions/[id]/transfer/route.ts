@@ -36,6 +36,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   if (submission.status !== "APPROVED_FOR_TRANSFER") return NextResponse.json({ error: "يجب اعتماد المدخل للمراجعة والترحيل أولاً." }, { status: 409 })
 
   const payload = payloadObject(submission.payload)
+  const targetBranch = branchNames(submission.branch)[1] || submission.branch
   const projectNumber = text(payload.projectNumber ?? payload.projectNo, 100)
   let targetRecordId = ""
   let targetRecordType = ""
@@ -82,7 +83,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
             governorate, directorate, subDistrict, villageOrNeighborhood: village,
             location: [governorate, directorate, subDistrict, village].join(" - "),
             subject, description, projectNumber: project.projectNumber, projectName: project.projectName,
-            branch: submission.branch,
+            branch: targetBranch,
             additionalData: JSON.stringify({ externalSubmissionId: submission.id, externalSubmissionNumber: submission.submissionNumber, source: submission.source, workflowStatus: "APPROVED", originalStageStatus: "RECEIVED" }),
             attachments: submission.attachments.length ? { create: submission.attachments.map(file => ({
               stage: "RECEIPT", fileName: file.fileName, mimeType: file.mimeType, fileSize: file.fileSize, fileContent: file.fileContent,
@@ -145,7 +146,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       const row = await prisma.$transaction(async tx => {
         const created = await tx.fieldAdministrationRecord.create({
           data: {
-            recordNumber, branch: submission.branch, projectNumber, projectName: project.projectName,
+            recordNumber, branch: targetBranch, projectNumber, projectName: project.projectName,
             awarenessType, projectType, facilitator, committeeType: committeeType || null,
             startDate, endDate, activityStatus, activityTypeDetail, trainingLocation, description,
             totalTrainees, directBeneficiaries, indirectBeneficiaries, postersCount, brochuresCount, boxesCount,
@@ -201,7 +202,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
             totalBeneficiaries: menCount + womenCount, menCount, womenCount,
             directBeneficiaries: direct, indirectBeneficiaries: indirect, description,
             attachments: submission.attachments.length ? submission.attachments.map(file => file.fileName).join(", ") : null,
-            status: "مسجل", branch: submission.branch, details: { ...payload, externalSubmissionId: submission.id } as never,
+            status: "مسجل", branch: targetBranch, details: { ...payload, externalSubmissionId: submission.id } as never,
             hasBox: false, boxCount: 0,
           },
           select: { id: true, projectNumber: true, projectName: true, status: true },
@@ -234,7 +235,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
           data: {
             minuteNumber, boxNumber, projectNumber, projectName: box.projectName,
             openingDate: dates[0], expectedDate: dates[1], deliveryDate: dates[2], entryDate: dates[3],
-            openingCommittee: committee, branch: submission.branch,
+            openingCommittee: committee, branch: targetBranch,
             totalOperations: counts[0], complaintsCount: counts[1], reportsCount: counts[2], requestsCount: counts[3],
             proposalsCount: counts[4], inquiriesCount: counts[5], praisesCount: counts[6],
             acceptedAttachments: counts[7], rejectedAttachments: counts[8],
@@ -276,7 +277,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         const created = await tx.fieldMonitoringVisit.create({
           data: {
             projectNumber, projectName: project.projectName, visitStartDate: start, visitEndDate: end,
-            location: text(payload.location, 500) || null, team, goal, result, branch: submission.branch,
+            location: text(payload.location, 500) || null, team, goal, result, branch: targetBranch,
             createdById: user.id, createdByName: user.name || user.id,
           }, select: { id: true, projectNumber: true, projectName: true },
         })
@@ -307,7 +308,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         const created = await tx.inventoryRequest.create({
           data: {
             requestNumber: `IR-${new Date().getUTCFullYear()}-${submission.submissionNumber.slice(-8)}`,
-            branch: submission.branch, itemName, unit, requestedQuantity: quantity, purpose,
+            branch: targetBranch, itemName, unit, requestedQuantity: quantity, purpose,
             projectNumber, projectName: project.projectName, createdById: user.id, createdByName: user.name || user.id,
             notes: text(payload.notes, 2000) || null,
           }, select: { id: true, requestNumber: true },
