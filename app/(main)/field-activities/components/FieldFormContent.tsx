@@ -231,8 +231,11 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                   <div>• اسم المشروع: <span className="font-bold truncate">{selectedProject.name}</span></div>
                   <div>• القطاع: <span className="font-bold">{selectedProject.sector}</span></div>
                   <div>• الممول: <span className="font-bold">{selectedProject.funder}</span></div>
-                  <div>• ضابط المشروع: <span className="font-bold">{selectedProject.officer}</span></div>
-                  <div>• نسبة الإنجاز: <span className="font-bold">{selectedProject.progress || "80%"}</span></div>
+                  <div>• ضابط المشروع: <span className="font-bold">{selectedProject.officer || "غير متوفر"}</span></div>
+                  <div>• الوحدة: <span className="font-bold">{selectedProject.unit || "غير متوفر"}</span></div>
+                  <div>• نوع المشروع: <span className="font-bold">{selectedProject.projectType || "غير محدد"}</span></div>
+                  <div>• حالة المشروع: <span className="font-bold">{selectedProject.projectStatus || "غير متوفر"}</span></div>
+                  <div>• نسبة الإنجاز: <span className="font-bold">{selectedProject.progress || "غير متوفر"}</span></div>
                 </div>
               ) : (
                 <div className="p-2 bg-amber-50 border border-amber-200 rounded text-amber-800 text-center font-bold text-[11px]">
