@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 
 const MASTER_CHANNELS = [
-  "مواقع التواصل الاجتماعي", "صناديق الشكاوى", "رابط الشكاوى", "مركز الاتصال",
-  "الرسائل النصية", "البريد الإلكتروني", "الموقع الالكتروني", "الحضور الشخصي", "الفاكس", "تطبيق الهاتف", "أخرى"
+  "مواقع التواصل الاجتماعي", "صندوق الشكاوى", "رابط الشكاوى", "مركز الاتصال",
+  "الرسائل النصية", "البريد الإلكتروني", "الموقع الإلكتروني", "الحضور الشخصي", "الفاكس", "تطبيق الهاتف", "أخرى"
 ]
 
 const MASTER_CAPACITIES = ["مستفيد", "استشاري", "أخرى", "مورد", "مقاول", "مثقفة"]
@@ -726,9 +726,9 @@ export default function NewOperationPage() {
               <select value={closingChannel} onChange={(e) => setClosingChannel(e.target.value)} className="w-full p-2 border rounded-lg bg-white">
                 <option value="">-- اختر قناة الإرسال --</option>
                 <option value="مواقع التواصل الاجتماعي">مواقع التواصل الاجتماعي</option>
-                <option value="يدي بيد">يدي بيد</option>
+                <option value="يد بيد">يد بيد</option>
                 <option value="الرسائل القصيرة">الرسائل القصيرة</option>
-                <option value="المعالجة بالميدان">المعالجة بالميدان</option>
+                <option value="المعالجة في الميدان">المعالجة في الميدان</option>
                 <option value="البريد الإلكتروني">البريد الإلكتروني</option>
                 <option value="الفاكس">الفاكس</option>
                 <option value="مركز الاتصال">مركز الاتصال</option>
