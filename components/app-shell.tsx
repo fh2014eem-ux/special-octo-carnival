@@ -41,7 +41,12 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const items = NAV_ITEMS
     .filter((item) => !item.adminOnly || isAdmin)
     .filter((item) => !item.managerOnly || isAdmin || currentUser?.role === "مسؤول شكاوى وامتثال")
-    .filter((item) => !["/", "/operations/new", "/operations", "/reports", "/field-activities", "/complaint-boxes"].includes(item.href))
+    .filter((item) => !["/", "/operations/new", "/operations"].includes(item.href))
+  const firstModuleHrefs = ["/field-activities", "/complaint-boxes", "/reports"]
+  const firstModuleItems = firstModuleHrefs
+    .map(href => items.find(item => item.href === href))
+    .filter((item): item is (typeof items)[number] => Boolean(item))
+  const remainingItems = items.filter(item => !firstModuleItems.includes(item))
   const operationsActive = pathname.startsWith("/operations")
   const intakeActive = pathname.startsWith("/intake")
 
@@ -116,7 +121,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
       </section>
 
       {/* 4. بقية المحاور، مع إبقاء وظائفها الحالية */}
-      {items.map((item) => {
+      {[...firstModuleItems, ...remainingItems].map((item) => {
         const active = pathname === item.href || pathname.startsWith(item.href + "/")
         const Icon = item.icon
 
