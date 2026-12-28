@@ -27,6 +27,7 @@ export default function SettingsPage() {
       const formData = new FormData()
       formData.append("kind", kind)
       formData.append("file", file, file.name)
+      formData.append("replaceExisting", "false")
       if (!confirmImport) formData.append("dryRun", "true")
       const response = await fetch("/api/reference-import", {
         method: "POST",
@@ -43,7 +44,7 @@ export default function SettingsPage() {
         toast.success(`اجتاز ملف ${type} الفحص: ${result.importedRows} سجل صالح. لم تُحدّث قاعدة البيانات بعد.`)
       } else {
         setPreview(null)
-        toast.success(`تم تحديث ${type}: ${result.importedRows} سجل. رقم دفعة الاستيراد: ${result.importId}`)
+        toast.success(`تم دمج ${type}: ${result.importedRows} سجل دون تعطيل السجلات السابقة. رقم دفعة الاستيراد: ${result.importId}`)
         if (kind === "projects") setProjectFile(null)
         if (kind === "locations") setLocationFile(null)
         if (kind === "categories") setCategoryFile(null)
@@ -103,11 +104,11 @@ export default function SettingsPage() {
           <CardContent className="p-4 space-y-3 text-xs">
             <input type="file" accept=".xlsx, .csv" onChange={(e) => { setLocationFile(e.target.files?.[0] || null); setPreview(null) }} className="w-full text-xs" />
             <Button onClick={() => void handleUpload("locations", "المواقع", locationFile, Boolean(preview?.kind === "locations" && preview.fileName === locationFile?.name))} disabled={isUploading} className="bg-blue-900 text-white font-bold">
-              {preview?.kind === "locations" && preview.fileName === locationFile?.name ? "اعتماد تحديث مرجع المواقع" : "فحص ملف المواقع قبل التحديث"}
+              {preview?.kind === "locations" && preview.fileName === locationFile?.name ? "اعتماد دمج مرجع المواقع" : "فحص ملف المواقع قبل الدمج"}
             </Button>
             {preview?.kind === "locations" && preview.fileName === locationFile?.name && (
               <p className="rounded border border-amber-300 bg-amber-50 p-2 text-amber-900">
-                تمت مراجعة {preview.importedRows} سجلاً صالحاً. الصفوف الفارغة: {preview.emptyRows}؛ المكررة: {preview.duplicateRows}. عند الاعتماد سيصبح هذا الملف المرجع النشط للمواقع.
+                تمت مراجعة {preview.importedRows} سجلاً صالحاً. الصفوف الفارغة: {preview.emptyRows}؛ المكررة: {preview.duplicateRows}. عند الاعتماد ستُدمج السجلات مع المرجع الحالي، ولن تُعطّل المواقع السابقة أو تُحذف.
               </p>
             )}
           </CardContent>

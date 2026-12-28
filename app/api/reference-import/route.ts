@@ -254,6 +254,7 @@ export async function POST(request: Request) {
         sourceFileId: "",
         sheetName: selected.sheetName,
         dryRun: formData.get("dryRun") === "true",
+        replaceExisting: formData.get("replaceExisting") === "true",
         headers: selected.headers,
         rows: selected.rows,
       }
@@ -293,7 +294,9 @@ export async function POST(request: Request) {
     const result = await prisma.$transaction(async tx => {
       if (kind === "locations") {
         const records = parsedData.records as ReturnType<typeof parseLocations>["records"]
-        await tx.$executeRaw`UPDATE chm_reference_locations SET active = false, updated_at = now() WHERE active = true`
+        if (body.replaceExisting === true) {
+          await tx.$executeRaw`UPDATE chm_reference_locations SET active = false, updated_at = now() WHERE active = true`
+        }
         await tx.$executeRaw`
           INSERT INTO chm_reference_locations (location_key, governorate, directorate, sub_district, village, active, updated_at)
           SELECT r.location_key, r.governorate, r.directorate, r.sub_district, r.village, true, now()
@@ -307,7 +310,9 @@ export async function POST(request: Request) {
         `
       } else if (kind === "projects") {
         const records = parsedData.records as ReturnType<typeof parseProjects>["records"]
-        await tx.$executeRaw`UPDATE chm_reference_projects SET active = false, updated_at = now() WHERE active = true`
+        if (body.replaceExisting === true) {
+          await tx.$executeRaw`UPDATE chm_reference_projects SET active = false, updated_at = now() WHERE active = true`
+        }
         await tx.$executeRaw`
           INSERT INTO chm_reference_projects (project_number, project_name, branch, data, active, updated_at)
           SELECT r.project_number, r.project_name, r.branch, r.data, true, now()
@@ -320,7 +325,9 @@ export async function POST(request: Request) {
         `
       } else {
         const records = parsedData.records as ReturnType<typeof parseCategories>["records"]
-        await tx.$executeRaw`UPDATE chm_reference_categories SET active = false, updated_at = now() WHERE active = true`
+        if (body.replaceExisting === true) {
+          await tx.$executeRaw`UPDATE chm_reference_categories SET active = false, updated_at = now() WHERE active = true`
+        }
         await tx.$executeRaw`
           INSERT INTO chm_reference_categories (category_key, primary_category, sub_category, second_sub_category, active, updated_at)
           SELECT r.category_key, r.primary_category, r.sub_category, r.second_sub_category, true, now()
@@ -338,6 +345,7 @@ export async function POST(request: Request) {
         emptyRows: parsedData.emptyRows, duplicateRows: "duplicateRows" in parsedData ? parsedData.duplicateRows : 0,
         sourceFileId, sourceFileName, sheetName: clean(body.sheetName, 120),
         syncSource: isDriveSync ? "google-drive" : "manual-admin",
+        replaceExisting: body.replaceExisting === true,
       }
       const log = await tx.chmReferenceImport.create({
         data: { fileName: sourceFileName, importedBy, rowCounts },
