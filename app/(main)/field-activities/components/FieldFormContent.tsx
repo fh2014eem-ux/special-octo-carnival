@@ -173,6 +173,30 @@ export default function FieldFormContent(props: FieldFormContentProps) {
     setCurrentView, handleFinalSave, isSaving, attachmentFiles, setAttachmentFiles
   } = props
 
+  const [basicStep, setBasicStep] = React.useState("project")
+  const basicSteps = [
+    { id: "project", label: "بيانات المشروع" },
+    { id: "awareness", label: "بيانات التوعية الأساسية" },
+    ...(projectType === "ميداني" ? [{ id: "team", label: "اللجنة وفريق المشروع" }] : []),
+    { id: "beneficiaries", label: "توعية المستفيدين" },
+    { id: "materials", label: "البروشورات والملصقات" },
+    ...(projectType === "ميداني" ? [
+      { id: "boxes", label: "الصناديق واللوحة" },
+      { id: "minutes", label: "تسليم دفتر المحاضر" },
+    ] : []),
+    { id: "attachments", label: "المرفقات والحفظ النهائي" },
+  ]
+  const activeBasicStep = basicSteps.some(step => step.id === basicStep) ? basicStep : "project"
+  const activeBasicStepIndex = basicSteps.findIndex(step => step.id === activeBasicStep)
+  const goToNextBasicStep = () => {
+    if (activeBasicStep === "project" && !selectedProject) {
+      toast.error("يرجى اختيار المشروع أولاً قبل الانتقال إلى المرحلة التالية.")
+      return
+    }
+    const nextStep = basicSteps[activeBasicStepIndex + 1]
+    if (nextStep) setBasicStep(nextStep.id)
+  }
+
   return (
         <div className="space-y-4">
           
@@ -182,7 +206,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
               <Button 
                 size="sm"
                 variant={awarenessMode === "أساسية" ? "default" : "ghost"} 
-                onClick={() => setAwarenessMode("أساسية")}
+                onClick={() => { setAwarenessMode("أساسية"); setBasicStep("project") }}
                 className={awarenessMode === "أساسية" ? "bg-blue-900 text-white text-xs h-7" : "text-xs h-7"}
               >
                 🟢 التوعية الأساسية
@@ -190,7 +214,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
               <Button 
                 size="sm"
                 variant={awarenessMode === "تكرار" ? "default" : "ghost"} 
-                onClick={() => setAwarenessMode("تكرار")}
+                onClick={() => { setAwarenessMode("تكرار"); setBasicStep("project") }}
                 className={awarenessMode === "تكرار" ? "bg-indigo-900 text-white text-xs h-7" : "text-xs h-7"}
               >
                 🔄 استمرار التوعية (مكررة)
@@ -198,6 +222,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
             </div>
           </div>
 
+          {(awarenessMode === "تكرار" || activeBasicStep === "project") && (
           <Card className="border bg-white shadow-sm">
             <CardHeader className="bg-slate-50 border-b py-2.5">
               <CardTitle className="text-xs font-bold text-slate-900">بيانات المشروع</CardTitle>
@@ -255,6 +280,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
               )}
             </CardContent>
           </Card>
+          )}
 
           {awarenessMode === "تكرار" ? (
             <Card className="border border-indigo-200 bg-indigo-50/10 shadow-sm">
@@ -317,7 +343,27 @@ export default function FieldFormContent(props: FieldFormContentProps) {
             </Card>
           ) : (
             <div className="space-y-4">
-              
+              <div className="rounded-xl border bg-white p-3 shadow-sm space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-slate-900">إدخال التوعية الأساسية — مراحل التقرير</p>
+                    <p className="text-[11px] text-slate-500">المرحلة {activeBasicStepIndex + 1} من {basicSteps.length}. انتقل خطوة بخطوة، وستبقى البيانات المدخلة محفوظة أثناء التنقل.</p>
+                  </div>
+                  <span className="text-xs font-bold text-blue-900 whitespace-nowrap">{Math.round(((activeBasicStepIndex + 1) / basicSteps.length) * 100)}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-full rounded-full bg-blue-700 transition-all" style={{ width: `${((activeBasicStepIndex + 1) / basicSteps.length) * 100}%` }} />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {basicSteps.map((step, index) => (
+                    <span key={step.id} className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${step.id === activeBasicStep ? "bg-blue-900 text-white" : index < activeBasicStepIndex ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-500"}`}>
+                      {index + 1}. {step.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {activeBasicStep === "awareness" && (
               <Card className="border bg-white shadow-sm">
                 <CardHeader className="bg-slate-50 border-b py-2.5">
                   <CardTitle className="text-xs font-bold text-slate-900">بيانات التوعية الأساسية ومنفذ التوعية</CardTitle>
@@ -357,9 +403,10 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                   </div>
                 </CardContent>
               </Card>
+              )}
 
               {/* إذا كان نوع المشروع ميداني */}
-              {projectType === "ميداني" && (
+              {projectType === "ميداني" && activeBasicStep === "team" && (
                 <>
                   <Card className="border border-blue-200 bg-blue-50/10 shadow-sm">
                     <CardHeader className="bg-blue-100/50 border-b border-blue-200 py-2.5">
@@ -630,6 +677,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
               )}
 
               {/* توعية المستفيدين */}
+              {activeBasicStep === "beneficiaries" && (
               <Card className="border bg-white shadow-sm">
                 <CardHeader className="bg-slate-50 border-b py-2.5">
                   <CardTitle className="text-xs font-bold text-slate-900">توعية المستفيدين</CardTitle>
@@ -697,8 +745,10 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                   </div>
                 </CardContent>
               </Card>
+              )}
 
               {/* توزيع البروشورات وتعليق الملصقات */}
+              {activeBasicStep === "materials" && (
               <Card className="border bg-white shadow-sm">
                 <CardHeader className="bg-slate-50 border-b py-2.5">
                   <CardTitle className="text-xs font-bold text-slate-900">توزيع البروشورات وتعليق الملصقات</CardTitle>
@@ -726,9 +776,10 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                   </div>
                 </CardContent>
               </Card>
+              )}
 
               {/* صناديق الشكاوى واللوحة ودفتر المحاضر (للمشاريع الميدانية فقط) */}
-              {projectType === "ميداني" && (
+              {projectType === "ميداني" && activeBasicStep === "boxes" && (
                 <>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <Card className="border bg-white shadow-sm">
@@ -816,7 +867,11 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                     <span className="font-bold text-amber-900">📸 صور تعليق صندوق الشكاوى واللوحة الإرشادية:</span>
                   </div>
 
-                  {/* تسليم دفتر المحاضر */}
+                </>
+              )}
+
+              {/* تسليم دفتر المحاضر */}
+              {projectType === "ميداني" && activeBasicStep === "minutes" && (
                   <Card className="border border-emerald-200 bg-emerald-50/10 shadow-sm">
                     <CardHeader className="bg-emerald-100/50 border-b border-emerald-200 py-2.5">
                       <CardTitle className="text-xs font-bold text-emerald-900">تسليم دفتر المحاضر</CardTitle>
@@ -863,13 +918,29 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                       </div>
                     </CardContent>
                   </Card>
-                </>
               )}
 
             </div>
           )}
 
+          {awarenessMode === "أساسية" && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border bg-white p-3 shadow-sm">
+              <Button type="button" variant="outline" disabled={activeBasicStepIndex === 0} onClick={() => setBasicStep(basicSteps[Math.max(0, activeBasicStepIndex - 1)].id)}>
+                السابق
+              </Button>
+              <span className="text-[11px] text-slate-500">يُحفظ تقدم الإدخال كمسودة أثناء الانتقال بين المراحل.</span>
+              {activeBasicStepIndex < basicSteps.length - 1 ? (
+                <Button type="button" onClick={goToNextBasicStep} className="bg-blue-900 text-white">التالي / حفظ</Button>
+              ) : (
+                <Button type="button" disabled={isSaving} onClick={handleFinalSave} className="bg-emerald-700 text-white">
+                  {isSaving ? "جارٍ الحفظ..." : "حفظ التقرير مركزياً"}
+                </Button>
+              )}
+            </div>
+          )}
+
           {/* زر الحفظ النهائي وإرفاق استمارة/تقرير التوعية */}
+          {(awarenessMode === "تكرار" || activeBasicStep === "attachments") && (
           <Card className="border bg-white shadow-sm">
             <CardContent className="p-4 flex flex-col md:flex-row items-center justify-between gap-3">
               <div className="w-full md:w-auto flex-1">
@@ -919,6 +990,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
               </div>
             </CardContent>
           </Card>
+          )}
 
         </div>
   )
