@@ -139,6 +139,7 @@ export default function ReportsAndSyncPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {isAdmin ? (
+        <>
         <Card className="border bg-white shadow-sm">
           <CardHeader className="bg-slate-50 border-b py-3">
             <CardTitle className="text-sm font-bold text-slate-900">تنزيل مخرجات Excel</CardTitle>
@@ -172,6 +173,7 @@ export default function ReportsAndSyncPage() {
             </div>
           </CardContent>
         </Card>
+        </>
         ) : (
           <Card className="border bg-slate-50 shadow-sm">
             <CardContent className="p-4 text-xs text-slate-600">تنزيل الملفات التفصيلية متاح لمدير النظام فقط. تظهر لك هنا المؤشرات المسموح بها وفق نطاق حسابك.</CardContent>
