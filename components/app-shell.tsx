@@ -30,7 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-import { ShieldCheck, Menu, LogOut, UserCog, ClipboardList, FilePlus2, Inbox as InboxIcon } from "lucide-react"
+import { ShieldCheck, Menu, LogOut, ClipboardList, FilePlus2, Inbox as InboxIcon } from "lucide-react"
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
@@ -174,62 +174,29 @@ function UserMenu() {
   const initials = currentUser.username.slice(0, 2).toUpperCase()
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button variant="ghost" className="h-auto gap-3 px-2 py-1.5">
-            <Avatar className="size-9">
-              <AvatarFallback className="bg-primary/10 font-semibold text-primary">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
-
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold leading-tight">
-                {currentUser.username}
-              </p>
-
-              <p className="text-xs leading-tight text-muted-foreground">
-                {currentUser.branch}
-              </p>
-            </div>
-          </Button>
-        }
-      />
-
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>
-          <div className="flex flex-col">
-            <span>{currentUser.username}</span>
-
-            <span className="text-xs font-normal text-muted-foreground">
-              {currentUser.role}
-            </span>
-          </div>
-        </DropdownMenuLabel>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem
-          render={
-            <Link href="/settings" className="gap-2">
-              <UserCog className="size-4" />
-              الإعدادات وكلمة المرور
-            </Link>
-          }
-        />
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem
-          onClick={logout}
-          className="gap-2 text-destructive focus:text-destructive"
-        >
-          <LogOut className="size-4" />
-          تسجيل الخروج
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="flex items-center gap-2">
+      <Avatar className="size-9">
+        <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+          {initials}
+        </AvatarFallback>
+      </Avatar>
+      <div className="hidden text-right sm:block">
+        <p className="text-sm font-semibold leading-tight">{currentUser.username}</p>
+        <p className="text-xs leading-tight text-muted-foreground">{currentUser.branch}</p>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-9 gap-2 border-destructive/30 px-3 text-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => { void logout() }}
+        aria-label="تسجيل الخروج"
+        title="تسجيل الخروج"
+      >
+        <LogOut className="size-4" />
+        <span className="hidden sm:inline">تسجيل الخروج</span>
+      </Button>
+    </div>
   )
 }
 
