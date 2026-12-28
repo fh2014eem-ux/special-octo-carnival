@@ -126,7 +126,7 @@ export async function GET(request: Request) {
         where,
         select: { projectNumber: true, projectName: true, branch: true, data: true },
         orderBy: { projectNumber: "asc" },
-        take: 50,
+        take: 1000,
       })
       const items = projects.map((project) => {
         const data = project.data && typeof project.data === "object" && !Array.isArray(project.data)
