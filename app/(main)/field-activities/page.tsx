@@ -305,7 +305,7 @@ export default function FieldManagementPage() {
           awarenessType: String(item.awarenessType || ""),
           attachments: Array.isArray(item.files) ? item.files.map((file: any) => ({
             id: String(file.id || ""), fileName: String(file.fileName || ""),
-            mimeType: String(file.mimeType || ""), fileSize: Number(file.fileSize || 0),
+            mimeType: String(file.mimeType || ""), fileSize: Number(file.fileSize || 0), section: String(file.section || "report"),
           })) : [],
           boxes: Array.isArray(item.boxes) ? item.boxes.map((box: any) => ({
             id: String(box.id || ""), boxNumber: String(box.boxNumber || ""),
@@ -648,7 +648,7 @@ export default function FieldManagementPage() {
                       {report.attachments.map(file => (
                         <li key={file.id} className="text-[11px]">
                           <a className="text-blue-800 underline" href={`/api/field-awareness/${report.id}/attachments/${file.id}`}>{file.fileName}</a>
-                          <span className="mr-2 text-slate-500">({(file.fileSize / (1024 * 1024)).toFixed(2)} MB)</span>
+                          <span className="mr-2 text-slate-500">({file.section === "team" ? "صور اللجنة وفريق المشروع" : "مرفقات التقرير"} · {(file.fileSize / (1024 * 1024)).toFixed(2)} MB)</span>
                         </li>
                       ))}
                     </ul>
