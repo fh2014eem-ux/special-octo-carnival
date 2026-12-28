@@ -61,9 +61,12 @@ export default function FieldManagementPage() {
   const [dashboardSector, setDashboardSector] = useState("all")
   const [dashboardProjectType, setDashboardProjectType] = useState("all")
   const [dashboardAwarenessStatus, setDashboardAwarenessStatus] = useState("all")
+  const [dashboardBranch, setDashboardBranch] = useState("all")
+  const [dashboardUnit, setDashboardUnit] = useState("all")
+  const [dashboardOfficer, setDashboardOfficer] = useState("all")
   const [openedProject, setOpenedProject] = useState<any | null>(null)
 
-  const [projectsList, setProjectsList] = useState<Array<{ id: string; name: string; sector: string; funder: string; officer: string; unit: string; branch: string; projectType: string; progress: string; details: Record<string, unknown>; status: string; date: string }>>([])
+  const [projectsList, setProjectsList] = useState<Array<{ id: string; name: string; sector: string; funder: string; officer: string; unit: string; branch: string; projectType: string; governorate: string; directorate: string; progress: string; details: Record<string, unknown>; status: string; date: string }>>([])
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [projectsError, setProjectsError] = useState("")
   const [awarenessReports, setAwarenessReports] = useState<Array<{
@@ -162,6 +165,7 @@ export default function FieldManagementPage() {
             sector: String(item.sector || ""), funder: String(item.funder || ""),
             officer: String(item.officer || ""), unit: String(item.unit || ""), branch: String(item.branch || ""),
             projectType: field("نوع المشروع", "طبيعة المشروع", "projectType", "project_type") || "غير محدد",
+            governorate: field("المحافظة", "governorate"), directorate: field("المديرية", "directorate"),
             progress: field("الانجاز المادي", "نسبة الإنجاز", "progress", "physicalProgress"),
             details, status: "لم تسجل التوعية بعد", date: "-",
           }
@@ -441,6 +445,9 @@ export default function FieldManagementPage() {
   const funderOptions = Array.from(new Set(projectsWithAwarenessStatus.map(project => project.funder).filter(Boolean))).sort()
   const sectorOptions = Array.from(new Set(projectsWithAwarenessStatus.map(project => project.sector).filter(Boolean))).sort()
   const projectTypeOptions = Array.from(new Set(projectsWithAwarenessStatus.map(project => project.projectType).filter(Boolean))).sort()
+  const branchOptions = Array.from(new Set(projectsWithAwarenessStatus.map(project => project.branch).filter(Boolean))).sort()
+  const unitOptions = Array.from(new Set(projectsWithAwarenessStatus.map(project => project.unit).filter(Boolean))).sort()
+  const officerOptions = Array.from(new Set(projectsWithAwarenessStatus.map(project => project.officer).filter(Boolean))).sort()
   const normalizedDashboardSearch = dashboardSearch.trim().toLocaleLowerCase()
   const filteredProjectsList = projectsWithAwarenessStatus.filter(project => {
     const searchable = [project.id, project.name, project.funder, project.sector, project.unit, project.officer].join(" ").toLocaleLowerCase()
@@ -449,6 +456,9 @@ export default function FieldManagementPage() {
       && (dashboardSector === "all" || project.sector === dashboardSector)
       && (dashboardProjectType === "all" || project.projectType === dashboardProjectType)
       && (dashboardAwarenessStatus === "all" || project.status === dashboardAwarenessStatus)
+      && (dashboardBranch === "all" || project.branch === dashboardBranch)
+      && (dashboardUnit === "all" || project.unit === dashboardUnit)
+      && (dashboardOfficer === "all" || project.officer === dashboardOfficer)
   })
 
   return (
@@ -511,9 +521,21 @@ export default function FieldManagementPage() {
                   <option value="all">جميع الحالات</option><option value="لم تسجل التوعية بعد">لم تسجل التوعية بعد</option><option value="تم تسجيل توعية أساسية">تم تسجيل توعية أساسية</option><option value="تم تسجيل توعية متكررة">تم تسجيل توعية متكررة</option>
                 </select>
               </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-700">الفرع</label>
+                <select value={dashboardBranch} onChange={event => setDashboardBranch(event.target.value)} className="h-9 w-full rounded-md border bg-white px-2 text-xs"><option value="all">جميع الفروع</option>{branchOptions.map(value => <option key={value} value={value}>{value}</option>)}</select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-700">الوحدة</label>
+                <select value={dashboardUnit} onChange={event => setDashboardUnit(event.target.value)} className="h-9 w-full rounded-md border bg-white px-2 text-xs"><option value="all">جميع الوحدات</option>{unitOptions.map(value => <option key={value} value={value}>{value}</option>)}</select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-700">ضابط المشروع</label>
+                <select value={dashboardOfficer} onChange={event => setDashboardOfficer(event.target.value)} className="h-9 w-full rounded-md border bg-white px-2 text-xs"><option value="all">جميع الضباط</option>{officerOptions.map(value => <option key={value} value={value}>{value}</option>)}</select>
+              </div>
               <div className="flex items-end gap-2 xl:col-span-4">
                 <span className="text-[11px] text-slate-600">عدد النتائج: <strong className="font-mono">{filteredProjectsList.length}</strong></span>
-                <Button type="button" size="sm" variant="outline" className="h-9 text-xs" onClick={() => { setDashboardSearch(""); setDashboardFunder("all"); setDashboardSector("all"); setDashboardProjectType("all"); setDashboardAwarenessStatus("all") }}>مسح البحث والتصفية</Button>
+                <Button type="button" size="sm" variant="outline" className="h-9 text-xs" onClick={() => { setDashboardSearch(""); setDashboardFunder("all"); setDashboardSector("all"); setDashboardProjectType("all"); setDashboardAwarenessStatus("all"); setDashboardBranch("all"); setDashboardUnit("all"); setDashboardOfficer("all") }}>مسح البحث والتصفية</Button>
               </div>
             </CardContent>
           </Card>
@@ -580,6 +602,8 @@ export default function FieldManagementPage() {
                 <div><span className="text-slate-500">الوحدة</span><p className="font-semibold">{openedProject.unit || "غير متوفر"}</p></div>
                 <div><span className="text-slate-500">ضابط المشروع</span><p className="font-semibold">{openedProject.officer || "غير متوفر"}</p></div>
                 <div><span className="text-slate-500">نوع المشروع</span><p className="font-semibold">{openedProject.projectType || "غير محدد"}</p></div>
+                <div><span className="text-slate-500">الفرع</span><p className="font-semibold">{openedProject.branch || "غير محدد"}</p></div>
+                <div><span className="text-slate-500">المحافظة / المديرية</span><p className="font-semibold">{[openedProject.governorate, openedProject.directorate].filter(Boolean).join(" / ") || "غير متوفر"}</p></div>
                 <div><span className="text-slate-500">حالة التوعية</span><p className="font-semibold">{openedProject.status}</p></div>
                 <div><span className="text-slate-500">آخر تاريخ توعية</span><p className="font-mono font-semibold">{openedProject.date}</p></div>
                 <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
