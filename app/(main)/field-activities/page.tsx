@@ -56,8 +56,14 @@ export default function FieldManagementPage() {
   const [searchName, setSearchName] = useState("")
   const [selectedProject, setSelectedProject] = useState<any | null>(null)
   const [filterCardStatus, setFilterCardStatus] = useState<string | null>(null)
+  const [dashboardSearch, setDashboardSearch] = useState("")
+  const [dashboardFunder, setDashboardFunder] = useState("all")
+  const [dashboardSector, setDashboardSector] = useState("all")
+  const [dashboardProjectType, setDashboardProjectType] = useState("all")
+  const [dashboardAwarenessStatus, setDashboardAwarenessStatus] = useState("all")
+  const [openedProject, setOpenedProject] = useState<any | null>(null)
 
-  const [projectsList, setProjectsList] = useState<Array<{ id: string; name: string; sector: string; funder: string; officer: string; status: string; date: string }>>([])
+  const [projectsList, setProjectsList] = useState<Array<{ id: string; name: string; sector: string; funder: string; officer: string; unit: string; branch: string; projectType: string; progress: string; details: Record<string, unknown>; status: string; date: string }>>([])
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [projectsError, setProjectsError] = useState("")
   const [awarenessReports, setAwarenessReports] = useState<Array<{
@@ -141,11 +147,25 @@ export default function FieldManagementPage() {
       .then(result => {
         if (cancelled) return
         const items = Array.isArray(result.items) ? result.items : []
-        setProjectsList(items.map((item: any) => ({
-          id: String(item.id || ""), name: String(item.name || ""),
-          sector: String(item.sector || ""), funder: String(item.funder || ""),
-          officer: String(item.officer || ""), status: "حالة التوعية غير متاحة بعد", date: "-",
-        })).filter((item: { id: string; name: string }) => item.id && item.name))
+        setProjectsList(items.map((item: any) => {
+          const details = item.details && typeof item.details === "object" && !Array.isArray(item.details) ? item.details as Record<string, unknown> : {}
+          const field = (...keys: string[]) => {
+            for (const key of keys) {
+              const value = details[key]
+              if (typeof value === "string" && value.trim()) return value.trim()
+              if (typeof value === "number") return String(value)
+            }
+            return ""
+          }
+          return {
+            id: String(item.id || ""), name: String(item.name || ""),
+            sector: String(item.sector || ""), funder: String(item.funder || ""),
+            officer: String(item.officer || ""), unit: String(item.unit || ""), branch: String(item.branch || ""),
+            projectType: field("نوع المشروع", "طبيعة المشروع", "projectType", "project_type") || "غير محدد",
+            progress: field("الانجاز المادي", "نسبة الإنجاز", "progress", "physicalProgress"),
+            details, status: "لم تسجل التوعية بعد", date: "-",
+          }
+        }).filter((item: { id: string; name: string }) => item.id && item.name))
       })
       .catch(error => { if (!cancelled) setProjectsError(error instanceof Error ? error.message : "تعذر جلب المشاريع.") })
       .finally(() => { if (!cancelled) setProjectsLoading(false) })
@@ -413,10 +433,22 @@ export default function FieldManagementPage() {
     attachmentFiles, setAttachmentFiles,
   }
 
-  const filteredProjectsList = projectsList.map(project => {
+  const projectsWithAwarenessStatus = projectsList.map(project => {
     const reports = awarenessReports.filter(report => report.projectNumber === project.id)
-    const latest = reports.sort((a, b) => b.activityDate.localeCompare(a.activityDate))[0]
-    return { ...project, status: latest ? (reports.length > 1 ? "تم تسجيل توعية متكررة" : "تم تسجيل توعية أساسية") : "لم تسجل التوعية بعد", date: latest?.activityDate || "-" }
+    const latest = [...reports].sort((a, b) => b.activityDate.localeCompare(a.activityDate))[0]
+    return { ...project, status: latest ? (reports.some(report => report.awarenessType === "تكرار") ? "تم تسجيل توعية متكررة" : "تم تسجيل توعية أساسية") : "لم تسجل التوعية بعد", date: latest?.activityDate || "-" }
+  })
+  const funderOptions = Array.from(new Set(projectsWithAwarenessStatus.map(project => project.funder).filter(Boolean))).sort()
+  const sectorOptions = Array.from(new Set(projectsWithAwarenessStatus.map(project => project.sector).filter(Boolean))).sort()
+  const projectTypeOptions = Array.from(new Set(projectsWithAwarenessStatus.map(project => project.projectType).filter(Boolean))).sort()
+  const normalizedDashboardSearch = dashboardSearch.trim().toLocaleLowerCase()
+  const filteredProjectsList = projectsWithAwarenessStatus.filter(project => {
+    const searchable = [project.id, project.name, project.funder, project.sector, project.unit, project.officer].join(" ").toLocaleLowerCase()
+    return (!normalizedDashboardSearch || searchable.includes(normalizedDashboardSearch))
+      && (dashboardFunder === "all" || project.funder === dashboardFunder)
+      && (dashboardSector === "all" || project.sector === dashboardSector)
+      && (dashboardProjectType === "all" || project.projectType === dashboardProjectType)
+      && (dashboardAwarenessStatus === "all" || project.status === dashboardAwarenessStatus)
   })
 
   return (
@@ -453,6 +485,39 @@ export default function FieldManagementPage() {
             تُعرض المشاريع النشطة وتقارير التوعية المسجلة فعلياً في قاعدة البيانات المركزية ضمن نطاق صلاحية حسابك.
           </div>
           <Card className="border bg-white shadow-sm">
+            <CardHeader className="bg-slate-50 border-b py-3">
+              <CardTitle className="text-xs font-bold text-slate-900">البحث والتصفية في المشاريع والتوعية</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 p-4">
+              <div className="xl:col-span-2">
+                <label className="mb-1 block text-[11px] font-semibold text-slate-700">بحث برقم المشروع أو اسمه أو الممول أو ضابط المشروع</label>
+                <input value={dashboardSearch} onChange={event => setDashboardSearch(event.target.value)} placeholder="اكتب رقم المشروع أو الاسم أو كلمة للبحث..." className="h-9 w-full rounded-md border bg-white px-3 text-xs outline-none focus:ring-2 focus:ring-blue-200" />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-700">الممول</label>
+                <select value={dashboardFunder} onChange={event => setDashboardFunder(event.target.value)} className="h-9 w-full rounded-md border bg-white px-2 text-xs"><option value="all">جميع الممولين</option>{funderOptions.map(value => <option key={value} value={value}>{value}</option>)}</select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-700">القطاع</label>
+                <select value={dashboardSector} onChange={event => setDashboardSector(event.target.value)} className="h-9 w-full rounded-md border bg-white px-2 text-xs"><option value="all">جميع القطاعات</option>{sectorOptions.map(value => <option key={value} value={value}>{value}</option>)}</select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-700">نوع المشروع</label>
+                <select value={dashboardProjectType} onChange={event => setDashboardProjectType(event.target.value)} className="h-9 w-full rounded-md border bg-white px-2 text-xs"><option value="all">جميع الأنواع</option>{projectTypeOptions.map(value => <option key={value} value={value}>{value}</option>)}</select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-700">حالة التوعية</label>
+                <select value={dashboardAwarenessStatus} onChange={event => setDashboardAwarenessStatus(event.target.value)} className="h-9 w-full rounded-md border bg-white px-2 text-xs">
+                  <option value="all">جميع الحالات</option><option value="لم تسجل التوعية بعد">لم تسجل التوعية بعد</option><option value="تم تسجيل توعية أساسية">تم تسجيل توعية أساسية</option><option value="تم تسجيل توعية متكررة">تم تسجيل توعية متكررة</option>
+                </select>
+              </div>
+              <div className="flex items-end gap-2 xl:col-span-4">
+                <span className="text-[11px] text-slate-600">عدد النتائج: <strong className="font-mono">{filteredProjectsList.length}</strong></span>
+                <Button type="button" size="sm" variant="outline" className="h-9 text-xs" onClick={() => { setDashboardSearch(""); setDashboardFunder("all"); setDashboardSector("all"); setDashboardProjectType("all"); setDashboardAwarenessStatus("all") }}>مسح البحث والتصفية</Button>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="border bg-white shadow-sm">
             <CardHeader className="bg-slate-50 border-b py-3 flex flex-row justify-between items-center">
               <CardTitle className="text-xs font-bold text-slate-900">المشاريع النشطة من قاعدة البيانات المركزية</CardTitle>
               {filterCardStatus && (
@@ -485,6 +550,9 @@ export default function FieldManagementPage() {
                       </td>
                       <td className="p-2 border-l font-mono">{item.date}</td>
                       <td className="p-2 text-center space-x-2 space-x-reverse">
+                        <Button onClick={() => setOpenedProject(item)} size="sm" variant="outline" className="text-[10px] h-7 bg-slate-50 text-slate-900 border-slate-300">
+                          فتح المشروع
+                        </Button>
                         <Button onClick={() => handleOpenForm(item, "أساسية")} size="sm" variant="outline" className="text-[10px] h-7 bg-blue-50 text-blue-900 border-blue-300">
                           + إدخال توعية أساسية
                         </Button>
@@ -498,6 +566,29 @@ export default function FieldManagementPage() {
               </table>
             </CardContent>
           </Card>
+          {openedProject && (
+            <Card className="border border-blue-200 bg-white shadow-sm">
+              <CardHeader className="flex flex-row items-center justify-between border-b bg-blue-50 py-3">
+                <CardTitle className="text-xs font-bold text-blue-950">بيانات المشروع المحدد</CardTitle>
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setOpenedProject(null)}>إغلاق ✕</Button>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-3 p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <div><span className="text-slate-500">رقم المشروع</span><p className="font-mono font-bold">{openedProject.id}</p></div>
+                <div className="sm:col-span-2"><span className="text-slate-500">اسم المشروع</span><p className="font-bold">{openedProject.name}</p></div>
+                <div><span className="text-slate-500">الممول</span><p className="font-semibold">{openedProject.funder || "غير متوفر"}</p></div>
+                <div><span className="text-slate-500">القطاع</span><p className="font-semibold">{openedProject.sector || "غير متوفر"}</p></div>
+                <div><span className="text-slate-500">الوحدة</span><p className="font-semibold">{openedProject.unit || "غير متوفر"}</p></div>
+                <div><span className="text-slate-500">ضابط المشروع</span><p className="font-semibold">{openedProject.officer || "غير متوفر"}</p></div>
+                <div><span className="text-slate-500">نوع المشروع</span><p className="font-semibold">{openedProject.projectType || "غير محدد"}</p></div>
+                <div><span className="text-slate-500">حالة التوعية</span><p className="font-semibold">{openedProject.status}</p></div>
+                <div><span className="text-slate-500">آخر تاريخ توعية</span><p className="font-mono font-semibold">{openedProject.date}</p></div>
+                <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
+                  <Button size="sm" className="h-8 text-xs" onClick={() => { const project = openedProject; setOpenedProject(null); handleOpenForm(project, "أساسية") }}>إدخال توعية أساسية</Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => { const project = openedProject; setOpenedProject(null); handleOpenForm(project, "تكرار") }}>إدخال توعية متكررة</Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
           <Card className="border bg-white shadow-sm">
             <CardHeader className="bg-slate-50 border-b py-3">
               <CardTitle className="text-xs font-bold text-slate-900">تقارير التوعية والمرفقات المحفوظة</CardTitle>
