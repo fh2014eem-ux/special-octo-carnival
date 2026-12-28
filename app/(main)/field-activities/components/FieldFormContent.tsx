@@ -105,10 +105,10 @@ interface FieldFormContentProps {
   setActivityObjective: (val: string) => void
   activityDuration: string
   setActivityDuration: (val: string) => void
-  directBeneficiaries: number
-  setDirectBeneficiaries: (val: number) => void
-  indirectBeneficiaries: number
-  setIndirectBeneficiaries: (val: number) => void
+  directBeneficiaries: number | ""
+  setDirectBeneficiaries: (val: number | "") => void
+  indirectBeneficiaries: number | ""
+  setIndirectBeneficiaries: (val: number | "") => void
   committeeNoReason: string
   setCommitteeNoReason: (val: string) => void
   committeeNotTrainedReason: string
@@ -349,11 +349,11 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                   </div>
                   <div>
                     <label className="block font-semibold mb-1">المستفيدون المباشرون</label>
-                    <Input type="number" min="0" value={directBeneficiaries} onChange={(e) => setDirectBeneficiaries(Number(e.target.value))} className="h-8" />
+                    <Input type="number" min="0" inputMode="numeric" value={directBeneficiaries} onChange={(e) => setDirectBeneficiaries(e.target.value === "" ? "" : Number(e.target.value))} className="h-8" />
                   </div>
                   <div>
                     <label className="block font-semibold mb-1">المستفيدون غير المباشرين</label>
-                    <Input type="number" min="0" value={indirectBeneficiaries} onChange={(e) => setIndirectBeneficiaries(Number(e.target.value))} className="h-8" />
+                    <Input type="number" min="0" inputMode="numeric" value={indirectBeneficiaries} onChange={(e) => setIndirectBeneficiaries(e.target.value === "" ? "" : Number(e.target.value))} className="h-8" />
                   </div>
                 </CardContent>
               </Card>
@@ -664,9 +664,9 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                               <td className="p-1 border-l"><Input type="date" value={s.date} onChange={(e) => { const u = [...repeatedSessions]; u[idx].date = e.target.value; setRepeatedSessions(u); }} className="h-6 text-[11px]" /></td>
                               <td className="p-1 border-l"><Input value={s.place} onChange={(e) => { const u = [...repeatedSessions]; u[idx].place = e.target.value; setRepeatedSessions(u); }} className="h-6 text-[11px]" /></td>
                               <td className="p-1 border-l"><Input value={s.description} onChange={(e) => { const u = [...repeatedSessions]; u[idx].description = e.target.value; setRepeatedSessions(u); }} className="h-6 text-[11px]" /></td>
-                              <td className="p-1 border-l"><Input type="number" value={s.males} onChange={(e) => { const u = [...repeatedSessions]; u[idx].males = Number(e.target.value); setRepeatedSessions(u); }} className="h-6 text-[11px] w-14" /></td>
-                              <td className="p-1 border-l"><Input type="number" value={s.females} onChange={(e) => { const u = [...repeatedSessions]; u[idx].females = Number(e.target.value); setRepeatedSessions(u); }} className="h-6 text-[11px] w-14" /></td>
-                              <td className="p-1 border-l font-bold font-mono text-center">{s.males + s.females}</td>
+                              <td className="p-1 border-l"><Input type="number" value={s.males} onChange={(e) => { const u = [...repeatedSessions]; u[idx].males = e.target.value === "" ? "" : Number(e.target.value); setRepeatedSessions(u); }} className="h-6 text-[11px] w-14" /></td>
+                              <td className="p-1 border-l"><Input type="number" value={s.females} onChange={(e) => { const u = [...repeatedSessions]; u[idx].females = e.target.value === "" ? "" : Number(e.target.value); setRepeatedSessions(u); }} className="h-6 text-[11px] w-14" /></td>
+                              <td className="p-1 border-l font-bold font-mono text-center">{(Number(s.males) || 0) + (Number(s.females) || 0)}</td>
                               <td className="p-1 text-center">
                                 <Button onClick={() => setRepeatedSessions(repeatedSessions.filter((_, i) => i !== idx))} size="sm" variant="ghost" className="h-6 w-6 p-0 text-rose-600 hover:bg-rose-50">✕</Button>
                               </td>
