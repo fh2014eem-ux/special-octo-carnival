@@ -33,8 +33,8 @@ interface AwarenessSession {
   date: string
   place: string
   description: string
-  males: number
-  females: number
+  males: number | ""
+  females: number | ""
 }
 
 function createAwarenessRequestKey() {
@@ -86,8 +86,8 @@ export default function FieldManagementPage() {
   const [activitySubject, setActivitySubject] = useState("")
   const [activityObjective, setActivityObjective] = useState("")
   const [activityDuration, setActivityDuration] = useState("")
-  const [directBeneficiaries, setDirectBeneficiaries] = useState<number>(0)
-  const [indirectBeneficiaries, setIndirectBeneficiaries] = useState<number>(0)
+  const [directBeneficiaries, setDirectBeneficiaries] = useState<number | "">(0)
+  const [indirectBeneficiaries, setIndirectBeneficiaries] = useState<number | "">(0)
   
   const [repeatedSessions, setRepeatedSessions] = useState<AwarenessSession[]>([])
 
@@ -242,8 +242,10 @@ export default function FieldManagementPage() {
 
   const buildFieldPayload = () => ({
     awarenessMode, projectType, searchNo, searchName, selectedProject, awarenessExecuter, awarenessDate, awarenessPlace,
-    awarenessDescription, activitySubject, activityObjective, activityDuration, directBeneficiaries,
-    indirectBeneficiaries, repeatedSessions, brochuresCount, postersCount, brochuresTarget, postersLocation,
+    awarenessDescription, activitySubject, activityObjective, activityDuration,
+    directBeneficiaries: Number(directBeneficiaries || 0),
+    indirectBeneficiaries: Number(indirectBeneficiaries || 0),
+    repeatedSessions: repeatedSessions.map(session => ({ ...session, males: Number(session.males || 0), females: Number(session.females || 0) })), brochuresCount, postersCount, brochuresTarget, postersLocation,
     hasCommunityCommittee, committeeNoReason, isCommitteeTrained, committeeNotTrainedReason,
     committeeTrainer, committeeType, trainingDate, trainingPlace, trainingDescription,
     presentMembers, absentMembers, projectTeam, hasBox, noBoxReason,
@@ -340,8 +342,8 @@ export default function FieldManagementPage() {
           if (typeof draft.activitySubject === "string") setActivitySubject(draft.activitySubject)
           if (typeof draft.activityObjective === "string") setActivityObjective(draft.activityObjective)
           if (typeof draft.activityDuration === "string") setActivityDuration(draft.activityDuration)
-          if (typeof draft.directBeneficiaries === "number") setDirectBeneficiaries(draft.directBeneficiaries)
-          if (typeof draft.indirectBeneficiaries === "number") setIndirectBeneficiaries(draft.indirectBeneficiaries)
+          if (typeof draft.directBeneficiaries === "number" || draft.directBeneficiaries === "") setDirectBeneficiaries(draft.directBeneficiaries)
+          if (typeof draft.indirectBeneficiaries === "number" || draft.indirectBeneficiaries === "") setIndirectBeneficiaries(draft.indirectBeneficiaries)
           if (Array.isArray(draft.repeatedSessions)) setRepeatedSessions(draft.repeatedSessions)
           if (typeof draft.brochuresCount === "number") setBrochuresCount(draft.brochuresCount)
           if (typeof draft.postersCount === "number") setPostersCount(draft.postersCount)
