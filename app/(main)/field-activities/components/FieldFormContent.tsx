@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 
+type AwarenessAttachmentDraft = { file: File; section: "team" | "report" }
+
 interface FieldFormContentProps {
   awarenessMode: "أساسية" | "تكرار"
   setAwarenessMode: (mode: "أساسية" | "تكرار") => void
@@ -96,8 +98,8 @@ interface FieldFormContentProps {
   saveDraft: () => void
   handleFinalSave: () => void
   isSaving: boolean
-  attachmentFiles: File[]
-  setAttachmentFiles: React.Dispatch<React.SetStateAction<File[]>>
+  attachmentFiles: AwarenessAttachmentDraft[]
+  setAttachmentFiles: React.Dispatch<React.SetStateAction<AwarenessAttachmentDraft[]>>
   awarenessDescription: string
   setAwarenessDescription: (val: string) => void
   activitySubject: string
@@ -189,6 +191,31 @@ export default function FieldFormContent(props: FieldFormContentProps) {
   ]
   const activeBasicStep = basicSteps.some(step => step.id === basicStep) ? basicStep : "project"
   const activeBasicStepIndex = basicSteps.findIndex(step => step.id === activeBasicStep)
+  const addAttachmentFiles = (section: "team" | "report", incoming: File[]) => {
+    const accepted = incoming.filter(file => {
+      const validType = section === "team"
+        ? ["image/jpeg", "image/png"].includes(file.type)
+        : ["image/jpeg", "image/png", "application/pdf"].includes(file.type)
+      if (!validType) toast.error(section === "team" ? "صور اللجنة المسموحة JPG وPNG فقط." : "المسموح PDF وJPG وPNG.")
+      if (file.size > 4 * 1024 * 1024) toast.error("حجم الملف الواحد يجب ألا يتجاوز 4 ميجابايت.")
+      return validType && file.size <= 4 * 1024 * 1024
+    })
+    setAttachmentFiles(current => {
+      const combined = [...current, ...accepted.map(file => ({ file, section }))]
+      const unique = combined.filter((entry, index) =>
+        combined.findIndex(other => other.section === entry.section &&
+          other.file.name === entry.file.name && other.file.size === entry.file.size &&
+          other.file.lastModified === entry.file.lastModified) === index
+      )
+      if (unique.length > 8) toast.error("الحد الأقصى للمرفقات هو 8 ملفات إجمالاً.")
+      if (unique.reduce((sum, entry) => sum + entry.file.size, 0) > 4 * 1024 * 1024) {
+        toast.error("إجمالي أحجام المرفقات يجب ألا يتجاوز 4 ميجابايت.")
+        return current
+      }
+      return unique.slice(0, 8)
+    })
+  }
+  const removeAttachment = (index: number) => setAttachmentFiles(current => current.filter((_, fileIndex) => fileIndex !== index))
   const goToNextBasicStep = () => {
     if (activeBasicStep === "project" && !selectedProject) {
       toast.error("يرجى اختيار المشروع أولاً قبل الانتقال إلى المرحلة التالية.")
@@ -478,8 +505,22 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                             <Textarea rows={2} value={trainingDescription} onChange={(e) => setTrainingDescription(e.target.value)} placeholder="تفاصيل التدريب والموضوعات التي تم تناولها..." />
                           </div>
 
-                          <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg flex items-center justify-between">
-                            <span className="font-bold text-blue-900">📸 إرفاق صور تدريب اللجنة المجتمعية:</span>
+                          <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
+                            <label className="font-bold text-blue-900 block">📸 إرفاق صور تدريب اللجنة المجتمعية:</label>
+                            <Input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple
+                              onChange={event => { addAttachmentFiles("team", Array.from(event.target.files || [])); event.target.value = "" }}
+                              className="bg-white text-xs" />
+                            <p className="text-[11px] text-slate-600">ترتبط هذه الصور بمرحلة اللجنة وفريق المشروع، وتُحفظ مع التقرير النهائي.</p>
+                            {attachmentFiles.some(entry => entry.section === "team") && (
+                              <ul className="space-y-1 text-[11px]">
+                                {attachmentFiles.map((entry, index) => entry.section === "team" ? (
+                                  <li key={index} className="flex items-center justify-between gap-2 rounded border bg-white px-2 py-1">
+                                    <span className="truncate">{entry.file.name} — {(entry.file.size / (1024 * 1024)).toFixed(2)} MB</span>
+                                    <Button type="button" size="sm" variant="ghost" onClick={() => removeAttachment(index)}>إزالة</Button>
+                                  </li>
+                                ) : null)}
+                              </ul>
+                            )}
                           </div>
 
                           <div className="bg-slate-900 text-white p-3 rounded-lg flex justify-between items-center text-[11px] font-bold">
@@ -950,33 +991,20 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                   accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
                   multiple
                   onChange={(event) => {
-                    const incoming = Array.from(event.target.files || [])
-                    const valid = incoming.filter(file => file.size <= 4 * 1024 * 1024)
-                    if (valid.length !== incoming.length) toast.error("حجم الملف الواحد يجب ألا يتجاوز 4 ميجابايت.")
-                    setAttachmentFiles(current => {
-                      const combined = [...current, ...valid]
-                      const unique = combined.filter((file, index) => combined.findIndex(other => other.name === file.name && other.size === file.size && other.lastModified === file.lastModified) === index)
-                      const withinLimit = unique.reduce((sum, file) => sum + file.size, 0) <= 4 * 1024 * 1024
-                      if (unique.length > 8) toast.error("الحد الأقصى للمرفقات هو 8 ملفات.")
-                      if (!withinLimit) {
-                        toast.error("إجمالي المرفقات يجب ألا يتجاوز 4 ميجابايت.")
-                        return current
-                      }
-                      return unique.slice(0, 8)
-                    })
+                    addAttachmentFiles("report", Array.from(event.target.files || []))
                     event.target.value = ""
                   }}
                   className="text-xs bg-white w-full"
                 />
                 <p className="mt-1 text-[11px] text-slate-600">المسموح: PDF وJPG وPNG. بحد أقصى 8 ملفات، و4 ميجابايت للملف، و4 ميجابايت إجمالاً.</p>
-                {attachmentFiles.length > 0 && (
+                {attachmentFiles.some(entry => entry.section === "report") && (
                   <ul className="mt-2 space-y-1 text-[11px]">
-                    {attachmentFiles.map((file, index) => (
+                    {attachmentFiles.map((entry, index) => entry.section === "report" ? (
                       <li key={index} className="flex items-center justify-between gap-2 rounded border bg-white px-2 py-1">
-                        <span className="truncate">{file.name} — {(file.size / (1024 * 1024)).toFixed(2)} MB</span>
-                        <Button type="button" size="sm" variant="ghost" onClick={() => setAttachmentFiles(current => current.filter((_, fileIndex) => fileIndex !== index))}>إزالة</Button>
+                        <span className="truncate">{entry.file.name} — {(entry.file.size / (1024 * 1024)).toFixed(2)} MB</span>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => removeAttachment(index)}>إزالة</Button>
                       </li>
-                    ))}
+                    ) : null)}
                   </ul>
                 )}
               </div>

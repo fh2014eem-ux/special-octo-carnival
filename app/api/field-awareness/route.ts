@@ -47,11 +47,23 @@ export async function GET() {
         id: true, projectNumber: true, projectName: true, governorate: true,
         directorate: true, awarenessType: true, activityDate: true,
         totalBeneficiaries: true, status: true, branch: true, createdAt: true,
+        details: true,
         files: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
         boxes: { select: { id: true, boxNumber: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, status: true, boxCount: true }, orderBy: { sourceBoxIndex: "asc" } },
       },
     })
-    return NextResponse.json({ items: records })
+    const items = records.map(record => {
+      const detail = record.details && typeof record.details === "object" && !Array.isArray(record.details)
+        ? record.details as unknown as Record<string, unknown> : {}
+      const attachmentSections = Array.isArray(detail.attachmentSections)
+        ? detail.attachmentSections as Array<{ attachmentId: string; section: string }> : []
+      const { details: _details, ...item } = record
+      return { ...item, files: record.files.map(file => ({
+        ...file,
+        section: attachmentSections.find(entry => entry.attachmentId === file.id)?.section || "report",
+      })) }
+    })
+    return NextResponse.json({ items })
   } catch (error) {
     console.error("Field awareness listing failed", error)
     return NextResponse.json({ error: "تعذر جلب تقارير التوعية." }, { status: 500 })
@@ -71,7 +83,7 @@ export async function POST(request: Request) {
   if (!branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
 
   let payload: Record<string, unknown>
-  let uploadedFiles: Array<{ fileName: string; mimeType: string; fileSize: number; fileContent: Uint8Array<ArrayBuffer> }> = []
+  let uploadedFiles: Array<{ fileName: string; mimeType: string; fileSize: number; fileContent: Uint8Array<ArrayBuffer>; section: "team" | "report" }> = []
   try {
     const formData = await request.formData()
     const rawPayload = formData.get("payload")
@@ -80,9 +92,18 @@ export async function POST(request: Request) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid payload")
     payload = parsed as Record<string, unknown>
     const files = formData.getAll("attachments").filter((entry): entry is File => entry instanceof File && entry.size > 0)
+    const rawSections = formData.getAll("attachmentSections")
+    if (rawSections.length !== 0 && rawSections.length !== files.length) throw new Error("attachment section mismatch")
     if (files.length > 8) return NextResponse.json({ error: "الحد الأقصى للمرفقات هو 8 ملفات." }, { status: 413 })
     let totalBytes = 0
-    for (const file of files) {
+    for (let fileIndex = 0; fileIndex < files.length; fileIndex++) {
+      const file = files[fileIndex]
+      const sectionValue = rawSections[fileIndex]
+      const section = sectionValue === undefined || sectionValue === "report" ? "report" : sectionValue === "team" ? "team" : null
+      if (!section) throw new Error("invalid attachment section")
+      if (section === "team" && !["image/jpeg", "image/png"].includes(file.type)) {
+        return NextResponse.json({ error: "مرفقات مرحلة اللجنة وفريق المشروع يجب أن تكون صور JPG أو PNG." }, { status: 415 })
+      }
       if (file.size > 4 * 1024 * 1024) return NextResponse.json({ error: "حجم الملف الواحد يجب ألا يتجاوز 4 ميجابايت." }, { status: 413 })
       totalBytes += file.size
       if (totalBytes > 4 * 1024 * 1024) return NextResponse.json({ error: "إجمالي أحجام المرفقات يجب ألا يتجاوز 4 ميجابايت." }, { status: 413 })
@@ -94,7 +115,7 @@ export async function POST(request: Request) {
       const fileName = file.name.replace(/[\\/\r\n\0]/g, "_").slice(0, 180) || "attachment"
       const fileContent = new Uint8Array(bytes.length)
       fileContent.set(bytes)
-      uploadedFiles.push({ fileName, mimeType: isPdf ? "application/pdf" : isJpeg ? "image/jpeg" : "image/png", fileSize: bytes.length, fileContent })
+      uploadedFiles.push({ fileName, mimeType: isPdf ? "application/pdf" : isJpeg ? "image/jpeg" : "image/png", fileSize: bytes.length, fileContent, section })
     }
   } catch {
     return NextResponse.json({ error: "بيانات التقرير أو المرفقات غير مكتملة أو بصيغة غير صحيحة." }, { status: 400 })
@@ -235,14 +256,23 @@ export async function POST(request: Request) {
         select: { id: true, projectNumber: true, projectName: true, status: true, createdAt: true },
       })
       if (uploadedFiles.length) {
-        await tx.fieldAwarenessAttachment.createMany({
-          data: uploadedFiles.map(file => ({
-            fieldAwarenessId: created.id,
-            fileName: file.fileName,
-            mimeType: file.mimeType,
-            fileSize: file.fileSize,
-            fileContent: file.fileContent,
-          })),
+        const attachmentSections: Array<{ attachmentId: string; section: "team" | "report" }> = []
+        for (const file of uploadedFiles) {
+          const attachment = await tx.fieldAwarenessAttachment.create({
+            data: {
+              fieldAwarenessId: created.id,
+              fileName: file.fileName,
+              mimeType: file.mimeType,
+              fileSize: file.fileSize,
+              fileContent: file.fileContent,
+            },
+            select: { id: true },
+          })
+          attachmentSections.push({ attachmentId: attachment.id, section: file.section })
+        }
+        await tx.fieldAwareness.update({
+          where: { id: created.id },
+          data: { details: { ...details, attachmentSections } as never },
         })
       }
       if (hasBox) {

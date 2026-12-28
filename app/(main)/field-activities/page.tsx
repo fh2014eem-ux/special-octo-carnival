@@ -46,7 +46,7 @@ function createAwarenessRequestKey() {
 export default function FieldManagementPage() {
   const [currentView, setCurrentView] = useState<"dashboard" | "form">("dashboard")
   const [isSaving, setIsSaving] = useState(false)
-  const [attachmentFiles, setAttachmentFiles] = useState<File[]>([])
+  const [attachmentFiles, setAttachmentFiles] = useState<Array<{ file: File; section: "team" | "report" }>>([])
   const [requestKey, setRequestKey] = useState(createAwarenessRequestKey)
   const [draftRestored, setDraftRestored] = useState(false)
   const [awarenessMode, setAwarenessMode] = useState<"أساسية" | "تكرار">("أساسية")
@@ -75,7 +75,7 @@ export default function FieldManagementPage() {
     projectName?: string
     activityDate: string
     awarenessType: string
-    attachments: Array<{ id: string; fileName: string; mimeType: string; fileSize: number }>
+    attachments: Array<{ id: string; fileName: string; mimeType: string; fileSize: number; section: string }>
     boxes: Array<{ id: string; boxNumber: string; installLocation: string; installDate: string; status: string }>
   }>>([])
 
@@ -194,7 +194,7 @@ export default function FieldManagementPage() {
           awarenessType: String(item.awarenessType || ""),
           attachments: Array.isArray(item.files) ? item.files.map((file: any) => ({
             id: String(file.id || ""), fileName: String(file.fileName || ""),
-            mimeType: String(file.mimeType || ""), fileSize: Number(file.fileSize || 0),
+            mimeType: String(file.mimeType || ""), fileSize: Number(file.fileSize || 0), section: String(file.section || "report"),
           })) : [],
           boxes: Array.isArray(item.boxes) ? item.boxes.map((box: any) => ({
             id: String(box.id || ""), boxNumber: String(box.boxNumber || ""),
@@ -282,7 +282,10 @@ export default function FieldManagementPage() {
       }
       const formData = new FormData()
       formData.append("payload", JSON.stringify(payload))
-      attachmentFiles.forEach(file => formData.append("attachments", file, file.name))
+      attachmentFiles.forEach(entry => {
+        formData.append("attachments", entry.file, entry.file.name)
+        formData.append("attachmentSections", entry.section)
+      })
       const response = await fetch("/api/field-awareness", {
         method: "POST",
         credentials: "same-origin",
