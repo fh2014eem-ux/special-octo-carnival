@@ -36,71 +36,88 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
   const { isAdmin, currentUser } = useAuth()
 
+  const dashboard = NAV_ITEMS.find(item => item.href === "/")
+  const DashboardIcon = dashboard?.icon
   const items = NAV_ITEMS
-    .filter((i) => !i.adminOnly || isAdmin)
-    .filter((i) => !i.managerOnly || isAdmin || currentUser?.role === "مسؤول شكاوى وامتثال")
-    .filter((i) => i.href !== "/operations/new" && i.href !== "/operations")
+    .filter((item) => !item.adminOnly || isAdmin)
+    .filter((item) => !item.managerOnly || isAdmin || currentUser?.role === "مسؤول شكاوى وامتثال")
+    .filter((item) => !["/", "/operations/new", "/operations", "/reports", "/field-activities", "/complaint-boxes"].includes(item.href))
   const operationsActive = pathname.startsWith("/operations")
+  const intakeActive = pathname.startsWith("/intake")
+
+  const nestedLinkClass = (active: boolean) => cn(
+    "flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors",
+    active
+      ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+      : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+  )
 
   return (
-    <nav className="flex flex-col gap-1 px-3">
-      <div className="space-y-1">
+    <nav className="flex flex-col gap-2 px-3">
+      {/* 1. لوحة التحكم */}
+      {dashboard && DashboardIcon && (
         <Link
-          href="/operations"
+          href="/"
+          onClick={onNavigate}
           className={cn(
             "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
-            operationsActive
+            pathname === "/"
               ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
               : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
           )}
         >
-          <ClipboardList className="size-[1.15rem] shrink-0" />
-          <span>إدارة العمليات</span>
+          <DashboardIcon className="size-[1.15rem] shrink-0" />
+          <span>{dashboard.label}</span>
+        </Link>
+      )}
+
+      {/* 2. الاستقبال المركزي: محور مستقل عن إدارة العمليات */}
+      <section className="space-y-1">
+        <Link
+          href="/intake"
+          onClick={onNavigate}
+          className={cn(
+            "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
+            intakeActive
+              ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
+              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+          )}
+        >
+          <InboxIcon className="size-[1.15rem] shrink-0" />
+          <span>الاستقبال المركزي</span>
         </Link>
         <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
-          <Link href="/intake" onClick={onNavigate} className={cn("rounded-md px-3 py-2 text-xs transition-colors", pathname.startsWith("/intake") ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground")}>
-            <InboxIcon /> صفحات الاستقبال المركزية
+          <Link href="/intake/operations" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/operations")}>استقبال العمليات</Link>
+          <Link href="/intake/field-administration" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/field-administration")}>استقبال الإدارة الميدانية</Link>
+          <Link href="/intake/awareness-reports" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/awareness-reports")}>استقبال تقارير التوعية</Link>
+          <Link href="/intake/box-opening-minutes" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/box-opening-minutes")}>استقبال محاضر فتح الصناديق</Link>
+          <Link href="/intake/monitoring" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/monitoring")}>استقبال المتابعة والتقييم</Link>
+          <Link href="/intake/inventory" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/inventory")}>استقبال إدارة المخزون</Link>
+        </div>
+      </section>
+
+      {/* 3. إدارة العمليات: إدخال عملية وسجل العمليات فقط */}
+      <section className="space-y-1">
+        <div className={cn(
+          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold",
+          operationsActive ? "text-sidebar-primary" : "text-sidebar-foreground",
+        )}>
+          <ClipboardList className="size-[1.15rem] shrink-0" />
+          <span>إدارة العمليات</span>
+        </div>
+        <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
+          <Link href="/operations/new" onClick={onNavigate} className={nestedLinkClass(pathname === "/operations/new")}>
+            <FilePlus2 className="size-4" /> إدخال عملية
           </Link>
-          <div className="mr-3 flex flex-col gap-1 border-r border-sidebar-border pr-3 text-[11px]">
-            <Link href="/intake/operations" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال العمليات</Link>
-            <Link href="/intake/field-administration" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال الإدارة الميدانية</Link>
-            <Link href="/intake/awareness-reports" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال تقارير التوعية</Link>
-            <Link href="/intake/box-opening-minutes" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال محاضر فتح الصناديق</Link>
-            <Link href="/intake/monitoring" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال المتابعة والتقييم</Link>
-            <Link href="/intake/inventory" onClick={onNavigate} className="rounded px-2 py-1 hover:bg-sidebar-accent">استقبال إدارة المخزون</Link>
-          </div>
-          <Link
-            href="/operations/new"
-            onClick={onNavigate}
-            className={cn(
-              "rounded-md px-3 py-2 text-xs transition-colors",
-              pathname === "/operations/new"
-                ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
-                : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-            )}
-          >
-            <FilePlus2 className="ml-2 inline size-4" /> إدخال عملية
-          </Link>
-          <Link
-            href="/operations"
-            onClick={onNavigate}
-            className={cn(
-              "rounded-md px-3 py-2 text-xs transition-colors",
-              pathname === "/operations"
-                ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
-                : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-            )}
-          >
-            <ClipboardList className="ml-2 inline size-4" /> سجل العمليات
+          <Link href="/operations" onClick={onNavigate} className={nestedLinkClass(pathname === "/operations" || (operationsActive && pathname !== "/operations/new"))}>
+            <ClipboardList className="size-4" /> سجل العمليات
           </Link>
         </div>
-      </div>
-      {items.map((item) => {
-        const active =
-          item.href === "/"
-            ? pathname === "/"
-            : pathname.startsWith(item.href)
+      </section>
 
+      {/* 4. بقية المحاور، مع إبقاء وظائفها الحالية */}
+      {items.map((item) => {
+        const active = pathname === item.href || pathname.startsWith(item.href + "/")
         const Icon = item.icon
 
         return (
