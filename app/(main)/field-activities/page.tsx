@@ -66,7 +66,7 @@ export default function FieldManagementPage() {
   const [dashboardOfficer, setDashboardOfficer] = useState("all")
   const [openedProject, setOpenedProject] = useState<any | null>(null)
 
-  const [projectsList, setProjectsList] = useState<Array<{ id: string; name: string; sector: string; funder: string; officer: string; unit: string; branch: string; projectType: string; governorate: string; directorate: string; progress: string; details: Record<string, unknown>; status: string; date: string }>>([])
+  const [projectsList, setProjectsList] = useState<Array<{ id: string; name: string; sector: string; funder: string; officer: string; unit: string; branch: string; projectType: string; projectStatus: string; governorate: string; directorate: string; progress: string; details: Record<string, unknown>; status: string; date: string }>>([])
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [projectsError, setProjectsError] = useState("")
   const [awarenessReports, setAwarenessReports] = useState<Array<{
@@ -165,6 +165,7 @@ export default function FieldManagementPage() {
             sector: String(item.sector || ""), funder: String(item.funder || ""),
             officer: String(item.officer || ""), unit: String(item.unit || ""), branch: String(item.branch || ""),
             projectType: field("نوع المشروع", "طبيعة المشروع", "projectType", "project_type") || "غير محدد",
+            projectStatus: field("حالة المشروع", "status", "WORKING_STATUS", "PROJ_STAGE_STATUS") || "غير متوفر",
             governorate: field("المحافظة", "governorate"), directorate: field("المديرية", "directorate"),
             progress: field("الانجاز المادي", "نسبة الإنجاز", "progress", "physicalProgress"),
             details, status: "لم تسجل التوعية بعد", date: "-",
@@ -623,7 +624,13 @@ export default function FieldManagementPage() {
                 <div key={report.id} className="rounded-lg border p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-bold text-slate-800">{report.projectNumber} — {report.projectName || "المشروع"}</div>
-                    <div className="text-slate-500">{report.activityDate} · {report.awarenessType}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="text-slate-500">{report.activityDate} · {report.awarenessType}</div>
+                      <Button size="sm" variant="outline" className="h-7 text-[10px] border-indigo-300 bg-indigo-50 text-indigo-900" onClick={() => {
+                        const project = projectsList.find(item => item.id === report.projectNumber) || { id: report.projectNumber, name: report.projectName || "" }
+                        handleOpenForm(project, "تكرار")
+                      }}>إدخال توعية متكررة لهذا المشروع</Button>
+                    </div>
                   </div>
                   {report.boxes.length > 0 && (
                     <div className="rounded-lg bg-blue-50 p-2 text-[11px]">
