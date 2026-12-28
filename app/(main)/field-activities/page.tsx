@@ -436,7 +436,7 @@ export default function FieldManagementPage() {
     boardCount, setBoardCount, boardLocation, setBoardLocation, boardReason, setBoardReason,
     hasMinutesBook, setHasMinutesBook, noMinutesBookReason, setNoMinutesBookReason,
     receiverName, setReceiverName, receiverRole, setReceiverRole, receiverPhone, setReceiverPhone,
-    minutesBookNotes, setMinutesBookNotes, setCurrentView, handleFinalSave, isSaving,
+    minutesBookNotes, setMinutesBookNotes, setCurrentView, saveDraft: saveDraftToBrowser, handleFinalSave, isSaving,
     attachmentFiles, setAttachmentFiles,
   }
 
