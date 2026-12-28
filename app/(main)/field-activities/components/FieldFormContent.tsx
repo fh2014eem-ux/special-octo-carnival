@@ -855,7 +855,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                                   {boxes.length > 1 && <button type="button" className="text-[10px] text-red-700" onClick={() => setBoxes(current => current.filter((_, i) => i !== index))}>حذف الصندوق</button>}
                                 </div>
                                 <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                                  <Input value={box.boxNumber} onChange={e => setBoxes(current => current.map((item, i) => i === index ? { ...item, boxNumber: e.target.value } : item))} placeholder="رقم الصندوق (اتركه فارغاً للتوليد الآلي)" className="h-8" />
+                                  <Input value={box.boxNumber} onChange={e => setBoxes(current => current.map((item, i) => i === index ? { ...item, boxNumber: e.target.value } : item))} placeholder="رقم الصندوق إن وجد (اختياري)" className="h-8" />
                                   <Input type="date" value={box.installDate} onChange={e => setBoxes(current => current.map((item, i) => i === index ? { ...item, installDate: e.target.value } : item))} className="h-8" />
                                   <Input value={box.location} onChange={e => setBoxes(current => current.map((item, i) => i === index ? { ...item, location: e.target.value } : item))} placeholder="موقع تعليق الصندوق" className="h-8" />
                                   <Input value={box.reason} onChange={e => setBoxes(current => current.map((item, i) => i === index ? { ...item, reason: e.target.value } : item))} placeholder="سبب اختيار مكان التعليق" className="h-8" />

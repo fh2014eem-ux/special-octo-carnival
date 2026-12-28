@@ -112,14 +112,15 @@ export async function POST(request: Request) {
 
   try {
     if (kind === "box") {
-      const boxNumber = text(payload.boxNumber, 100)
+      const reportedBoxNumber = text(payload.boxNumber, 100)
+      const boxNumber = reportedBoxNumber || `SYS-MAN-${randomUUID()}`
       const installDate = text(payload.installDate, 10)
       const boxCount = count(payload.boxCount)
       const installLocation = text(payload.installLocation, 500)
       const reasonForPlace = text(payload.reasonForPlace, 1000)
       const chosenBy = text(payload.chosenBy, 300)
-      if (!boxNumber || !validDate(installDate) || boxCount < 1 || !installLocation || !reasonForPlace || !chosenBy) {
-        return NextResponse.json({ error: "أكمل رقم الصندوق والتاريخ والعدد ومكان التعليق وسبب اختياره ومن اختار المكان." }, { status: 422 })
+      if (!validDate(installDate) || boxCount < 1 || !installLocation || !reasonForPlace || !chosenBy) {
+        return NextResponse.json({ error: "أكمل التاريخ والعدد ومكان التعليق وسبب اختياره ومن اختار المكان. رقم الصندوق اختياري." }, { status: 422 })
       }
       const item = await prisma.$transaction(async tx => {
         const created = await tx.fieldBox.create({
@@ -133,7 +134,7 @@ export async function POST(request: Request) {
           }))
         }
         await tx.auditLog.create({
-          data: { operationId: created.id, action: "FIELD_BOX_CREATED", performedBy: user.id, details: JSON.stringify({ boxNumber, projectNumber, attachmentCount: savedAttachments.length }) },
+          data: { operationId: created.id, action: "FIELD_BOX_CREATED", performedBy: user.id, details: JSON.stringify({ reportedBoxNumber: reportedBoxNumber || null, boxRecordKey: created.boxNumber, projectNumber, attachmentCount: savedAttachments.length }) },
         })
         return { ...created, attachments: savedAttachments }
       })

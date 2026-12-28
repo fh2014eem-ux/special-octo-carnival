@@ -199,7 +199,7 @@ export async function GET(req: NextRequest) {
       },
     })
     dataToExport = records.map((record) => ({
-      "رقم الصندوق": record.boxNumber,
+      "رقم الصندوق": record.boxNumber.startsWith("AWR-") || record.boxNumber.startsWith("SYS-MAN-") || /^BOX-.+-.+$/.test(record.boxNumber) ? "غير مرقم" : record.boxNumber,
       "رقم المشروع": record.projectNumber,
       "اسم المشروع": record.projectName,
       "مكان التعليق": record.installLocation,
