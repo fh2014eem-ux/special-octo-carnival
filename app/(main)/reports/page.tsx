@@ -1,12 +1,54 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { useAuth } from "@/lib/auth-context"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 
+type Summary = {
+  operations: number
+  operationsByStatus: Array<{ status: string; count: number }>
+  awareness: number
+  awarenessByType: Array<{ type: string; count: number }>
+  boxes: number
+  openingMinutes: number
+  monitoringVisits: number
+  inventoryItems: number
+  inventoryRequests: number
+  externalSubmissions: number
+  externalByStatus: Array<{ status: string; count: number }>
+}
+
 export default function ReportsAndSyncPage() {
+  const { isAdmin } = useAuth()
   const [loading, setLoading] = useState<string | null>(null)
+  const [summary, setSummary] = useState<Summary | null>(null)
+  const [statsLoading, setStatsLoading] = useState(true)
+  const [statsError, setStatsError] = useState("")
+
+  async function loadSummary(signal?: AbortSignal) {
+    setStatsLoading(true)
+    setStatsError("")
+    try {
+      const response = await fetch("/api/reports", { cache: "no-store", credentials: "same-origin", signal })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || "تعذر تحميل الإحصائيات.")
+      setSummary(data.summary as Summary)
+    } catch (error) {
+      if (signal?.aborted) return
+      setStatsError(error instanceof Error ? error.message : "تعذر تحميل الإحصائيات.")
+      setSummary(null)
+    } finally {
+      if (!signal?.aborted) setStatsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void loadSummary(controller.signal)
+    return () => controller.abort()
+  }, [])
 
   const handleExportExcel = (type: string) => {
     setLoading(type)
@@ -31,7 +73,72 @@ export default function ReportsAndSyncPage() {
         </p>
       </div>
 
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black text-slate-900">المؤشرات التشغيلية الحالية</h2>
+            <p className="text-[11px] text-slate-500">الأعداد تُجلب مباشرة من PostgreSQL وتُقيّد بنطاق صلاحية الحساب.</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" disabled={statsLoading} onClick={() => void loadSummary()}>
+            {statsLoading ? "جارٍ التحديث..." : "تحديث المؤشرات"}
+          </Button>
+        </div>
+        {statsError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">{statsError}</div>}
+        {statsLoading && !summary ? (
+          <div className="rounded-xl border bg-white p-6 text-center text-xs text-slate-500">جارٍ تحميل المؤشرات من قاعدة البيانات...</div>
+        ) : summary ? (
+          <>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+              {[
+                ["العمليات والشكاوى", summary.operations],
+                ["تقارير التوعية", summary.awareness],
+                ["صناديق الشكاوى", summary.boxes],
+                ["محاضر فتح الصناديق", summary.openingMinutes],
+                ["زيارات المتابعة والتقييم", summary.monitoringVisits],
+                ["أصناف المخزون", summary.inventoryItems],
+                ["طلبات المخزون", summary.inventoryRequests],
+                ["الاستقبالات المركزية", summary.externalSubmissions],
+              ].map(([label, value]) => (
+                <Card key={String(label)} className="border bg-white shadow-sm">
+                  <CardContent className="p-4">
+                    <p className="text-[11px] text-slate-500">{label}</p>
+                    <p className="mt-2 text-2xl font-black tabular-nums text-slate-900">{Number(value).toLocaleString("ar-YE")}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+              <Card className="border bg-white shadow-sm">
+                <CardHeader className="border-b bg-slate-50 py-3"><CardTitle className="text-xs">العمليات حسب الحالة</CardTitle></CardHeader>
+                <CardContent className="space-y-2 p-4">
+                  {summary.operationsByStatus.length ? summary.operationsByStatus.map(item => (
+                    <div key={item.status} className="flex justify-between gap-3 text-xs"><span>{item.status}</span><strong className="tabular-nums">{item.count.toLocaleString("ar-YE")}</strong></div>
+                  )) : <p className="text-xs text-slate-500">لا توجد عمليات مسجلة.</p>}
+                </CardContent>
+              </Card>
+              <Card className="border bg-white shadow-sm">
+                <CardHeader className="border-b bg-slate-50 py-3"><CardTitle className="text-xs">تقارير التوعية حسب النوع</CardTitle></CardHeader>
+                <CardContent className="space-y-2 p-4">
+                  {summary.awarenessByType.length ? summary.awarenessByType.map(item => (
+                    <div key={item.type} className="flex justify-between gap-3 text-xs"><span>{item.type}</span><strong className="tabular-nums">{item.count.toLocaleString("ar-YE")}</strong></div>
+                  )) : <p className="text-xs text-slate-500">لا توجد تقارير توعية مسجلة.</p>}
+                </CardContent>
+              </Card>
+              <Card className="border bg-white shadow-sm">
+                <CardHeader className="border-b bg-slate-50 py-3"><CardTitle className="text-xs">الاستقبال المركزي حسب الحالة</CardTitle></CardHeader>
+                <CardContent className="space-y-2 p-4">
+                  {summary.externalByStatus.length ? summary.externalByStatus.map(item => (
+                    <div key={item.status} className="flex justify-between gap-3 text-xs"><span>{item.status}</span><strong className="tabular-nums">{item.count.toLocaleString("ar-YE")}</strong></div>
+                  )) : <p className="text-xs text-slate-500">لا توجد استقبالات مسجلة.</p>}
+                </CardContent>
+              </Card>
+            </div>
+          </>
+        ) : null}
+      </section>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {isAdmin ? (
         <Card className="border bg-white shadow-sm">
           <CardHeader className="bg-slate-50 border-b py-3">
             <CardTitle className="text-sm font-bold text-slate-900">تنزيل مخرجات Excel</CardTitle>
@@ -65,6 +172,11 @@ export default function ReportsAndSyncPage() {
             </div>
           </CardContent>
         </Card>
+        ) : (
+          <Card className="border bg-slate-50 shadow-sm">
+            <CardContent className="p-4 text-xs text-slate-600">تنزيل الملفات التفصيلية متاح لمدير النظام فقط. تظهر لك هنا المؤشرات المسموح بها وفق نطاق حسابك.</CardContent>
+          </Card>
+        )}
       </div>
     </div>
   )
