@@ -93,6 +93,7 @@ interface FieldFormContentProps {
   minutesBookNotes: string
   setMinutesBookNotes: (val: string) => void
   setCurrentView: (view: "dashboard" | "form") => void
+  saveDraft: () => void
   handleFinalSave: () => void
   isSaving: boolean
   attachmentFiles: File[]
@@ -170,7 +171,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
     hasMinutesBook, setHasMinutesBook, noMinutesBookReason, setNoMinutesBookReason,
     receiverName, setReceiverName, receiverRole, setReceiverRole,
     receiverPhone, setReceiverPhone, minutesBookNotes, setMinutesBookNotes,
-    setCurrentView, handleFinalSave, isSaving, attachmentFiles, setAttachmentFiles
+    setCurrentView, saveDraft, handleFinalSave, isSaving, attachmentFiles, setAttachmentFiles
   } = props
 
   const [basicStep, setBasicStep] = React.useState("project")
@@ -193,6 +194,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
       toast.error("يرجى اختيار المشروع أولاً قبل الانتقال إلى المرحلة التالية.")
       return
     }
+    saveDraft()
     const nextStep = basicSteps[activeBasicStepIndex + 1]
     if (nextStep) setBasicStep(nextStep.id)
   }
@@ -932,9 +934,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
               {activeBasicStepIndex < basicSteps.length - 1 ? (
                 <Button type="button" onClick={goToNextBasicStep} className="bg-blue-900 text-white">التالي / حفظ</Button>
               ) : (
-                <Button type="button" disabled={isSaving} onClick={handleFinalSave} className="bg-emerald-700 text-white">
-                  {isSaving ? "جارٍ الحفظ..." : "حفظ التقرير مركزياً"}
-                </Button>
+                <span className="text-[11px] font-semibold text-emerald-800">أرفق الملفات أدناه ثم احفظ التقرير نهائياً.</span>
               )}
             </div>
           )}
