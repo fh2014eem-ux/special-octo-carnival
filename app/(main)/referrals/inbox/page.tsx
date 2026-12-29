@@ -27,6 +27,16 @@ export default function ReferralInboxPage() {
     setItems(b.referrals)
   }, [])
   useEffect(() => { load().catch(e => toast.error(e.message)).finally(() => setLoading(false)) }, [load])
+  async function upload(item: Referral, file?: File) {
+    if (!file) return
+    const form = new FormData(); form.append("file", file); setBusy(true)
+    try {
+      const r = await fetch(`/api/operations/${encodeURIComponent(item.operationId)}/referrals/${encodeURIComponent(item.id)}/attachments`, { method: "POST", body: form })
+      const b = await r.json(); if (!r.ok) throw new Error(b.error || "تعذر رفع المرفق.")
+      await load(); toast.success("تم إرفاق المستند بالرد.")
+    } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر رفع المرفق.") }
+    finally { setBusy(false) }
+  }
   async function submit(item: Referral) {
     const value = draft[item.id] || { summary: item.responseSummary || "", decision: item.decision || "", notes: item.responseNotes || "" }
     if (!value.summary.trim()) { toast.error("اكتب الرد قبل الإرسال."); return }
@@ -53,6 +63,7 @@ export default function ReferralInboxPage() {
             <label className="block text-sm font-semibold">نص الرد *</label><textarea rows={4} className="w-full rounded-md border bg-background p-2" value={draft[item.id]?.summary ?? ""} onChange={e => setDraft(p => ({ ...p, [item.id]: { summary: e.target.value, decision: p[item.id]?.decision || "", notes: p[item.id]?.notes || "" } }))} placeholder="اكتب الرد التفصيلي على ما ورد في الإحالة..." />
             <label className="block text-sm font-semibold">الإجراء أو القرار المتخذ</label><textarea rows={2} className="w-full rounded-md border bg-background p-2" value={draft[item.id]?.decision ?? ""} onChange={e => setDraft(p => ({ ...p, [item.id]: { summary: p[item.id]?.summary || "", decision: e.target.value, notes: p[item.id]?.notes || "" } }))} />
             <label className="block text-sm font-semibold">ملاحظات إضافية</label><textarea rows={2} className="w-full rounded-md border bg-background p-2" value={draft[item.id]?.notes ?? ""} onChange={e => setDraft(p => ({ ...p, [item.id]: { summary: p[item.id]?.summary || "", decision: p[item.id]?.decision || "", notes: e.target.value } }))} />
+            <label className="block text-sm font-semibold">مرفق الرد (PDF أو صورة، حتى 8 ميجابايت)</label><input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" disabled={busy} onChange={e => { void upload(item, e.target.files?.[0]); e.currentTarget.value = "" }} />
             <Button disabled={busy} onClick={() => void submit(item)}>{busy ? "جارٍ الإرسال..." : "إرسال الرد إلى مسؤول الشكاوى"}</Button>
           </div> : <div className="rounded-md border border-emerald-200 p-3"><b>الرد المرسل:</b><p className="mt-1 whitespace-pre-wrap">{item.responseSummary}</p>{item.decision && <p className="mt-2"><b>الإجراء:</b> {item.decision}</p>}<p className="mt-2 text-xs text-muted-foreground">تاريخ الإرسال: {dateLabel(item.respondedAt)}</p></div>}
         </CardContent>
