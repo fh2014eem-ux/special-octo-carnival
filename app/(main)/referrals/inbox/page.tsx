@@ -54,7 +54,7 @@ export default function ReferralInboxPage() {
     <div><h1 className="text-2xl font-bold">صندوق الإحالات الواردة</h1><p className="mt-1 text-sm text-muted-foreground">الإحالات المسندة إلى حسابك فقط. اكتب الرد والإجراء المتخذ ثم أرسله إلى مسؤول الشكاوى.</p></div>
     {loading ? <p>جارٍ تحميل الإحالات...</p> : items.length === 0 ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">لا توجد إحالات مسندة إلى حسابك حالياً.</CardContent></Card> :
       items.map(item => <Card key={item.id}>
-        <CardHeader className="border-b bg-muted/30"><CardTitle className="flex flex-wrap justify-between gap-2 text-base"><span>إحالة رقم {item.referralNumber} · {item.operation.operationNumber}</span><span className={item.status === "PENDING" ? "text-amber-700" : "text-emerald-700"}>{item.status === "PENDING" ? "بانتظار ردك" : "تم إرسال الرد"}</span></CardTitle></CardHeader>
+        <CardHeader className="border-b bg-muted/30"><CardTitle className="flex flex-wrap justify-between gap-2 text-base"><span>إحالة رقم {item.referralNumber} · {item.operation.operationNumber}</span><span className={item.status === "PENDING" ? "text-amber-700" : "text-emerald-700"}>{item.status === "PENDING" ? "بانتظار ردك" : "تم إرسال الرد - بانتظار اعتماد مسؤول الشكاوى"}</span></CardTitle></CardHeader>
         <CardContent className="space-y-3 p-4 text-sm">
           <div className="grid gap-2 sm:grid-cols-2"><p><b>الموضوع:</b> {item.operation.subject}</p><p><b>المشروع:</b> {item.operation.projectName || "—"} ({item.operation.projectNumber || "—"})</p><p><b>الجهة المحيلة:</b> {item.referredByName}</p><p><b>تاريخ الإحالة:</b> {dateLabel(item.referredAt)}</p><p><b>الموعد المطلوب:</b> {dateLabel(item.dueAt)}</p><p><b>الفرع:</b> {item.operation.branch}</p></div>
           <div className="rounded-md bg-muted/40 p-3"><b>المطلوب في الإحالة:</b><p className="mt-1 whitespace-pre-wrap">{item.reason}</p></div>
@@ -65,7 +65,7 @@ export default function ReferralInboxPage() {
             <label className="block text-sm font-semibold">ملاحظات إضافية</label><textarea rows={2} className="w-full rounded-md border bg-background p-2" value={draft[item.id]?.notes ?? ""} onChange={e => setDraft(p => ({ ...p, [item.id]: { summary: p[item.id]?.summary || "", decision: p[item.id]?.decision || "", notes: e.target.value } }))} />
             <label className="block text-sm font-semibold">مرفق الرد (PDF أو صورة، حتى 8 ميجابايت)</label><input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" disabled={busy} onChange={e => { void upload(item, e.target.files?.[0]); e.currentTarget.value = "" }} />
             <Button disabled={busy} onClick={() => void submit(item)}>{busy ? "جارٍ الإرسال..." : "إرسال الرد إلى مسؤول الشكاوى"}</Button>
-          </div> : <div className="rounded-md border border-emerald-200 p-3"><b>الرد المرسل:</b><p className="mt-1 whitespace-pre-wrap">{item.responseSummary}</p>{item.decision && <p className="mt-2"><b>الإجراء:</b> {item.decision}</p>}<p className="mt-2 text-xs text-muted-foreground">تاريخ الإرسال: {dateLabel(item.respondedAt)}</p></div>}
+          </div> : <div className="rounded-md border border-amber-200 p-3"><b>الرد المرسل وينتظر مراجعة مسؤول الشكاوى:</b><p className="mt-1 whitespace-pre-wrap">{item.responseSummary}</p>{item.decision && <p className="mt-2"><b>الإجراء:</b> {item.decision}</p>}<p className="mt-2 text-xs text-muted-foreground">تاريخ الإرسال: {dateLabel(item.respondedAt)}</p></div>}
         </CardContent>
       </Card>)}
   </div>
