@@ -22,6 +22,8 @@ type Referral = {
   status: string
   referredTo: string
   reason: string
+  recipientUserId: string | null
+  recipient: { id: string; name: string; username: string; role: string } | null
   responseSummary: string | null
   decision: string | null
   responseNotes: string | null
@@ -50,6 +52,8 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
   const [reason, setReason] = useState("")
   const [dueAt, setDueAt] = useState("")
   const [initialRespondents, setInitialRespondents] = useState("")
+  const [recipientUserId, setRecipientUserId] = useState("")
+  const [recipients, setRecipients] = useState<{ id: string; name: string; username: string; role: string }[]>([])
   const [expanded, setExpanded] = useState<string | null>(null)
   const [responseSummary, setResponseSummary] = useState<Record<string, string>>({})
   const [decision, setDecision] = useState<Record<string, string>>({})
@@ -64,6 +68,13 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
     if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "تعذر تحميل الإحالات.")
     setReferrals(body.referrals as Referral[])
   }, [operationId])
+
+  useEffect(() => {
+    fetch("/api/referrals/recipients", { cache: "no-store" }).then(async response => {
+      const body = await response.json()
+      if (response.ok) setRecipients(body.users || [])
+    }).catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -81,8 +92,8 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
   }, [load])
 
   async function createReferral() {
-    if (!referredTo.trim() || !reason.trim()) {
-      toast.error("يرجى تحديد الجهة المحال إليها وسبب الإحالة.")
+    if (!referredTo.trim() || !reason.trim() || !recipientUserId) {
+      toast.error("يرجى تحديد الجهة وسبب الإحالة واختيار حساب الموظف المحال إليه.")
       return
     }
     setSaving(true)
@@ -93,6 +104,7 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           referredTo: referredTo.trim(),
+          recipientUserId,
           reason: reason.trim(),
           dueAt: dueAt ? new Date(`${dueAt}T23:59:00`).toISOString() : null,
           respondents,
@@ -104,6 +116,7 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
       setReason("")
       setDueAt("")
       setInitialRespondents("")
+      setRecipientUserId("")
       await load()
       toast.success("تم حفظ الإحالة والمعنيين بالرد.")
     } catch (error) {
@@ -214,6 +227,10 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
             <input value={referredTo} onChange={(event) => setReferredTo(event.target.value)} maxLength={300} className="w-full rounded-md border bg-background px-3 py-2" placeholder="اسم الإدارة أو الجهة" />
           </label>
           <label className="space-y-1 text-sm">
+            <span className="font-medium">حساب الموظف المحال إليه *</span>
+            <select value={recipientUserId} onChange={(event) => setRecipientUserId(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2"><option value="">اختر حساب الموظف</option>{recipients.map(person => <option key={person.id} value={person.id}>{person.name} · {person.username} · {person.role}</option>)}</select>
+          </label>
+          <label className="space-y-1 text-sm">
             <span className="font-medium">الموعد المستهدف للرد</span>
             <input type="date" value={dueAt} onChange={(event) => setDueAt(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2" />
           </label>
@@ -239,7 +256,7 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
               {referrals.map((referral) => (
                 <div key={referral.id} className="rounded-lg border p-3">
                   <button type="button" onClick={() => setExpanded(expanded === referral.id ? null : referral.id)} className="flex w-full flex-wrap items-center justify-between gap-2 text-right">
-                    <span className="font-semibold">إحالة رقم {referral.referralNumber} · {referral.referredTo}</span>
+                    <span className="font-semibold">إحالة رقم {referral.referralNumber} · {referral.referredTo}{referral.recipient ? ` · مسندة إلى: ${referral.recipient.name}` : " · إحالة قديمة غير مرتبطة بحساب"}</span>
                     <span className={referral.status === "PENDING" && referral.dueAt && new Date(referral.dueAt).getTime() < Date.now() ? "text-xs font-semibold text-red-700" : "text-xs text-muted-foreground"}>
                       {referral.status === "PENDING" && referral.dueAt && new Date(referral.dueAt).getTime() < Date.now() ? "متأخرة عن موعد الرد" : (statusLabels[referral.status] ?? referral.status)}
                       {" · تاريخ الإحالة: "}{dateLabel(referral.referredAt)}{" · موعد الرد: "}{dateLabel(referral.dueAt)}
