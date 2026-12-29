@@ -193,6 +193,19 @@ export async function PATCH(
   const data: Prisma.ComplaintOperationUpdateInput = {}
   let closingAttachmentData: { stage: string; fileName: string; mimeType: string; fileSize: number; fileContent: Uint8Array<ArrayBuffer> } | null = null
   if (body.status === STATUS.CLOSED) {
+    const pendingReferrals = await prisma.complaintReferral.count({
+      where: {
+        operationId: existing.id,
+        status: "PENDING",
+        ...(isSystemAdministrator(user) ? {} : { branch: user.branch }),
+      },
+    })
+    if (pendingReferrals > 0) {
+      return NextResponse.json({
+        error: "لا يمكن إغلاق العملية لوجود إحالة معلّقة بانتظار الرد. سجّل رد الجهة المحال إليها واعتمد حالة الإحالة (تم الرد) أولاً.",
+        pendingReferrals,
+      }, { status: 409 })
+    }
     if (!closingFile && existing.attachments.length === 0) {
       return NextResponse.json({ error: "لا يمكن إغلاق العملية دون إرفاق مستند الإغلاق." }, { status: 422 })
     }
