@@ -162,6 +162,12 @@ export async function POST(request: Request, { params }: RouteContext) {
         },
         include: { respondents: true },
       })
+      // A formal referral moves a newly received complaint into active processing.
+      // Do not downgrade complaints that have already been resolved, closed, or rejected.
+      const statusUpdate = await tx.complaintOperation.updateMany({
+        where: { id: operation.id, status: { in: ["NEW", "RECEIVED"] } },
+        data: { status: "IN_PROGRESS" },
+      })
       await tx.auditLog.create({
         data: {
           operationId: operation.id,
@@ -173,6 +179,8 @@ export async function POST(request: Request, { params }: RouteContext) {
             referredTo,
             respondentCount: respondents.length,
             branch: operation.branch,
+            operationStatusChanged: statusUpdate.count > 0,
+            operationStatus: statusUpdate.count > 0 ? "IN_PROGRESS" : "UNCHANGED",
           }),
         },
       })
