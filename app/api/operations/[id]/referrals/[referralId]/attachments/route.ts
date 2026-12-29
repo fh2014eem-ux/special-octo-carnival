@@ -30,11 +30,17 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   const referral = await prisma.complaintReferral.findFirst({
     where: { id: referralId, operationId: operation.id, ...(isSystemAdministrator(user) ? {} : { branch: user.branch }) },
-    select: { id: true, recipientUserId: true },
+    select: { id: true, recipientUserId: true, status: true },
   })
   if (!referral) return NextResponse.json({ error: "الإحالة غير موجودة أو خارج نطاق فرعك." }, { status: 404 })
   if (!canManageBranchComplaints(user) && referral.recipientUserId !== user.id) {
     return NextResponse.json({ error: "لا تملك صلاحية إرفاق مستند بهذه الإحالة." }, { status: 403 })
+  }
+  if (!canManageBranchComplaints(user) && referral.status !== "PENDING") {
+    return NextResponse.json({ error: "لا يمكن إضافة مرفق بعد إرسال الرد؛ تواصل مع مسؤول الشكاوى عند الحاجة." }, { status: 409 })
+  }
+  if (canManageBranchComplaints(user) && referral.status === "APPROVED") {
+    return NextResponse.json({ error: "لا يمكن تعديل مرفقات إحالة تم اعتمادها." }, { status: 409 })
   }
 
   let form: FormData
