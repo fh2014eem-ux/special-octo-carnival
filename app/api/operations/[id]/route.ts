@@ -196,13 +196,13 @@ export async function PATCH(
     const pendingReferrals = await prisma.complaintReferral.count({
       where: {
         operationId: existing.id,
-        status: "PENDING",
+        status: { in: ["PENDING", "RESPONDED"] },
         ...(isSystemAdministrator(user) ? {} : { branch: user.branch }),
       },
     })
     if (pendingReferrals > 0) {
       return NextResponse.json({
-        error: "لا يمكن إغلاق العملية لوجود إحالة معلّقة بانتظار الرد. سجّل رد الجهة المحال إليها واعتمد حالة الإحالة (تم الرد) أولاً.",
+        error: "لا يمكن إغلاق العملية قبل مراجعة واعتماد جميع الإحالات؛ توجد إحالة بانتظار الرد أو بانتظار اعتماد مسؤول الشكاوى.",
         pendingReferrals,
       }, { status: 409 })
     }
