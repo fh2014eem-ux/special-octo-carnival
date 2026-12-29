@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
@@ -30,7 +30,40 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-import { ShieldCheck, Menu, LogOut, ClipboardList, FilePlus2, Inbox as InboxIcon } from "lucide-react"
+import { ShieldCheck, Menu, LogOut, ClipboardList, FilePlus2, Inbox as InboxIcon, ChevronDown, ChevronUp } from "lucide-react"
+
+
+function SidebarScrollArea({ children, className }: { children: React.ReactNode; className?: string }) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [atBottom, setAtBottom] = useState(false)
+
+  function moveSidebar() {
+    const viewport = rootRef.current?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')
+    if (!viewport) return
+    const nextAtBottom = !atBottom
+    viewport.scrollTo({ top: nextAtBottom ? viewport.scrollHeight : 0, behavior: "smooth" })
+    setAtBottom(nextAtBottom)
+  }
+
+  return (
+    <div className="relative min-h-0 flex-1">
+      <ScrollArea ref={rootRef} className={cn("h-full", className)}>
+        {children}
+      </ScrollArea>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        onClick={moveSidebar}
+        aria-label={atBottom ? "العودة إلى أعلى القائمة" : "الانتقال إلى أسفل القائمة"}
+        title={atBottom ? "العودة إلى أعلى القائمة" : "الانتقال إلى أسفل القائمة"}
+        className="absolute left-1 top-1/2 z-40 size-8 -translate-y-1/2 rounded-full border-sidebar-border bg-sidebar/95 text-sidebar-foreground shadow-md hover:bg-sidebar-accent"
+      >
+        {atBottom ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+      </Button>
+    </div>
+  )
+}
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
@@ -93,11 +126,10 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
         </Link>
         <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
           <Link href="/intake/operations" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/operations")}>استقبال العمليات</Link>
-          <Link href="/intake/field-administration" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/field-administration")}>استقبال الإدارة الميدانية</Link>
-          <Link href="/intake/awareness-reports" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/awareness-reports")}>استقبال تقارير التوعية</Link>
+          <Link href="/intake/field-administration" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/field-administration" || pathname === "/intake/awareness-reports")}>استقبال التوعية الميدانية</Link>
           <Link href="/intake/box-opening-minutes" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/box-opening-minutes")}>استقبال محاضر فتح الصناديق</Link>
-          <Link href="/intake/monitoring" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/monitoring")}>استقبال المتابعة والتقييم</Link>
           <Link href="/intake/inventory" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/inventory")}>استقبال إدارة المخزون</Link>
+          <Link href="/intake/monitoring" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/monitoring")}>استقبال المتابعة والتقييم</Link>
         </div>
       </section>
 
@@ -218,9 +250,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen bg-background">
       <aside className="fixed inset-y-0 right-0 z-30 hidden w-72 flex-col border-l border-sidebar-border bg-sidebar lg:flex">
         <SidebarHeader />
-        <ScrollArea className="flex-1 py-4">
+        <SidebarScrollArea className="py-4">
           <NavLinks />
-        </ScrollArea>
+        </SidebarScrollArea>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col lg:mr-72">
@@ -242,9 +274,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <SheetContent side="right" className="w-72 p-0">
                 <SheetTitle className="sr-only">القائمة الرئيسية</SheetTitle>
                 <SidebarHeader />
-                <ScrollArea className="h-[calc(100vh-4.5rem)] py-4">
+                <SidebarScrollArea className="h-[calc(100vh-4.5rem)] py-4">
                   <NavLinks onNavigate={() => setMobileOpen(false)} />
-                </ScrollArea>
+                </SidebarScrollArea>
               </SheetContent>
             </Sheet>
 
