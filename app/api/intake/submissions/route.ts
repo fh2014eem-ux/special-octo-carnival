@@ -130,10 +130,13 @@ export async function GET(request: Request) {
 
   const params = new URL(request.url).searchParams
   const module = params.get("module") || undefined
+  const requestedModules = (params.get("modules") || "").split(",").map(value => value.trim()).filter(Boolean)
   const status = params.get("status") || "RECEIVED"
-  if (module && !MODULES.has(module)) return NextResponse.json({ error: "المحور غير صحيح." }, { status: 422 })
+  if ((module && !MODULES.has(module)) || requestedModules.some(value => !MODULES.has(value)) || (module && requestedModules.length > 0)) {
+    return NextResponse.json({ error: "المحور غير صحيح." }, { status: 422 })
+  }
   const where = {
-    ...(module ? { module } : {}),
+    ...(module ? { module } : requestedModules.length > 0 ? { module: { in: requestedModules } } : {}),
     ...(status === "ALL" ? {} : { status }),
     ...(isSystemAdministrator(user) || user.role === GENERAL_ADMIN_ROLE ? {} : { branch: { in: branchNames(user.branch || "") } }),
   }
