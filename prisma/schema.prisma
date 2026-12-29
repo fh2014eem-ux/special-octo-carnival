@@ -31,6 +31,7 @@ model User {
   sessions             Session[]
   assignedOperations   ComplaintOperation[] @relation("AssignedOperations")
   createdOperations    ComplaintOperation[] @relation("CreatedOperations")
+  assignedReferrals    ComplaintReferral[] @relation("ReferralRecipient")
 
   @@map("user")
 }
@@ -174,6 +175,7 @@ model ComplaintReferral {
   referredByName   String
   branch           String
   referredTo       String
+  recipientUserId  String?
   reason           String
   dueAt            DateTime? @db.Timestamp(3)
   status           String   @default("PENDING")
@@ -185,12 +187,14 @@ model ComplaintReferral {
   updatedAt        DateTime @updatedAt @db.Timestamp(3)
 
   operation   ComplaintOperation             @relation(fields: [operationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  recipient   User?                           @relation("ReferralRecipient", fields: [recipientUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   respondents ComplaintReferralRespondent[]
   attachments ComplaintOperationAttachment[]
 
   @@unique([operationId, referralNumber])
   @@index([operationId, referredAt])
   @@index([branch, status, dueAt])
+  @@index([recipientUserId, status, dueAt])
 }
 
 model ComplaintReferralRespondent {
