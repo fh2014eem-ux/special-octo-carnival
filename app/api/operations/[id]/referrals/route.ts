@@ -84,14 +84,19 @@ export async function GET(_request: Request, { params }: RouteContext) {
 export async function POST(request: Request, { params }: RouteContext) {
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
-  if (!canManageBranchComplaints(user)) {
-    return NextResponse.json({ error: "لا تملك صلاحية إنشاء إحالة." }, { status: 403 })
-  }
-
   const { id } = await params
-  const operation = await findOperation(id, user)
+  const operation = await prisma.complaintOperation.findFirst({
+    where: {
+      OR: [{ id }, { operationNumber: id }],
+      ...(isSystemAdministrator(user) ? {} : { branch: user.branch || "__NO_BRANCH__" }),
+    },
+    select: { id: true, operationNumber: true, branch: true, projectNumber: true, projectName: true, createdById: true },
+  })
   if (!operation) {
     return NextResponse.json({ error: "العملية غير موجودة أو خارج نطاق فرعك." }, { status: 404 })
+  }
+  if (!canManageBranchComplaints(user) && operation.createdById !== user.id) {
+    return NextResponse.json({ error: "لا تملك صلاحية إحالة هذه العملية." }, { status: 403 })
   }
 
   let body: Record<string, unknown>
