@@ -17,9 +17,6 @@ const ALLOWED_MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"
 export async function POST(request: Request, { params }: RouteContext) {
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
-  if (!canManageBranchComplaints(user)) {
-    return NextResponse.json({ error: "لا تملك صلاحية إرفاق مستند بالإحالة." }, { status: 403 })
-  }
   if (!isSystemAdministrator(user) && !user.branch) {
     return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
   }
@@ -33,9 +30,12 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   const referral = await prisma.complaintReferral.findFirst({
     where: { id: referralId, operationId: operation.id, ...(isSystemAdministrator(user) ? {} : { branch: user.branch }) },
-    select: { id: true },
+    select: { id: true, recipientUserId: true },
   })
   if (!referral) return NextResponse.json({ error: "الإحالة غير موجودة أو خارج نطاق فرعك." }, { status: 404 })
+  if (!canManageBranchComplaints(user) && referral.recipientUserId !== user.id) {
+    return NextResponse.json({ error: "لا تملك صلاحية إرفاق مستند بهذه الإحالة." }, { status: 403 })
+  }
 
   let form: FormData
   try {
