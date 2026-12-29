@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { Send } from "lucide-react"
 
 const MASTER_CHANNELS = [
   "مواقع التواصل الاجتماعي", "صندوق الشكاوى", "رابط الشكاوى", "مركز الاتصال",
@@ -22,6 +23,7 @@ type ParentOperation = { id: string; operationNumber: string; applicantName: str
 export default function NewOperationPage() {
   const router = useRouter()
   const [isSaving, setIsSaving] = useState(false)
+  const [isCreatingReferral, setIsCreatingReferral] = useState(false)
   const [step, setStep] = useState(1)
   const [operationId, setOperationId] = useState<string | null>(null)
   const [operationNumber, setOperationNumber] = useState<string | null>(null)
@@ -405,6 +407,38 @@ export default function NewOperationPage() {
     }
   }
 
+  const createFormalReferral = async () => {
+    if (!operationId) {
+      toast.error("احفظ المرحلة الأولى أولاً قبل إنشاء الإحالة.")
+      return
+    }
+    if (!referredTo.trim() || !internalReply.trim()) {
+      toast.error("أدخل الجهة المحال إليها ونص الرد أو المطلوب قبل تنفيذ الإحالة.")
+      return
+    }
+    if (isCreatingReferral) return
+    setIsCreatingReferral(true)
+    try {
+      const response = await fetch(`/api/operations/${encodeURIComponent(operationId)}/referrals`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          referredTo: referredTo.trim(),
+          reason: internalReply.trim(),
+          respondents: referredTo.trim() ? [{ name: referredTo.trim(), projectNumber: searchNo || undefined, projectName: searchName || undefined }] : [],
+        }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result?.error || "تعذر تنفيذ الإحالة.")
+      toast.success(`تم تنفيذ الإحالة رقم ${result.referral?.referralNumber ?? ""} وحفظها في سجل الإحالات.`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر تنفيذ الإحالة.")
+    } finally {
+      setIsCreatingReferral(false)
+    }
+  }
+
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6 dir-rtl text-right font-sans">
       <div className="bg-white p-4 rounded-xl shadow-sm border flex justify-between items-center border-l-4 border-l-blue-900">
@@ -700,11 +734,17 @@ export default function NewOperationPage() {
               </div>
             )}
 
-            <div className="flex justify-between pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
               <Button variant="outline" onClick={() => setStep(1)}>السابق</Button>
-              <Button onClick={() => void saveStage("CLASSIFICATION")} disabled={isSaving} className="bg-blue-900 text-white font-bold">
-                {isSaving ? "جارٍ حفظ المرحلة..." : "حفظ المرحلة الثانية والمتابعة"}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => void createFormalReferral()} disabled={isSaving || isCreatingReferral || !operationId || !referredTo.trim() || !internalReply.trim()} className="gap-2 border-blue-300 text-blue-900">
+                  <Send className="size-4" />
+                  {isCreatingReferral ? "جارٍ تنفيذ الإحالة..." : "تنفيذ الإحالة"}
+                </Button>
+                <Button onClick={() => void saveStage("CLASSIFICATION")} disabled={isSaving || isCreatingReferral} className="bg-blue-900 text-white font-bold">
+                  {isSaving ? "جارٍ حفظ المرحلة..." : "حفظ المرحلة الثانية والمتابعة"}
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
