@@ -50,6 +50,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
     },
     orderBy: [{ referralNumber: "desc" }],
     include: {
+      recipient: { select: { id: true, name: true, username: true, role: true } },
       respondents: { orderBy: [{ assignedAt: "asc" }] },
       attachments: {
         select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true },
@@ -108,11 +109,18 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   const referredTo = cleanText(body.referredTo, 300)
   const reason = cleanText(body.reason, 4000)
+  const recipientUserId = cleanText(body.recipientUserId, 128)
   const dueAt = parseDate(body.dueAt)
   const referredAt = body.referredAt === undefined ? new Date() : parseDate(body.referredAt)
-  if (!referredTo || !reason || dueAt === undefined || referredAt === undefined) {
-    return NextResponse.json({ error: "يرجى إدخال الجهة المحال إليها وسبب الإحالة وتواريخ صحيحة." }, { status: 422 })
+  if (!referredTo || !reason || !recipientUserId || dueAt === undefined || referredAt === undefined) {
+    return NextResponse.json({ error: "يرجى تحديد الجهة والمستخدم المحال إليه وسبب الإحالة وتواريخ صحيحة." }, { status: 422 })
   }
+
+  const recipient = await prisma.user.findFirst({
+    where: { id: recipientUserId, active: true, branch: operation.branch },
+    select: { id: true },
+  })
+  if (!recipient) return NextResponse.json({ error: "المستخدم المحال إليه غير نشط أو لا ينتمي إلى فرع العملية." }, { status: 422 })
 
   const rawRespondents = body.respondents === undefined ? [] : body.respondents
   if (!Array.isArray(rawRespondents) || rawRespondents.length > 30) {
@@ -151,6 +159,7 @@ export async function POST(request: Request, { params }: RouteContext) {
           referredByName: user.name,
           branch: operation.branch,
           referredTo,
+          recipientUserId: recipient.id,
           reason,
           dueAt,
           respondents: {
@@ -160,7 +169,7 @@ export async function POST(request: Request, { params }: RouteContext) {
             })),
           },
         },
-        include: { respondents: true },
+        include: { respondents: true, recipient: { select: { id: true, name: true, username: true, role: true } } },
       })
       // A formal referral moves a newly received complaint into active processing.
       // Do not downgrade complaints that have already been resolved, closed, or rejected.
@@ -196,6 +205,7 @@ export async function POST(request: Request, { params }: RouteContext) {
         dueAt: referral.dueAt?.toISOString() ?? null,
         status: referral.status,
         referredTo: referral.referredTo,
+        recipient: referral.recipient,
         reason: referral.reason,
         respondents: referral.respondents,
       },
