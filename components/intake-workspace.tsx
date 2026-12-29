@@ -159,7 +159,7 @@ export function IntakeWorkspace({ defaultModule = "ALL" }: { defaultModule?: str
         <label className="space-y-1 text-sm"><span className="font-semibold">المحور</span>
           <select className="w-full rounded-lg border bg-background p-2" value={module} onChange={event => setModule(event.target.value)}>
             <option value="ALL">جميع المحاور</option>
-            {Object.entries(moduleLabels).filter(([key]) => key !== "FIELD_AWARENESS").map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            {Object.entries(moduleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
         <label className="space-y-1 text-sm"><span className="font-semibold">حالة الاستقبال</span>
