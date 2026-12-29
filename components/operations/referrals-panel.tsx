@@ -34,7 +34,8 @@ type Referral = {
 
 const statusLabels: Record<string, string> = {
   PENDING: "بانتظار الرد",
-  RESPONDED: "تم الرد",
+  RESPONDED: "رد الموظف - بانتظار الاعتماد",
+  APPROVED: "معتمد من مسؤول الشكاوى",
   CANCELLED: "ملغاة",
 }
 
@@ -138,7 +139,7 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          status: "RESPONDED",
+          status: "APPROVED",
           responseSummary: summary,
           decision: (decision[referral.id] ?? referral.decision ?? "").trim(),
         }),
@@ -146,7 +147,7 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
       const body = await response.json()
       if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "تعذر حفظ الرد.")
       await load()
-      toast.success("تم تسجيل الرد على الإحالة.")
+      toast.success("تم اعتماد رد الإحالة وتسجيل الاعتماد في سجل التدقيق.")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر حفظ الرد.")
     } finally {
@@ -284,7 +285,7 @@ export function ReferralsPanel({ operationId }: { operationId: string }) {
                         <input value={decision[referral.id] ?? referral.decision ?? ""} onChange={(event) => setDecision((previous) => ({ ...previous, [referral.id]: event.target.value }))} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="القرار أو الإجراء الناتج (اختياري)" />
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs text-muted-foreground">تاريخ الرد: {dateLabel(referral.respondedAt)}</span>
-                          <Button size="sm" onClick={() => updateResponse(referral)} disabled={saving || referral.status === "CANCELLED"}>حفظ الرد واعتماده</Button>
+                          {referral.status === "RESPONDED" ? <Button size="sm" onClick={() => updateResponse(referral)} disabled={saving}>اعتماد رد الموظف</Button> : referral.status === "PENDING" ? <span className="text-xs text-muted-foreground">بانتظار رد الموظف؛ لا يمكن الاعتماد قبل وصول الرد.</span> : referral.status === "APPROVED" ? <span className="text-xs font-semibold text-emerald-700">تم اعتماد الرد</span> : null}
                         </div>
                       </div>
                       <div className="space-y-2">
