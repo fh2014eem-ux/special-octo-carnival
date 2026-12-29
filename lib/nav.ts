@@ -25,6 +25,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "لوحة التحكم", icon: LayoutDashboard },
+  { href: "/intake", label: "الاستقبال المركزي", icon: Inbox },
   { href: "/operations/new", label: "إدخال عملية", icon: FilePlus2 },
   { href: "/operations", label: "سجل العمليات", icon: ClipboardList },
   { href: "/referrals/inbox", label: "صندوق الإحالات الواردة", icon: Send },
