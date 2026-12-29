@@ -12,6 +12,7 @@ import {
   Users,
   Settings,
   BellRing,
+  Send,
 } from "lucide-react"
 
 export interface NavItem {
@@ -26,6 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "لوحة التحكم", icon: LayoutDashboard },
   { href: "/operations/new", label: "إدخال عملية", icon: FilePlus2 },
   { href: "/operations", label: "سجل العمليات", icon: ClipboardList },
+  { href: "/referrals/inbox", label: "صندوق الإحالات الواردة", icon: Send },
   { href: "/reports", label: "الإحصائيات والتقارير", icon: BarChart3 },
   { href: "/field-activities", label: "الإدارة الميدانية والتوعية الميدانية", icon: MapPin },
   { href: "/complaint-boxes", label: "صناديق الشكاوى ومحاضر الفتح", icon: Inbox },
