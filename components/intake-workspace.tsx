@@ -24,7 +24,8 @@ type IntakeItem = {
 const moduleLabels: Record<string, string> = {
   OPERATIONS: "العمليات",
   FIELD_ADMINISTRATION: "الإدارة الميدانية",
-  AWARENESS_REPORT: "تقارير التوعية",
+  AWARENESS_REPORT: "التوعية الميدانية - تقارير التوعية",
+  FIELD_AWARENESS: "التوعية الميدانية",
   BOX_OPENING_MINUTES: "محاضر فتح الصناديق",
   MONITORING: "المتابعة والتقييم",
   INVENTORY: "إدارة المخزون",
@@ -60,7 +61,12 @@ export function IntakeWorkspace({ defaultModule = "ALL" }: { defaultModule?: str
     setLoading(true)
     setError("")
     try {
-      const query = new URLSearchParams({ status, ...(module !== "ALL" ? { module } : {}) })
+      const query = new URLSearchParams({
+        status,
+        ...(module === "FIELD_AWARENESS"
+          ? { modules: "FIELD_ADMINISTRATION,AWARENESS_REPORT" }
+          : module !== "ALL" ? { module } : {}),
+      })
       const response = await fetch("/api/intake/submissions?" + query.toString(), { credentials: "same-origin", cache: "no-store" })
       const body = await response.json()
       if (!response.ok) throw new Error(body.error || "تعذر تحميل المدخلات.")
@@ -153,7 +159,7 @@ export function IntakeWorkspace({ defaultModule = "ALL" }: { defaultModule?: str
         <label className="space-y-1 text-sm"><span className="font-semibold">المحور</span>
           <select className="w-full rounded-lg border bg-background p-2" value={module} onChange={event => setModule(event.target.value)}>
             <option value="ALL">جميع المحاور</option>
-            {Object.entries(moduleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            {Object.entries(moduleLabels).filter(([key]) => key !== "FIELD_AWARENESS").map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
         <label className="space-y-1 text-sm"><span className="font-semibold">حالة الاستقبال</span>
