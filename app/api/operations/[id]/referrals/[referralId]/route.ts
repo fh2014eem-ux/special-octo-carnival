@@ -44,7 +44,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
   const existing = await prisma.complaintReferral.findFirst({
     where: { id: referralId, operationId: operation.id, ...(isSystemAdministrator(user) ? {} : { branch: user.branch }) },
-    select: { id: true, status: true, responseSummary: true, respondedAt: true, branch: true },
+    select: { id: true, status: true, responseSummary: true, respondedAt: true, branch: true, recipientUserId: true },
   })
   if (!existing) {
     return NextResponse.json({ error: "الإحالة غير موجودة أو خارج نطاق فرعك." }, { status: 404 })
@@ -57,7 +57,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "صيغة الطلب غير صحيحة." }, { status: 400 })
   }
 
-  const allowedStatuses = ["PENDING", "RESPONDED", "CANCELLED"] as const
+  const allowedStatuses = ["APPROVED", "CANCELLED"] as const
   if (body.status !== undefined && (typeof body.status !== "string" || !allowedStatuses.includes(body.status as typeof allowedStatuses[number]))) {
     return NextResponse.json({ error: "حالة الإحالة غير صحيحة." }, { status: 422 })
   }
@@ -86,16 +86,15 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     data.respondedAt = respondedAt
   }
 
-  if (data.status === "RESPONDED") {
-    const summary = body.responseSummary !== undefined
-      ? cleanText(body.responseSummary)
-      : existing.responseSummary
-    if (!summary?.trim()) {
-      return NextResponse.json({ error: "لا يمكن اعتماد الرد دون إدخال ملخص الرد." }, { status: 422 })
+  if (data.status === "APPROVED") {
+    if (existing.status !== "RESPONDED") {
+      return NextResponse.json({ error: "لا يمكن اعتماد الإحالة قبل إرسال الموظف رده." }, { status: 409 })
     }
-    if (data.respondedAt === undefined) data.respondedAt = existing.respondedAt ?? new Date()
-  } else if (data.status === "PENDING") {
-    data.respondedAt = null
+    if (!existing.responseSummary?.trim()) {
+      return NextResponse.json({ error: "لا يمكن اعتماد الإحالة دون وجود رد مسجل من الموظف." }, { status: 422 })
+    }
+  } else if (data.status === "CANCELLED" && existing.status === "APPROVED") {
+    return NextResponse.json({ error: "لا يمكن إلغاء إحالة سبق اعتماد ردها." }, { status: 409 })
   }
 
   if (Object.keys(data).length === 0) {
@@ -107,12 +106,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     await tx.auditLog.create({
       data: {
         operationId: operation.id,
-        action: "REFERRAL_UPDATED",
+        action: data.status === "APPROVED" ? "REFERRAL_RESPONSE_APPROVED" : "REFERRAL_UPDATED",
         performedBy: user.name,
         details: JSON.stringify({
           referralId: row.id,
           fields: Object.keys(data),
           branch: existing.branch,
+          reviewerUserId: user.id,
+          reviewerName: user.name,
           before: { status: existing.status, respondedAt: existing.respondedAt?.toISOString() ?? null },
           after: { status: row.status, respondedAt: row.respondedAt?.toISOString() ?? null },
         }),
