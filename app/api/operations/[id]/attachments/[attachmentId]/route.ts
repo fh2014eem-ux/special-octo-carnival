@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
+import { canManageBranchComplaints, getAuthenticatedUser, isSystemAdministrator } from "@/lib/server/auth-guard"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -29,11 +29,15 @@ export async function GET(
       mimeType: true,
       fileSize: true,
       fileContent: true,
+      referral: { select: { recipientUserId: true } },
     },
   })
 
   if (!attachment) {
     return NextResponse.json({ error: "المرفق غير موجود أو لا تملك صلاحية الوصول إليه." }, { status: 404 })
+  }
+  if (attachment.referral && !canManageBranchComplaints(user) && attachment.referral.recipientUserId !== user.id) {
+    return NextResponse.json({ error: "لا تملك صلاحية الوصول إلى مرفق هذه الإحالة." }, { status: 403 })
   }
 
   const safeName = attachment.fileName.replace(/[\\r\\n"]/g, "_")
