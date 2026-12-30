@@ -614,7 +614,7 @@ export default function NewOperationPage() {
               </div>
               <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl flex items-center justify-between">
                 <span className="font-bold text-amber-900 text-[11px]">📎 إدراج مرفق الاستقبال (إلزامي للشكاوى والبلاغات)</span>
-                <CompactFilePicker label="إرفاق مستند الاستقبال" onFiles={files => setAttachment1(files[0] || null)} />
+                <CompactFilePicker label="إرفاق مستند الاستقبال" selectedText={attachment1?.name} onFiles={files => setAttachment1(files[0] || null)} />
               </div>
             </div>
 
@@ -730,7 +730,7 @@ export default function NewOperationPage() {
                 </div>
                 <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between">
                   <span className="font-bold text-blue-900 text-[11px]">📎 إدراج مرفق الرد الداخلي / المعالجة</span>
-                  <CompactFilePicker label="إرفاق مستند الرد الداخلي" onFiles={files => setAttachment2(files[0] || null)} />
+                  <CompactFilePicker label="إرفاق مستند الرد الداخلي" selectedText={attachment2?.name} onFiles={files => setAttachment2(files[0] || null)} />
                 </div>
               </div>
             )}
@@ -784,7 +784,7 @@ export default function NewOperationPage() {
 
             <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl flex items-center justify-between">
               <span className="font-bold text-amber-900 text-[11px]">📎 إدراج مرفق الإغلاق النهائي</span>
-              <CompactFilePicker label="إرفاق مستند الإغلاق النهائي" onFiles={files => setAttachment3(files[0] || null)} />
+              <CompactFilePicker label="إرفاق مستند الإغلاق النهائي" selectedText={attachment3?.name} onFiles={files => setAttachment3(files[0] || null)} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
