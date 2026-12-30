@@ -6,6 +6,7 @@ on:
       - chm-ui-implementation-pass1-2026-12-17
       - chm-operations-staged-workflow-2026-12-27
       - chm-sfd-intake-remediation-2026-12-31
+      - chm-sfd-navigation-ui-2026-12-31
     paths:
       - "prisma/**"
       - "app/**"
