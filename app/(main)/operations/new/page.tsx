@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Send } from "lucide-react"
+import { CompactFilePicker } from "@/components/ui/compact-file-picker"
 
 const MASTER_CHANNELS = [
   "مواقع التواصل الاجتماعي", "صندوق الشكاوى", "رابط الشكاوى", "مركز الاتصال",
@@ -613,7 +614,7 @@ export default function NewOperationPage() {
               </div>
               <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl flex items-center justify-between">
                 <span className="font-bold text-amber-900 text-[11px]">📎 إدراج مرفق الاستقبال (إلزامي للشكاوى والبلاغات)</span>
-                <input type="file" onChange={(e) => setAttachment1(e.target.files?.[0] || null)} className="text-[10px] w-48" />
+                <CompactFilePicker label="إرفاق مستند الاستقبال" onFiles={files => setAttachment1(files[0] || null)} />
               </div>
             </div>
 
@@ -729,7 +730,7 @@ export default function NewOperationPage() {
                 </div>
                 <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between">
                   <span className="font-bold text-blue-900 text-[11px]">📎 إدراج مرفق الرد الداخلي / المعالجة</span>
-                  <input type="file" onChange={(e) => setAttachment2(e.target.files?.[0] || null)} className="text-[10px] w-48" />
+                  <CompactFilePicker label="إرفاق مستند الرد الداخلي" onFiles={files => setAttachment2(files[0] || null)} />
                 </div>
               </div>
             )}
@@ -783,7 +784,7 @@ export default function NewOperationPage() {
 
             <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl flex items-center justify-between">
               <span className="font-bold text-amber-900 text-[11px]">📎 إدراج مرفق الإغلاق النهائي</span>
-              <input type="file" onChange={(e) => setAttachment3(e.target.files?.[0] || null)} className="text-[10px] w-48" />
+              <CompactFilePicker label="إرفاق مستند الإغلاق النهائي" onFiles={files => setAttachment3(files[0] || null)} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
