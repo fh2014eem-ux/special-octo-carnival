@@ -31,6 +31,14 @@ function projectDataText(data: unknown, keys: string[]) {
   return ""
 }
 
+function projectDetails(data: unknown): Record<string, string> {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return {}
+  return Object.fromEntries(Object.entries(data as Record<string, unknown>).map(([key, value]) => [
+    key,
+    typeof value === "string" ? value : value == null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value),
+  ]))
+}
+
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
@@ -140,9 +148,9 @@ export async function GET(request: Request) {
           sector: projectDataText(data, ["sector", "sectorMain", "القطاع", "القطاع الرئيسي"]),
           unit: projectDataText(data, ["unit", "الوحدة", "الوحده"]),
           funder: projectDataText(data, ["funder", "الممول"]),
-          details: data.sourceColumns && typeof data.sourceColumns === "object" && !Array.isArray(data.sourceColumns)
+          details: projectDetails(data.sourceColumns && typeof data.sourceColumns === "object" && !Array.isArray(data.sourceColumns)
             ? data.sourceColumns
-            : data,
+            : data),
         }
       })
       return NextResponse.json({ items })
