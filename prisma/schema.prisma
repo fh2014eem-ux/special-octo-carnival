@@ -368,9 +368,15 @@ model FieldMonitoringVisit {
   id             String    @id @default(uuid())
   projectNumber  String
   projectName    String
+  projectNumbers String[]  @default([])
+  projectNames   String[]  @default([])
   visitStartDate DateTime  @db.Timestamp(3)
   visitEndDate   DateTime  @db.Timestamp(3)
   location       String?
+  governorate    String?
+  directorate    String?
+  subDistrict    String?
+  village        String?
   team           String
   goal           String
   result         String
@@ -384,6 +390,29 @@ model FieldMonitoringVisit {
 
   @@index([branch, createdAt])
   @@index([projectNumber])
+}
+
+model CorrectiveAction {
+  id              String   @id @default(uuid())
+  department      String
+  actionType      String
+  actionDate      DateTime @db.Timestamp(3)
+  executor        String
+  description     String
+  analysis        String?
+  recommendation  String?
+  proposal        String?
+  projectNumber   String?
+  projectName     String?
+  branch          String
+  status          String   @default("OPEN")
+  createdById     String
+  createdByName   String
+  createdAt       DateTime @default(now()) @db.Timestamp(3)
+  updatedAt       DateTime @updatedAt @db.Timestamp(3)
+
+  @@index([branch, department, actionDate])
+  @@index([status, actionDate])
 }
 
 model FieldMonitoringAttachment {
