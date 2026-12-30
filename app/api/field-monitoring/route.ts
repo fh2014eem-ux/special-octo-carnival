@@ -31,8 +31,9 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
       take: 500,
       select: {
-        id: true, projectNumber: true, projectName: true, visitStartDate: true,
-        visitEndDate: true, location: true, team: true, goal: true, result: true, createdAt: true,
+        id: true, projectNumber: true, projectName: true, projectNumbers: true, projectNames: true,
+        visitStartDate: true, visitEndDate: true, location: true, governorate: true,
+        directorate: true, subDistrict: true, village: true, team: true, goal: true, result: true, createdAt: true,
         attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } },
       },
     })
@@ -95,14 +96,16 @@ export async function POST(request: Request) {
     attachmentContents.set(file, fileContent)
   }
 
-  const projectNumber = value(payload.projectNumber, 100)
+  const rawProjectNumbers = Array.isArray(payload.projectNumbers) ? payload.projectNumbers : [payload.projectNumber]
+  const projectNumbers = Array.from(new Set(rawProjectNumbers.map(item => value(item, 100)).filter(Boolean)))
+  const projectNumber = projectNumbers[0] || value(payload.projectNumber, 100)
   const result = value(payload.result, 10000)
   const team = value(payload.team, 500)
   const startValue = value(payload.visitStartDate ?? payload.visitDate, 30)
   const endValue = value(payload.visitEndDate ?? payload.visitDate, 30)
   const goal = value(payload.goal, 2000)
-  if (!projectNumber || result.length < 5 || !team || !startValue || !endValue || !goal) {
-    return NextResponse.json({ error: "رقم المشروع وفترة الزيارة وهدفها واسم الفريق والنتائج حقول مطلوبة." }, { status: 422 })
+  if (!projectNumber || projectNumbers.length < 1 || projectNumbers.length > 25 || result.length < 5 || !team || !startValue || !endValue || !goal) {
+    return NextResponse.json({ error: "اختر مشروعاً واحداً على الأقل (وبحد أقصى 25 مشروعاً)، وأدخل فترة الزيارة وهدفها واسم الفريق والنتائج." }, { status: 422 })
   }
   const visitStartDate = new Date(startValue)
   const visitEndDate = new Date(endValue)
@@ -113,24 +116,58 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "تاريخ نهاية الزيارة يجب ألا يسبق تاريخ بدايتها." }, { status: 422 })
   }
 
-  const project = await prisma.chmReferenceProject.findUnique({
-    where: { projectNumber },
+  const projects = await prisma.chmReferenceProject.findMany({
+    where: { projectNumber: { in: projectNumbers }, active: true },
     select: { projectNumber: true, projectName: true, branch: true, active: true },
   })
-  if (!project || !project.active) return NextResponse.json({ error: "المشروع غير موجود أو غير نشط في السجل المركزي." }, { status: 422 })
-  if (!isSystemAdministrator(user) && project.branch && !branchNames(branch).includes(project.branch)) {
-    return NextResponse.json({ error: "المشروع لا يتبع نطاق فرعك." }, { status: 403 })
+  if (projects.length !== projectNumbers.length) {
+    return NextResponse.json({ error: "يوجد مشروع واحد أو أكثر غير موجود أو غير نشط في السجل المركزي." }, { status: 422 })
   }
+  if (!isSystemAdministrator(user) && projects.some(project => project.branch && !branchNames(branch).includes(project.branch))) {
+    return NextResponse.json({ error: "يوجد مشروع لا يتبع نطاق فرعك." }, { status: 403 })
+  }
+
+  const governorate = value(payload.governorate, 120)
+  const directorate = value(payload.directorate, 120)
+  const subDistrict = value(payload.subDistrict, 120)
+  const village = value(payload.village, 160)
+  if ((directorate && !governorate) || (subDistrict && !directorate) || (village && !subDistrict)) {
+    return NextResponse.json({ error: "يجب اختيار الموقع بالتسلسل: المحافظة ثم المديرية ثم العزلة ثم القرية/الحي." }, { status: 422 })
+  }
+  if (governorate) {
+    const configuredBranch = BRANCHES[branch as keyof typeof BRANCHES] || Object.values(BRANCHES).find(item => item.name === branch)
+    if (!isSystemAdministrator(user) && !configuredBranch?.provinces.includes(governorate)) {
+      return NextResponse.json({ error: "المحافظة لا تتبع نطاق فرعك." }, { status: 403 })
+    }
+    const locationExists = await prisma.chmReferenceLocation.findFirst({
+      where: {
+        active: true, governorate,
+        ...(directorate ? { directorate } : {}),
+        ...(subDistrict ? { subDistrict } : {}),
+        ...(village ? { village } : {}),
+      },
+      select: { locationKey: true },
+    })
+    if (!locationExists) return NextResponse.json({ error: "الموقع المحدد غير موجود في قاعدة البيانات المرجعية." }, { status: 422 })
+  }
+  const location = [governorate, directorate, subDistrict, village].filter(Boolean).join(" / ") || value(payload.location, 500) || null
+  const projectNames = projects.map(project => project.projectName)
 
   try {
     const record = await prisma.$transaction(async tx => {
       const created = await tx.fieldMonitoringVisit.create({
         data: {
-          projectNumber: project.projectNumber,
-          projectName: project.projectName,
+          projectNumber: projects[0].projectNumber,
+          projectName: projects[0].projectName,
+          projectNumbers,
+          projectNames,
           visitStartDate,
           visitEndDate,
-          location: value(payload.location, 500) || null,
+          location,
+          governorate: governorate || null,
+          directorate: directorate || null,
+          subDistrict: subDistrict || null,
+          village: village || null,
           team,
           goal,
           result,
@@ -139,8 +176,9 @@ export async function POST(request: Request) {
           createdByName: user.name,
         },
         select: {
-          id: true, projectNumber: true, projectName: true, visitStartDate: true,
-          visitEndDate: true, location: true, team: true, goal: true, result: true, createdAt: true,
+          id: true, projectNumber: true, projectName: true, projectNumbers: true, projectNames: true,
+          visitStartDate: true, visitEndDate: true, location: true, governorate: true,
+          directorate: true, subDistrict: true, village: true, team: true, goal: true, result: true, createdAt: true,
         },
       })
       const savedAttachments = []
@@ -162,7 +200,7 @@ export async function POST(request: Request) {
           action: "FIELD_MONITORING_VISIT_CREATED",
           performedBy: user.id,
           details: JSON.stringify({
-            projectNumber: created.projectNumber,
+            projectNumbers: created.projectNumbers,
             visitStartDate: visitStartDate.toISOString(),
             visitEndDate: visitEndDate.toISOString(),
             attachmentCount: savedAttachments.length,
