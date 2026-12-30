@@ -216,9 +216,6 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
           },
           select: { id: true, projectNumber: true, projectName: true, status: true },
         })
-        if (submission.attachments.length) await tx.fieldAwarenessAttachment.createMany({ data: submission.attachments.map(file => ({
-          fieldAwarenessId: created.id, fileName: file.fileName, mimeType: file.mimeType, fileSize: file.fileSize, fileContent: file.fileContent,
-        })) })
         await tx.externalSubmission.update({ where: { id }, data: { status: "TRANSFERRED", targetRecordId: created.id, targetRecordType: "FieldAwareness", reviewedAt: new Date(), reviewedById: user.id, reviewedByName: user.name || user.id } })
         await tx.auditLog.create({ data: { operationId: created.id, action: "EXTERNAL_SUBMISSION_TRANSFERRED", performedBy: user.name || user.id, details: JSON.stringify({ submissionId: id, submissionNumber: submission.submissionNumber, module: submission.module }) } })
         return created
