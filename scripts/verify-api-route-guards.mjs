@@ -218,6 +218,19 @@ if (
 
 const appShellPath = join(process.cwd(), "components", "app-shell.tsx")
 const appShell = readFileSync(appShellPath, "utf8")
+const navigationRegistryPath = join(process.cwd(), "lib", "nav.ts")
+const navigationRegistry = readFileSync(navigationRegistryPath, "utf8")
+if (
+  navigationRegistry.includes('href: "/intake"') ||
+  navigationRegistry.includes('href: "/operations/new"') ||
+  navigationRegistry.includes('href: "/operations"') ||
+  navigationRegistry.includes('href: "/referrals/inbox"') ||
+  !navigationRegistry.includes('label: "الإدارة الميدانية"') ||
+  !navigationRegistry.includes('label: "إدارة المخزون"') ||
+  !navigationRegistry.includes('label: "إدارة التنبيهات"')
+) {
+  failures.push("lib/nav.ts (main navigation registry must contain main modules only)")
+}
 if (
   !appShell.includes('href="/intake"') ||
   !appShell.includes('href="/referrals/inbox"') ||
