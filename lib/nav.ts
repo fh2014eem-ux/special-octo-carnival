@@ -23,9 +23,9 @@ export interface NavItem {
 /** Main system modules only. Sub-pages are owned by their collapsible parent in AppShell. */
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "لوحة التحكم", icon: LayoutDashboard },
-  { href: "/reports", label: "الإحصائيات والتقارير", icon: BarChart3 },
   { href: "/field-activities", label: "الإدارة الميدانية", icon: MapPin },
   { href: "/complaint-boxes", label: "صناديق الشكاوى ومحاضر الفتح", icon: Inbox },
+  { href: "/reports", label: "الإحصائيات والتقارير", icon: BarChart3 },
   { href: "/corrective-actions", label: "التحليل والإجراءات التصحيحية", icon: Microscope },
   { href: "/monitoring", label: "إدارة المتابعة والتقييم", icon: ListChecks },
   { href: "/inventory", label: "إدارة المخزون", icon: Boxes },
