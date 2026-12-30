@@ -159,3 +159,40 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("Multiple awareness-linked complaint boxes verified.")
+
+const awarenessTransferPath = join(apiRoot, "intake", "submissions", "[id]", "transfer", "route.ts")
+const awarenessTransfer = readFileSync(awarenessTransferPath, "utf8")
+const awarenessTransferStart = awarenessTransfer.indexOf('if (submission.module === "AWARENESS_REPORT")')
+const awarenessTransferEnd = awarenessTransfer.indexOf('if (submission.module === "BOX_OPENING_MINUTES")', awarenessTransferStart)
+const awarenessTransferBlock = awarenessTransferStart >= 0 && awarenessTransferEnd > awarenessTransferStart
+  ? awarenessTransfer.slice(awarenessTransferStart, awarenessTransferEnd)
+  : ""
+if (
+  !awarenessTransferBlock.includes("files: submission.attachments.length ? { create:") ||
+  awarenessTransferBlock.includes("fieldAwarenessAttachment.createMany")
+) {
+  failures.push("intake/submissions/[id]/transfer/route.ts (awareness attachments must be created exactly once)")
+}
+
+const monitoringRoutePath = join(apiRoot, "field-monitoring", "route.ts")
+const monitoringRoute = readFileSync(monitoringRoutePath, "utf8")
+if (
+  !monitoringRoute.includes('bytes.subarray(0, 5).toString("ascii") === "%PDF-"') ||
+  !monitoringRoute.includes("bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff") ||
+  !monitoringRoute.includes("bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))") ||
+  !monitoringRoute.includes("fileContent: attachmentContents.get(file)!")
+) {
+  failures.push("field-monitoring/route.ts (attachment content signatures must be verified before persistence)")
+}
+
+if (!awarenessRoute.includes("boxCount: requestedBoxCount")) {
+  failures.push("field-awareness/route.ts (persisted boxCount must match normalized box records)")
+}
+
+if (failures.length) {
+  console.error("Intake remediation regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Intake remediation regression checks passed: single awareness attachment write, normalized box count, and monitoring file signatures.")
+
