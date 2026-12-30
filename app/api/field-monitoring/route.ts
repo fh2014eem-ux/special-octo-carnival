@@ -126,6 +126,11 @@ export async function POST(request: Request) {
   if (!isSystemAdministrator(user) && projects.some(project => project.branch && !branchNames(branch).includes(project.branch))) {
     return NextResponse.json({ error: "يوجد مشروع لا يتبع نطاق فرعك." }, { status: 403 })
   }
+  const projectsByNumber = new Map(projects.map(project => [project.projectNumber, project]))
+  const orderedProjects = projectNumbers.map(number => projectsByNumber.get(number)!).filter(Boolean)
+  if (orderedProjects.length !== projectNumbers.length) {
+    return NextResponse.json({ error: "تعذر مطابقة المشاريع المحددة مع السجل المرجعي." }, { status: 422 })
+  }
 
   const governorate = value(payload.governorate, 120)
   const directorate = value(payload.directorate, 120)
@@ -151,14 +156,14 @@ export async function POST(request: Request) {
     if (!locationExists) return NextResponse.json({ error: "الموقع المحدد غير موجود في قاعدة البيانات المرجعية." }, { status: 422 })
   }
   const location = [governorate, directorate, subDistrict, village].filter(Boolean).join(" / ") || value(payload.location, 500) || null
-  const projectNames = projects.map(project => project.projectName)
+  const projectNames = orderedProjects.map(project => project.projectName)
 
   try {
     const record = await prisma.$transaction(async tx => {
       const created = await tx.fieldMonitoringVisit.create({
         data: {
-          projectNumber: projects[0].projectNumber,
-          projectName: projects[0].projectName,
+          projectNumber: orderedProjects[0].projectNumber,
+          projectName: orderedProjects[0].projectName,
           projectNumbers,
           projectNames,
           visitStartDate,
