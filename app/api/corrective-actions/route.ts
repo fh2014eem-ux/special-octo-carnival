@@ -18,7 +18,9 @@ function textValue(input: unknown, max = 5000) {
   return typeof input === "string" ? input.trim().slice(0, max) : ""
 }
 
-function scopedWhere(user: { branch: string | null; role: string }) {
+type AuthenticatedUser = NonNullable<Awaited<ReturnType<typeof getAuthenticatedUser>>>
+
+function scopedWhere(user: AuthenticatedUser) {
   return isSystemAdministrator(user) ? {} : { branch: { in: branchNames(user.branch || "") } }
 }
 
