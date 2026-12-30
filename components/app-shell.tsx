@@ -30,7 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-import { ShieldCheck, Menu, LogOut, ClipboardList, FilePlus2, Inbox as InboxIcon, ChevronDown, ChevronUp } from "lucide-react"
+import { ShieldCheck, Menu, LogOut, ClipboardList, FilePlus2, Inbox as InboxIcon, ChevronDown, ChevronUp, Send } from "lucide-react"
 
 
 function SidebarScrollArea({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -178,7 +178,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             )}
           >
             <Icon className="size-[1.15rem] shrink-0" />
-            <span className="truncate">{item.href === "/inventory" ? "إدارة المخزون" : item.href === "/alerts" ? "إدارة التنبيهات" : item.href === "/users" ? "المستخدمين والصلاحيات" : item.href === "/settings" ? "إعدادات النظام" : item.label}</span>
+            <span className="truncate">{item.href === "/field-activities" ? "الإدارة الميدانية" : item.href === "/inventory" ? "إدارة المخزون" : item.href === "/alerts" ? "إدارة التنبيهات" : item.href === "/users" ? "المستخدمين والصلاحيات" : item.href === "/settings" ? "إعدادات النظام" : item.label}</span>
           </Link>
         )
       })}
