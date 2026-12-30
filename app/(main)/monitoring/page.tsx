@@ -239,9 +239,20 @@ export default function FieldMonitoringPage() {
               <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
                 <p className="text-sm font-semibold">المشاريع المختارة ({selectedProjects.length})</p>
                 {selectedProjects.map(project => (
-                  <div key={project.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-card px-3 py-2 text-sm">
-                    <div><b className="font-mono">{project.id}</b><span className="mr-2">{project.name}</span></div>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedProjects(current => current.filter(item => item.id !== project.id))}>إزالة</Button>
+                  <div key={project.id} className="rounded-md bg-card px-3 py-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div><b className="font-mono">{project.id}</b><span className="mr-2 font-semibold">{project.name}</span></div>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedProjects(current => current.filter(item => item.id !== project.id))}>إزالة</Button>
+                    </div>
+                    {(project.sector || project.funder || project.officer) && <p className="mt-2 text-xs text-muted-foreground">{[project.sector && `القطاع: ${project.sector}`, project.funder && `الممول: ${project.funder}`, project.officer && `ضابط المشروع: ${project.officer}`].filter(Boolean).join(" · ")}</p>}
+                    {project.details && Object.values(project.details).some(value => value.trim()) && (
+                      <details className="mt-2 rounded border p-2 text-xs">
+                        <summary className="cursor-pointer font-semibold text-primary">عرض جميع بيانات المشروع المستردة من المرجع</summary>
+                        <dl className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                          {Object.entries(project.details).filter(([, value]) => value.trim()).map(([key, value]) => <div key={key} className="border-b pb-1"><dt className="text-muted-foreground">{key}</dt><dd className="break-words font-medium">{value}</dd></div>)}
+                        </dl>
+                      </details>
+                    )}
                   </div>
                 ))}
               </div>
