@@ -988,15 +988,11 @@ export default function FieldFormContent(props: FieldFormContentProps) {
             <CardContent className="p-4 flex flex-col md:flex-row items-center justify-between gap-3">
               <div className="w-full md:w-auto flex-1">
                 <label className="block font-bold text-slate-800 mb-1">📎 إرفاق أدلة وتقارير نشاط التوعية:</label>
-                <Input
-                  type="file"
+                <CompactFilePicker
+                  label="إرفاق أدلة وتقارير نشاط التوعية"
                   accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
                   multiple
-                  onChange={(event) => {
-                    addAttachmentFiles("report", Array.from(event.target.files || []))
-                    event.target.value = ""
-                  }}
-                  className="text-xs bg-white w-full"
+                  onFiles={(files) => addAttachmentFiles("report", files)}
                 />
                 <p className="mt-1 text-[11px] text-slate-600">المسموح: PDF وJPG وPNG. بحد أقصى 8 ملفات، و4 ميجابايت للملف، و4 ميجابايت إجمالاً.</p>
                 {attachmentFiles.some(entry => entry.section === "report") && (
