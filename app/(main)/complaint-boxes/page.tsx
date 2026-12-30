@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { CompactFilePicker } from "@/components/ui/compact-file-picker"
 
 type Project = { id: string; name: string; branch?: string }
 type Attachment = { id: string; fileName: string; mimeType: string; fileSize: number; createdAt: string }
@@ -216,7 +217,7 @@ export default function ComplaintBoxesPage() {
               <div><label className="block font-semibold mb-1">سبب اختيار المكان *</label><Input value={boxReason} onChange={event => setBoxReason(event.target.value)} /></div>
               <div><label className="block font-semibold mb-1">من اختار المكان؟ *</label><Input value={boxChosenBy} onChange={event => setBoxChosenBy(event.target.value)} /></div>
             </div>
-            <div><label className="block font-semibold mb-1">صور الصندوق أو مستنداته (PDF / JPG / PNG، حتى 5 ملفات)</label><Input key={boxFiles.length ? "box-files-selected" : "box-files-empty"} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onChange={event => setBoxFiles(Array.from(event.target.files || []))} /><p className="mt-1 text-slate-500">{boxFiles.length ? boxFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p></div>
+            <div><label className="block font-semibold mb-1">صور الصندوق أو مستنداته (PDF / JPG / PNG، حتى 5 ملفات)</label><CompactFilePicker label="إرفاق صور ومستندات الصندوق" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onFiles={setBoxFiles} /><p className="mt-1 text-slate-500">{boxFiles.length ? boxFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p></div>
             <div className="flex justify-end"><Button onClick={() => void saveBox()} disabled={saving}>{saving ? "جارٍ الحفظ..." : "حفظ الصندوق"}</Button></div>
           </CardContent>
         </Card>
@@ -250,7 +251,7 @@ export default function ComplaintBoxesPage() {
               {([{label:"الشكاوى",value:complaints,set:setComplaints},{label:"البلاغات",value:reports,set:setReports},{label:"الطلبات",value:requests,set:setRequests},{label:"المقترحات",value:suggestions,set:setSuggestions},{label:"الاستعلامات",value:inquiries,set:setInquiries},{label:"الإطراءات",value:compliments,set:setCompliments}] as const).map(item => <div key={item.label}><label className="block mb-1">{item.label}</label><Input type="number" min="0" value={item.value} onChange={event => item.set(Number(event.target.value))} /></div>)}
             </div>
             <p className={isValidSum ? "text-emerald-700 font-bold" : "text-rose-700 font-bold"}>مجموع الأنواع: {calculatedSum} / {totalAccepted} {isValidSum ? "— مطابق" : "— غير مطابق"}</p>
-            <div><label className="block font-semibold mb-1">مرفقات محضر الفتح (PDF / JPG / PNG، حتى 5 ملفات)</label><Input key={minuteFiles.length ? "minute-files-selected" : "minute-files-empty"} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onChange={event => setMinuteFiles(Array.from(event.target.files || []))} /><p className="mt-1 text-slate-500">{minuteFiles.length ? minuteFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p></div>
+            <div><label className="block font-semibold mb-1">مرفقات محضر الفتح (PDF / JPG / PNG، حتى 5 ملفات)</label><CompactFilePicker label="إرفاق مستندات محضر الفتح" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onFiles={setMinuteFiles} /><p className="mt-1 text-slate-500">{minuteFiles.length ? minuteFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p></div>
             <div className="flex justify-end"><Button onClick={() => void saveMinute()} disabled={saving || !isValidSum}>{saving ? "جارٍ الحفظ..." : "حفظ محضر الفتح"}</Button></div>
           </CardContent>
         </Card>
