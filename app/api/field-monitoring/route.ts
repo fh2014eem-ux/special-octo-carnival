@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "يسمح بخمسة مرفقات كحد أقصى من PDF أو JPG أو PNG، بحد 8 ميجابايت للملف و20 ميجابايت إجمالاً." }, { status: 422 })
   }
 
-  const attachmentContents = new Map<File, Buffer>()
+  const attachmentContents = new Map<File, Uint8Array<ArrayBuffer>>()
   for (const file of attachments) {
     const bytes = Buffer.from(await file.arrayBuffer())
     const isPdf = file.type === "application/pdf" && bytes.subarray(0, 5).toString("ascii") === "%PDF-"
@@ -90,7 +90,9 @@ export async function POST(request: Request) {
     if (!isPdf && !isJpeg && !isPng) {
       return NextResponse.json({ error: "نوع ملف غير مدعوم أو لا يطابق محتوى الملف. المسموح: PDF وJPG وPNG." }, { status: 415 })
     }
-    attachmentContents.set(file, bytes)
+    const fileContent = new Uint8Array(bytes.length)
+    fileContent.set(bytes)
+    attachmentContents.set(file, fileContent)
   }
 
   const projectNumber = value(payload.projectNumber, 100)
