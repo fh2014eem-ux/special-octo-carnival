@@ -73,10 +73,19 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const [searchQuery, setSearchQuery] = useState("")
   const query = searchQuery.trim().toLocaleLowerCase("ar")
   const matches = (label: string) => label.toLocaleLowerCase("ar").includes(query)
-  const intakeLabels = ["الاستقبال المركزي", "استقبال العمليات", "استقبال التوعية الميدانية", "استقبال محاضر فتح الصناديق", "استقبال إدارة المخزون", "استقبال المتابعة الميدانية والرقابة"]
-  const operationsLabels = ["إدارة العمليات", "إدخال عملية", "سجل العمليات", "صندوق الإحالات الواردة"]
-  const showIntake = !query || intakeLabels.some(matches)
-  const showOperations = !query || operationsLabels.some(matches)
+
+  const intakeItems = [
+    { href: "/intake/operations", label: "استقبال العمليات" },
+    { href: "/intake/field-administration", label: "استقبال التوعية الميدانية" },
+    { href: "/intake/box-opening-minutes", label: "استقبال محاضر فتح الصناديق" },
+    { href: "/intake/inventory", label: "استقبال إدارة المخزون" },
+    { href: "/intake/monitoring", label: "استقبال المتابعة الميدانية والرقابة" },
+  ]
+  const operationItems = [
+    { href: "/operations/new", label: "إدخال عملية" },
+    { href: "/operations", label: "سجل العمليات" },
+    { href: "/referrals/inbox", label: "صندوق الإحالات الواردة" },
+  ]
 
   useEffect(() => {
     if (pathname.startsWith("/intake")) setExpandedGroup("intake")
@@ -85,8 +94,8 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
   useEffect(() => {
     if (!query) return
-    if (intakeLabels.some(matches)) setExpandedGroup("intake")
-    else if (operationsLabels.some(matches)) setExpandedGroup("operations")
+    if ("الاستقبال المركزي".includes(query) || intakeItems.some(item => matches(item.label))) setExpandedGroup("intake")
+    else if ("إدارة العمليات".includes(query) || operationItems.some(item => matches(item.label))) setExpandedGroup("operations")
   }, [searchQuery])
 
   const dashboard = NAV_ITEMS.find(item => item.href === "/")
@@ -95,22 +104,23 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     .filter((item) => !item.adminOnly || isAdmin)
     .filter((item) => !item.managerOnly || isAdmin || currentUser?.role === "مسؤول شكاوى وامتثال")
     .filter((item) => item.href !== "/")
+    .filter((item) => !query || matches(item.label))
 
   const nestedLinkClass = (active: boolean) => cn(
     "flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors",
     active
       ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
-      : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+      : "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
   )
-
   const groupClass = (active: boolean) => cn(
     "flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
     active
       ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
       : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
   )
-
   const toggleGroup = (group: string) => setExpandedGroup(current => current === group ? null : group)
+  const visibleIntakeItems = intakeItems.filter(item => !query || matches("الاستقبال المركزي") || matches(item.label))
+  const visibleOperationItems = operationItems.filter(item => !query || matches("إدارة العمليات") || matches(item.label))
 
   return (
     <div className="flex flex-col gap-3 px-3">
@@ -121,96 +131,87 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
           onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="ابحث عن قسم أو صفحة..."
           aria-label="البحث في أقسام النظام"
-          className="h-10 rounded-lg border-sidebar-border bg-sidebar-accent/60 pr-9 text-sm text-sidebar-foreground placeholder:text-sidebar-foreground/55 focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring/40"
+          className="h-10 rounded-lg border-sidebar-border bg-sidebar-accent/60 pr-9 text-sm text-sidebar-foreground placeholder:text-sidebar-foreground/60 focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring/40"
         />
         {query && (
-          <button type="button" onClick={() => setSearchQuery("")} className="absolute left-2 top-1/2 -translate-y-1/2 rounded px-1 text-xs text-sidebar-foreground/70 hover:bg-sidebar-accent" aria-label="مسح البحث">مسح</button>
+          <button type="button" onClick={() => setSearchQuery("")} className="absolute left-2 top-1/2 -translate-y-1/2 rounded px-1 text-xs text-sidebar-foreground/75 hover:bg-sidebar-accent" aria-label="مسح البحث">
+            مسح
+          </button>
         )}
       </div>
+
       <nav className="flex flex-col gap-2" aria-label="الأقسام الرئيسية للنظام">
-      {dashboard && DashboardIcon && (
-        <Link
-          href="/"
-          onClick={onNavigate}
-          className={cn(
+        {dashboard && DashboardIcon && (!query || matches(dashboard.label)) && (
+          <Link href="/" onClick={onNavigate} className={cn(
             "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
-            pathname === "/"
-              ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
-              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-          )}
-        >
-          <DashboardIcon className="size-[1.15rem] shrink-0" />
-          <span>{dashboard.label}</span>
-        </Link>
-      )}
-
-      <section className="space-y-1">
-        <div className="flex items-center gap-1">
-          <Link href="/intake" onClick={onNavigate} className={groupClass(pathname.startsWith("/intake"))}>
-            <InboxIcon className="size-[1.15rem] shrink-0" />
-            <span className="truncate">الاستقبال المركزي</span>
+            pathname === "/" ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+          )}>
+            <DashboardIcon className="size-[1.15rem] shrink-0" />
+            <span>{dashboard.label}</span>
           </Link>
-          <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0" aria-label="عرض صفحات الاستقبال المركزي" aria-expanded={expandedGroup === "intake"} onClick={() => toggleGroup("intake")} className="size-9 shrink-0 rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
-            {expandedGroup === "intake" ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-          </Button>
-        </div>
-        {expandedGroup === "intake" && (
-          <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
-            {(!query || matches("الاستقبال المركزي") || matches("استقبال العمليات")) && <Link href="/intake/operations" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/operations")}>استقبال العمليات</Link>
-            <Link href="/intake/field-administration" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/field-administration" || pathname === "/intake/awareness-reports")}>استقبال التوعية الميدانية</Link>
-            <Link href="/intake/box-opening-minutes" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/box-opening-minutes")}>استقبال محاضر فتح الصناديق</Link>
-            <Link href="/intake/inventory" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/inventory")}>استقبال إدارة المخزون</Link>
-            <Link href="/intake/monitoring" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/monitoring")}>استقبال المتابعة الميدانية والرقابة</Link>
-          </div>
         )}
-      </section>
 
-      <section className="space-y-1">
-        <div className="flex items-center gap-1">
-          <Link href="/operations" onClick={onNavigate} className={groupClass(pathname.startsWith("/operations") || pathname.startsWith("/referrals"))}>
-            <ClipboardList className="size-[1.15rem] shrink-0" />
-            <span className="truncate">إدارة العمليات</span>
-          </Link>
-          <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0" aria-label="عرض صفحات إدارة العمليات" aria-expanded={expandedGroup === "operations"} onClick={() => toggleGroup("operations")} className="size-9 shrink-0 rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
-            {expandedGroup === "operations" ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-          </Button>
-        </div>
-        {expandedGroup === "operations" && (
-          <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
-            {(!query || matches("إدارة العمليات") || matches("إدخال عملية")) && <Link href="/operations/new" onClick={onNavigate} className={nestedLinkClass(pathname === "/operations/new")}>
-              <FilePlus2 className="size-4" /> إدخال عملية
-            </Link>
-            <Link href="/operations" onClick={onNavigate} className={nestedLinkClass(pathname === "/operations" || (pathname.startsWith("/operations/") && pathname !== "/operations/new"))}>
-              <ClipboardList className="size-4" /> سجل العمليات
-            </Link>
-            <Link href="/referrals/inbox" onClick={onNavigate} className={nestedLinkClass(pathname.startsWith("/referrals/inbox"))}>
-              <Send className="size-4" /> صندوق الإحالات الواردة
-            </Link>
-          </div>
-        )}
-      </section>
-
-      {items.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(item.href + "/")
-        const Icon = item.icon
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-              active
-                ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
-                : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        {(!query || "الاستقبال المركزي".includes(query) || intakeItems.some(item => matches(item.label))) && (
+          <section className="space-y-1" onMouseEnter={() => setExpandedGroup("intake")} onMouseLeave={() => setExpandedGroup(pathname.startsWith("/intake") ? "intake" : null)} onFocusCapture={() => setExpandedGroup("intake")}>
+            <div className="flex items-center gap-1">
+              <Link href="/intake" onClick={onNavigate} className={groupClass(pathname.startsWith("/intake"))}>
+                <InboxIcon className="size-[1.15rem] shrink-0" />
+                <span className="truncate">الاستقبال المركزي</span>
+              </Link>
+              <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0 rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" aria-label="عرض صفحات الاستقبال المركزي" aria-expanded={expandedGroup === "intake"} onClick={() => toggleGroup("intake")}>
+                {expandedGroup === "intake" ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+              </Button>
+            </div>
+            {expandedGroup === "intake" && (
+              <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
+                {visibleIntakeItems.map(item => (
+                  <Link key={item.href} href={item.href} onClick={onNavigate} className={nestedLinkClass(pathname === item.href || (item.href === "/intake/field-administration" && pathname === "/intake/awareness-reports"))}>
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
             )}
-          >
-            <Icon className="size-[1.15rem] shrink-0" />
-            <span className="truncate">{item.label}</span>
-          </Link>
-        )
-      })}
-    </nav>
+          </section>
+        )}
+
+        {(!query || "إدارة العمليات".includes(query) || operationItems.some(item => matches(item.label))) && (
+          <section className="space-y-1" onMouseEnter={() => setExpandedGroup("operations")} onMouseLeave={() => setExpandedGroup(pathname.startsWith("/operations") || pathname.startsWith("/referrals") ? "operations" : null)} onFocusCapture={() => setExpandedGroup("operations")}>
+            <div className="flex items-center gap-1">
+              <Link href="/operations" onClick={onNavigate} className={groupClass(pathname.startsWith("/operations") || pathname.startsWith("/referrals"))}>
+                <ClipboardList className="size-[1.15rem] shrink-0" />
+                <span className="truncate">إدارة العمليات</span>
+              </Link>
+              <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0 rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" aria-label="عرض صفحات إدارة العمليات" aria-expanded={expandedGroup === "operations"} onClick={() => toggleGroup("operations")}>
+                {expandedGroup === "operations" ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+              </Button>
+            </div>
+            {expandedGroup === "operations" && (
+              <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
+                {visibleOperationItems.map(item => (
+                  <Link key={item.href} href={item.href} onClick={onNavigate} className={nestedLinkClass(pathname === item.href || (item.href === "/operations" && pathname.startsWith("/operations/") && pathname !== "/operations/new"))}>
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {items.map((item) => {
+          const active = pathname === item.href || pathname.startsWith(item.href + "/")
+          const Icon = item.icon
+          return (
+            <Link key={item.href} href={item.href} onClick={onNavigate} className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+              active ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            )}>
+              <Icon className="size-[1.15rem] shrink-0" />
+              <span className="truncate">{item.label}</span>
+            </Link>
+          )
+        })}
+      </nav>
+    </div>
   )
 }
 
