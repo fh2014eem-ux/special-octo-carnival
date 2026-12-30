@@ -250,7 +250,7 @@ export async function POST(request: Request) {
         branch,
         details: details as never,
         hasBox: payload.hasBox === "نعم",
-        boxCount: payload.hasBox === "نعم" ? countValue(payload.boxCount) : 0,
+        boxCount: requestedBoxCount,
         requestKey,
       },
         select: { id: true, projectNumber: true, projectName: true, status: true, createdAt: true },
