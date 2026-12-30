@@ -196,3 +196,43 @@ if (failures.length) {
 }
 console.log("Intake remediation regression checks passed: single awareness attachment write, normalized box count, and monitoring file signatures.")
 
+const correctiveRoutePath = join(apiRoot, "corrective-actions", "route.ts")
+const correctiveRoute = readFileSync(correctiveRoutePath, "utf8")
+if (
+  !correctiveRoute.includes("getAuthenticatedUser") ||
+  !correctiveRoute.includes("DEPARTMENTS = [\"OPERATIONS\", \"FIELD_ADMINISTRATION\", \"COMPLAINT_BOXES\"]") ||
+  !correctiveRoute.includes("tx.correctiveAction.create") ||
+  !correctiveRoute.includes('action: "CORRECTIVE_ACTION_CREATED"')
+) {
+  failures.push("corrective-actions/route.ts (department scope, authenticated persistence, and audit log)")
+}
+
+if (
+  !monitoringRoute.includes("projectNumbers") ||
+  !monitoringRoute.includes("orderedProjects") ||
+  !monitoringRoute.includes("governorate") ||
+  !monitoringRoute.includes("chmReferenceLocation.findFirst")
+) {
+  failures.push("field-monitoring/route.ts (multi-project visits and hierarchical location validation)")
+}
+
+const appShellPath = join(process.cwd(), "components", "app-shell.tsx")
+const appShell = readFileSync(appShellPath, "utf8")
+if (
+  !appShell.includes('href="/intake"') ||
+  !appShell.includes('href="/referrals/inbox"') ||
+  !appShell.includes('aria-expanded={expandedGroup === "intake"}') ||
+  !appShell.includes('aria-expanded={expandedGroup === "operations"}') ||
+  appShell.includes('filter((item) => !["/", "/operations/new", "/operations"].includes(item.href))')
+) {
+  failures.push("components/app-shell.tsx (single collapsible central intake and operations navigation groups)")
+}
+
+if (failures.length) {
+  console.error("CHM-SFD navigation and module regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("CHM-SFD navigation, corrective-action, and multi-project monitoring regression checks passed.")
+
+
