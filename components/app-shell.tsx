@@ -80,7 +80,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const items = NAV_ITEMS
     .filter((item) => !item.adminOnly || isAdmin)
     .filter((item) => !item.managerOnly || isAdmin || currentUser?.role === "مسؤول شكاوى وامتثال")
-    .filter((item) => !["/", "/intake", "/operations/new", "/operations", "/referrals/inbox"].includes(item.href))
+    .filter((item) => item.href !== "/")
 
   const nestedLinkClass = (active: boolean) => cn(
     "flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors",
@@ -178,7 +178,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             )}
           >
             <Icon className="size-[1.15rem] shrink-0" />
-            <span className="truncate">{item.href === "/field-activities" ? "الإدارة الميدانية" : item.href === "/inventory" ? "إدارة المخزون" : item.href === "/alerts" ? "إدارة التنبيهات" : item.href === "/users" ? "المستخدمين والصلاحيات" : item.href === "/settings" ? "إعدادات النظام" : item.label}</span>
+            <span className="truncate">{item.label}</span>
           </Link>
         )
       })}
