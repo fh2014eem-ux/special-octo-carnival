@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import type { Operation } from "@/lib/types"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { CompactFilePicker } from "@/components/ui/compact-file-picker"
 import { Field, SelectField, TextAreaField, TextField } from "@/components/form/fields"
 import { ClassificationPicker } from "@/components/form/classification-picker"
 import { SENSITIVITY, STATUS, STATUS_LIST, RESPONSE_CHANNELS, MESSAGE_CHANNELS, EVALUATIONS } from "@/lib/data/constants"
@@ -233,11 +234,10 @@ export function ProcessingPanel({ op }: { op: Operation }) {
           </div>
 
           <Field label="مرفق الإغلاق" hint="إلزامي: PDF أو JPG أو PNG، بحد أقصى 4 ميجابايت">
-            <input
-              type="file"
+            <CompactFilePicker
+              label="إرفاق مستند إغلاق العملية"
               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-              onChange={(event) => setClosingAttachment(event.target.files?.[0] || null)}
-              className="block w-full text-sm"
+              onFiles={(files) => setClosingAttachment(files[0] || null)}
             />
             {closingAttachment && <span className="text-xs text-muted-foreground">{closingAttachment.name}</span>}
           </Field>
