@@ -1,6 +1,7 @@
 "use client"
 
 import React from "react"
+import { CompactFilePicker } from "@/components/ui/compact-file-picker"
 import { toast } from "sonner"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -505,23 +506,7 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                             <Textarea rows={2} value={trainingDescription} onChange={(e) => setTrainingDescription(e.target.value)} placeholder="تفاصيل التدريب والموضوعات التي تم تناولها..." />
                           </div>
 
-                          <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
-                            <label className="font-bold text-blue-900 block">📸 إرفاق صور تدريب اللجنة المجتمعية:</label>
-                            <Input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple
-                              onChange={event => { addAttachmentFiles("team", Array.from(event.target.files || [])); event.target.value = "" }}
-                              className="bg-white text-xs" />
-                            <p className="text-[11px] text-slate-600">ترتبط هذه الصور بمرحلة اللجنة وفريق المشروع، وتُحفظ مع التقرير النهائي.</p>
-                            {attachmentFiles.some(entry => entry.section === "team") && (
-                              <ul className="space-y-1 text-[11px]">
-                                {attachmentFiles.map((entry, index) => entry.section === "team" ? (
-                                  <li key={index} className="flex items-center justify-between gap-2 rounded border bg-white px-2 py-1">
-                                    <span className="truncate">{entry.file.name} — {(entry.file.size / (1024 * 1024)).toFixed(2)} MB</span>
-                                    <Button type="button" size="sm" variant="ghost" onClick={() => removeAttachment(index)}>إزالة</Button>
-                                  </li>
-                                ) : null)}
-                              </ul>
-                            )}
-                          </div>
+
 
                           <div className="bg-slate-900 text-white p-3 rounded-lg flex justify-between items-center text-[11px] font-bold">
                             <div>✅ الحاضرون: ذكور ({presentMales}) | إناث ({presentFemales}) | المجموع: {presentMales + presentFemales}</div>
@@ -714,6 +699,23 @@ export default function FieldFormContent(props: FieldFormContentProps) {
                           </table>
                         </div>
                       </div>
+                                          {hasCommunityCommittee === "نعم" && isCommitteeTrained === "نعم" && (
+                                                <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
+                                                  <label className="font-bold text-blue-900 block">📸 إرفاق صور تدريب اللجنة المجتمعية:</label>
+                                                  <CompactFilePicker accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple label="إرفاق صور تدريب اللجنة المجتمعية" onFiles={files => addAttachmentFiles("team", files)} />
+                                                  <p className="text-[11px] text-slate-600">ترتبط هذه الصور بمرحلة اللجنة وفريق المشروع، وتُحفظ مع التقرير النهائي.</p>
+                                                  {attachmentFiles.some(entry => entry.section === "team") && (
+                                                    <ul className="space-y-1 text-[11px]">
+                                                      {attachmentFiles.map((entry, index) => entry.section === "team" ? (
+                                                        <li key={index} className="flex items-center justify-between gap-2 rounded border bg-white px-2 py-1">
+                                                          <span className="truncate">{entry.file.name} — {(entry.file.size / (1024 * 1024)).toFixed(2)} MB</span>
+                                                          <Button type="button" size="sm" variant="ghost" onClick={() => removeAttachment(index)}>إزالة</Button>
+                                                        </li>
+                                                      ) : null)}
+                                                    </ul>
+                                                  )}
+                                                </div>
+                      )}
                     </CardContent>
                   </Card>
                 </>
