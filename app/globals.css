@@ -143,3 +143,98 @@
   background: color-mix(in oklch, var(--primary) 30%, transparent);
   border-radius: 999px;
 }
+
+
+/* CHM-SFD unified visual system: apply the approved blue palette across legacy page utilities. */
+.chm-workspace {
+  --chm-brand: #155eef;
+  --chm-brand-dark: #17449a;
+  --chm-surface: #ffffff;
+  --chm-page: #f3f6fc;
+  --chm-border: #d8e1ef;
+  background: var(--chm-page);
+}
+
+.chm-workspace [class~="bg-blue-900"],
+.chm-workspace [class~="bg-blue-800"],
+.chm-workspace [class~="bg-blue-700"],
+.chm-workspace [class~="bg-blue-600"] {
+  background-color: var(--chm-brand) !important;
+}
+.chm-workspace [class~="hover:bg-blue-700"]:hover,
+.chm-workspace [class~="hover:bg-blue-800"]:hover {
+  background-color: #104dcc !important;
+}
+.chm-workspace [class~="bg-blue-50"],
+.chm-workspace [class~="bg-blue-50/10"],
+.chm-workspace [class~="bg-blue-50/60"],
+.chm-workspace [class~="bg-blue-100"],
+.chm-workspace [class~="bg-blue-100/50"],
+.chm-workspace [class~="bg-indigo-50"],
+.chm-workspace [class~="bg-indigo-100"],
+.chm-workspace [class~="bg-purple-50"] {
+  background-color: #eff6ff !important;
+}
+.chm-workspace [class~="text-blue-900"],
+.chm-workspace [class~="text-indigo-900"],
+.chm-workspace [class~="text-purple-900"] {
+  color: var(--chm-brand-dark) !important;
+}
+.chm-workspace [class~="text-blue-800"],
+.chm-workspace [class~="text-blue-700"],
+.chm-workspace [class~="text-indigo-800"] {
+  color: var(--chm-brand) !important;
+}
+.chm-workspace [class~="border-blue-300"],
+.chm-workspace [class~="border-blue-200"],
+.chm-workspace [class~="border-indigo-200"],
+.chm-workspace [class~="border-purple-200"] {
+  border-color: #c7d9ff !important;
+}
+.chm-workspace [class~="bg-slate-50"],
+.chm-workspace [class~="bg-gray-50"] {
+  background-color: #f8faff !important;
+}
+.chm-workspace [class~="bg-slate-100"],
+.chm-workspace [class~="bg-gray-100"] {
+  background-color: #edf2f9 !important;
+}
+.chm-workspace [class~="text-slate-900"],
+.chm-workspace [class~="text-slate-800"],
+.chm-workspace [class~="text-gray-900"],
+.chm-workspace [class~="text-gray-800"] {
+  color: #17243b !important;
+}
+.chm-workspace [class~="text-slate-600"],
+.chm-workspace [class~="text-slate-500"],
+.chm-workspace [class~="text-gray-700"],
+.chm-workspace [class~="text-gray-600"] {
+  color: #52627a !important;
+}
+.chm-workspace [class~="border-slate-200"],
+.chm-workspace [class~="border-slate-300"],
+.chm-workspace [class~="border-gray-200"],
+.chm-workspace [class~="border-gray-300"] {
+  border-color: var(--chm-border) !important;
+}
+
+/* Inputs remain bright and easy to distinguish from the page background. */
+.chm-workspace input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.chm-workspace textarea,
+.chm-workspace select {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #17243b;
+}
+.chm-workspace input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+.chm-workspace textarea:focus,
+.chm-workspace select:focus {
+  border-color: var(--chm-brand);
+  outline-color: color-mix(in srgb, var(--chm-brand) 28%, transparent);
+}
+.chm-workspace table thead {
+  background-color: #edf3ff;
+}
+.chm-workspace table tbody tr:hover {
+  background-color: #f7faff;
+}
