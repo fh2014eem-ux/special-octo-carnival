@@ -64,6 +64,7 @@ export function OperationStageTwoForm({ onNext, onBack }: OperationStageTwoFormP
         <label className="block text-sm font-medium text-gray-700">المرفقات والوثائق</label>
         <CompactFilePicker
           label="إرفاق مستندات العملية"
+          selectedText={formData.files.length ? `${formData.files.length} ملفات محددة` : undefined}
           multiple
           accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
           onFiles={(files) => setFormData({ ...formData, files })}
