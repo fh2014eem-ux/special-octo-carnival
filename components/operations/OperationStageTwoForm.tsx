@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
+import { CompactFilePicker } from "@/components/ui/compact-file-picker"
 
 interface OperationStageTwoFormProps {
   onNext?: (data: any) => void
@@ -12,7 +13,7 @@ export function OperationStageTwoForm({ onNext, onBack }: OperationStageTwoFormP
     sensitivity: "عادية",
     category: "اداري",
     project: "",
-    files: null as FileList | null,
+    files: [] as File[],
   })
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -61,11 +62,11 @@ export function OperationStageTwoForm({ onNext, onBack }: OperationStageTwoFormP
       {/* 2. تفعيل رفع المرفقات بدلاً من المربع النصي التنبيهي */}
       <div className="space-y-2 border-2 border-dashed border-gray-300 p-5 rounded-lg bg-gray-50">
         <label className="block text-sm font-medium text-gray-700">المرفقات والوثائق</label>
-        <input
-          type="file"
+        <CompactFilePicker
+          label="إرفاق مستندات العملية"
           multiple
-          className="w-full text-sm text-gray-500 file:ml-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
-          onChange={(e) => setFormData({ ...formData, files: e.target.files })}
+          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+          onFiles={(files) => setFormData({ ...formData, files })}
         />
         <span className="text-xs text-gray-500 block mt-1">
           يمكنك أرفاق المستندات أو الصور الداعمة للعملية (PDF, PNG, JPG).
