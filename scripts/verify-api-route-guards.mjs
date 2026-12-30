@@ -233,12 +233,16 @@ if (
 }
 if (
   !appShell.includes('href="/intake"') ||
-  !appShell.includes('href="/referrals/inbox"') ||
+  !appShell.includes('href: "/intake/operations"') ||
+  !appShell.includes('href: "/referrals/inbox"') ||
   !appShell.includes('aria-expanded={expandedGroup === "intake"}') ||
   !appShell.includes('aria-expanded={expandedGroup === "operations"}') ||
+  !appShell.includes('onMouseEnter={() => setExpandedGroup("intake")}') ||
+  !appShell.includes('onMouseEnter={() => setExpandedGroup("operations")}') ||
+  !appShell.includes('placeholder="ابحث عن قسم أو صفحة..."') ||
   appShell.includes('filter((item) => !["/", "/operations/new", "/operations"].includes(item.href))')
 ) {
-  failures.push("components/app-shell.tsx (single collapsible central intake and operations navigation groups)")
+  failures.push("components/app-shell.tsx (single searchable collapsible navigation groups with hover and click support)")
 }
 
 if (failures.length) {
