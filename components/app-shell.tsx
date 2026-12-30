@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
@@ -68,20 +68,19 @@ function SidebarScrollArea({ children, className }: { children: React.ReactNode;
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
   const { isAdmin, currentUser } = useAuth()
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (pathname.startsWith("/intake")) setExpandedGroup("intake")
+    else if (pathname.startsWith("/operations") || pathname.startsWith("/referrals")) setExpandedGroup("operations")
+  }, [pathname])
 
   const dashboard = NAV_ITEMS.find(item => item.href === "/")
   const DashboardIcon = dashboard?.icon
   const items = NAV_ITEMS
     .filter((item) => !item.adminOnly || isAdmin)
     .filter((item) => !item.managerOnly || isAdmin || currentUser?.role === "مسؤول شكاوى وامتثال")
-    .filter((item) => !["/", "/operations/new", "/operations"].includes(item.href))
-  const firstModuleHrefs = ["/field-activities", "/complaint-boxes", "/reports"]
-  const firstModuleItems = firstModuleHrefs
-    .map(href => items.find(item => item.href === href))
-    .filter((item): item is (typeof items)[number] => Boolean(item))
-  const remainingItems = items.filter(item => !firstModuleItems.includes(item))
-  const operationsActive = pathname.startsWith("/operations")
-  const intakeActive = pathname.startsWith("/intake")
+    .filter((item) => !["/", "/intake", "/operations/new", "/operations", "/referrals/inbox"].includes(item.href))
 
   const nestedLinkClass = (active: boolean) => cn(
     "flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors",
@@ -90,9 +89,17 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
       : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
   )
 
+  const groupClass = (active: boolean) => cn(
+    "flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
+    active
+      ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
+      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+  )
+
+  const toggleGroup = (group: string) => setExpandedGroup(current => current === group ? null : group)
+
   return (
-    <nav className="flex flex-col gap-2 px-3">
-      {/* 1. لوحة التحكم */}
+    <nav className="flex flex-col gap-2 px-3" aria-label="الأقسام الرئيسية للنظام">
       {dashboard && DashboardIcon && (
         <Link
           href="/"
@@ -109,54 +116,55 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
         </Link>
       )}
 
-      {/* 2. الاستقبال المركزي: محور مستقل عن إدارة العمليات */}
       <section className="space-y-1">
-        <Link
-          href="/intake"
-          onClick={onNavigate}
-          className={cn(
-            "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
-            intakeActive
-              ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
-              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-          )}
-        >
-          <InboxIcon className="size-[1.15rem] shrink-0" />
-          <span>الاستقبال المركزي</span>
-        </Link>
-        <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
-          <Link href="/intake/operations" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/operations")}>استقبال العمليات</Link>
-          <Link href="/intake/field-administration" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/field-administration" || pathname === "/intake/awareness-reports")}>استقبال التوعية الميدانية</Link>
-          <Link href="/intake/box-opening-minutes" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/box-opening-minutes")}>استقبال محاضر فتح الصناديق</Link>
-          <Link href="/intake/inventory" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/inventory")}>استقبال إدارة المخزون</Link>
-          <Link href="/intake/monitoring" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/monitoring")}>استقبال المتابعة والتقييم</Link>
+        <div className="flex items-center gap-1">
+          <Link href="/intake" onClick={onNavigate} className={groupClass(pathname.startsWith("/intake"))}>
+            <InboxIcon className="size-[1.15rem] shrink-0" />
+            <span className="truncate">الاستقبال المركزي</span>
+          </Link>
+          <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0" aria-label="عرض صفحات الاستقبال المركزي" aria-expanded={expandedGroup === "intake"} onClick={() => toggleGroup("intake")}>
+            {expandedGroup === "intake" ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+          </Button>
         </div>
+        {expandedGroup === "intake" && (
+          <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
+            <Link href="/intake/operations" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/operations")}>استقبال العمليات</Link>
+            <Link href="/intake/field-administration" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/field-administration" || pathname === "/intake/awareness-reports")}>استقبال التوعية الميدانية</Link>
+            <Link href="/intake/box-opening-minutes" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/box-opening-minutes")}>استقبال محاضر فتح الصناديق</Link>
+            <Link href="/intake/inventory" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/inventory")}>استقبال إدارة المخزون</Link>
+            <Link href="/intake/monitoring" onClick={onNavigate} className={nestedLinkClass(pathname === "/intake/monitoring")}>استقبال المتابعة الميدانية والرقابة</Link>
+          </div>
+        )}
       </section>
 
-      {/* 3. إدارة العمليات: إدخال عملية وسجل العمليات فقط */}
       <section className="space-y-1">
-        <div className={cn(
-          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold",
-          operationsActive ? "text-sidebar-primary" : "text-sidebar-foreground",
-        )}>
-          <ClipboardList className="size-[1.15rem] shrink-0" />
-          <span>إدارة العمليات</span>
-        </div>
-        <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
-          <Link href="/operations/new" onClick={onNavigate} className={nestedLinkClass(pathname === "/operations/new")}>
-            <FilePlus2 className="size-4" /> إدخال عملية
+        <div className="flex items-center gap-1">
+          <Link href="/operations" onClick={onNavigate} className={groupClass(pathname.startsWith("/operations") || pathname.startsWith("/referrals"))}>
+            <ClipboardList className="size-[1.15rem] shrink-0" />
+            <span className="truncate">إدارة العمليات</span>
           </Link>
-          <Link href="/operations" onClick={onNavigate} className={nestedLinkClass(pathname === "/operations" || (operationsActive && pathname !== "/operations/new"))}>
-            <ClipboardList className="size-4" /> سجل العمليات
-          </Link>
+          <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0" aria-label="عرض صفحات إدارة العمليات" aria-expanded={expandedGroup === "operations"} onClick={() => toggleGroup("operations")}>
+            {expandedGroup === "operations" ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+          </Button>
         </div>
+        {expandedGroup === "operations" && (
+          <div className="mr-7 flex flex-col gap-1 border-r border-sidebar-border pr-3">
+            <Link href="/operations/new" onClick={onNavigate} className={nestedLinkClass(pathname === "/operations/new")}>
+              <FilePlus2 className="size-4" /> إدخال عملية
+            </Link>
+            <Link href="/operations" onClick={onNavigate} className={nestedLinkClass(pathname === "/operations" || (pathname.startsWith("/operations/") && pathname !== "/operations/new"))}>
+              <ClipboardList className="size-4" /> سجل العمليات
+            </Link>
+            <Link href="/referrals/inbox" onClick={onNavigate} className={nestedLinkClass(pathname.startsWith("/referrals/inbox"))}>
+              <Send className="size-4" /> صندوق الإحالات الواردة
+            </Link>
+          </div>
+        )}
       </section>
 
-      {/* 4. بقية المحاور، مع إبقاء وظائفها الحالية */}
-      {[...firstModuleItems, ...remainingItems].map((item) => {
+      {items.map((item) => {
         const active = pathname === item.href || pathname.startsWith(item.href + "/")
         const Icon = item.icon
-
         return (
           <Link
             key={item.href}
@@ -170,7 +178,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             )}
           >
             <Icon className="size-[1.15rem] shrink-0" />
-            <span className="truncate">{item.label}</span>
+            <span className="truncate">{item.href === "/inventory" ? "إدارة المخزون" : item.href === "/alerts" ? "إدارة التنبيهات" : item.href === "/users" ? "المستخدمين والصلاحيات" : item.href === "/settings" ? "إعدادات النظام" : item.label}</span>
           </Link>
         )
       })}
