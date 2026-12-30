@@ -9,6 +9,7 @@ interface CompactFilePickerProps {
   multiple?: boolean
   disabled?: boolean
   label: string
+  selectedText?: string
   onFiles: (files: File[]) => void
 }
 
@@ -18,6 +19,7 @@ export function CompactFilePicker({
   multiple = false,
   disabled = false,
   label,
+  selectedText,
   onFiles,
 }: CompactFilePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -50,6 +52,11 @@ export function CompactFilePicker({
       >
         <Paperclip className="size-4" />
       </Button>
+      {selectedText && (
+        <span className="max-w-56 truncate text-xs text-muted-foreground" title={selectedText}>
+          {selectedText}
+        </span>
+      )}
     </div>
   )
 }
