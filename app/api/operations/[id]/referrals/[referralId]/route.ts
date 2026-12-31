@@ -44,7 +44,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
   const existing = await prisma.complaintReferral.findFirst({
     where: { id: referralId, operationId: operation.id, ...(isSystemAdministrator(user) ? {} : { branch: user.branch }) },
-    select: { id: true, status: true, responseSummary: true, respondedAt: true, branch: true, recipientUserId: true },
+    select: { id: true, status: true, responseSummary: true, respondedAt: true, branch: true, recipientUserId: true, updatedAt: true },
   })
   if (!existing) {
     return NextResponse.json({ error: "الإحالة غير موجودة أو خارج نطاق فرعك." }, { status: 404 })
@@ -102,7 +102,12 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   }
 
   const updated = await prisma.$transaction(async (tx) => {
-    const row = await tx.complaintReferral.update({ where: { id: existing.id }, data })
+    const claim = await tx.complaintReferral.updateMany({
+      where: { id: existing.id, updatedAt: existing.updatedAt },
+      data,
+    })
+    if (claim.count !== 1) return null
+    const row = await tx.complaintReferral.findUniqueOrThrow({ where: { id: existing.id } })
     await tx.auditLog.create({
       data: {
         operationId: operation.id,
@@ -121,6 +126,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     })
     return row
   })
+
+  if (!updated) return NextResponse.json({ error: "تغيرت بيانات الإحالة أثناء التحديث؛ حدّث الصفحة ثم أعد المحاولة." }, { status: 409 })
 
   return NextResponse.json({
     success: true,
