@@ -287,3 +287,30 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("Referral concurrency checks passed: updates use conditional claims.")
+
+const draftCorrectionPath = join(apiRoot, "operations", "[id]", "draft", "route.ts")
+const draftCorrection = readFileSync(draftCorrectionPath, "utf8")
+if (
+  !draftCorrection.includes("tx.complaintOperation.updateMany") ||
+  !draftCorrection.includes("updatedAt: existing.updatedAt") ||
+  !draftCorrection.includes('throw new Error("CONCURRENT_CHANGE")') ||
+  !draftCorrection.includes("تغيرت العملية أثناء التصحيح")
+) {
+  failures.push("operations/[id]/draft/route.ts (correction resubmission must use compare-and-swap)")
+}
+const respondentPath = join(apiRoot, "operations", "[id]", "referrals", "[referralId]", "respondents", "route.ts")
+const respondentRoute = readFileSync(respondentPath, "utf8")
+if (
+  !respondentRoute.includes("tx.complaintReferralRespondent.updateMany") ||
+  !respondentRoute.includes("active: existing.active") ||
+  !respondentRoute.includes("updatedAt: existing.updatedAt") ||
+  !respondentRoute.includes("تغير تكليف المعني أثناء التحديث")
+) {
+  failures.push("operations/[id]/referrals/[referralId]/respondents/route.ts (respondent updates must use compare-and-swap)")
+}
+if (failures.length) {
+  console.error("Workflow/referral concurrency regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Workflow/referral concurrency checks passed: correction and respondent updates are conditional.")
