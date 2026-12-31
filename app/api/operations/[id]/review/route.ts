@@ -110,12 +110,16 @@ export async function PATCH(
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
-      const row = await tx.complaintOperation.update({
-        where: { id: existing.id },
+      const claim = await tx.complaintOperation.updateMany({
+        where: { id: existing.id, additionalData: existing.additionalData },
         data: {
           additionalData: JSON.stringify(nextDetails),
           ...(nextBranch !== existing.branch ? { branch: nextBranch } : {}),
         },
+      })
+      if (claim.count !== 1) throw new Error("CONCURRENT_CHANGE")
+      const row = await tx.complaintOperation.findUniqueOrThrow({
+        where: { id: existing.id },
         select: { id: true, operationNumber: true, branch: true, updatedAt: true },
       })
       await tx.auditLog.create({
@@ -147,6 +151,9 @@ export async function PATCH(
       },
     })
   } catch (error) {
+    if (error instanceof Error && error.message === "CONCURRENT_CHANGE") {
+      return NextResponse.json({ error: "تغيرت بيانات العملية أثناء المراجعة؛ حدّث الصفحة ثم أعد المحاولة." }, { status: 409 })
+    }
     console.error("Operation review failed", error)
     return NextResponse.json({ error: "تعذر حفظ قرار المراجعة. لم يتم تأكيد التعديل." }, { status: 500 })
   }
