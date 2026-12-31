@@ -244,3 +244,20 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("Operation workflow concurrency check passed: review transitions use compare-and-swap.")
+
+const branchReviewPath = join(apiRoot, "operations", "[id]", "review", "route.ts")
+const branchReview = readFileSync(branchReviewPath, "utf8")
+if (
+  !branchReview.includes("tx.complaintOperation.updateMany") ||
+  !branchReview.includes("additionalData: existing.additionalData") ||
+  !branchReview.includes('throw new Error("CONCURRENT_CHANGE")') ||
+  !branchReview.includes("تغيرت بيانات العملية أثناء المراجعة")
+) {
+  failures.push("operations/[id]/review/route.ts (branch review must use compare-and-swap)")
+}
+if (failures.length) {
+  console.error("Branch review concurrency regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Branch review concurrency check passed: review transitions use compare-and-swap.")
