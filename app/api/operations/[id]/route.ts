@@ -154,7 +154,7 @@ export async function PATCH(
   const existing = await prisma.complaintOperation.findFirst({
     where: { OR: [{ id }, { operationNumber: id }], ...branchFilter },
     select: {
-      id: true, additionalData: true, status: true, branch: true,
+      id: true, additionalData: true, status: true, branch: true, updatedAt: true,
       attachments: { where: { stage: "FINAL_CLOSING" }, select: { id: true }, take: 1 },
     },
   })
@@ -190,7 +190,7 @@ export async function PATCH(
     nextAdditionalData.replyChannels = body.replyChannels
   }
 
-  const data: Prisma.ComplaintOperationUpdateInput = {}
+  const data: Prisma.ComplaintOperationUpdateManyMutationInput = {}
   let closingAttachmentData: { stage: string; fileName: string; mimeType: string; fileSize: number; fileContent: Uint8Array<ArrayBuffer> } | null = null
   if (body.status === STATUS.CLOSED) {
     const pendingReferrals = await prisma.complaintReferral.count({
@@ -260,11 +260,27 @@ export async function PATCH(
     data.closedAt = null
   }
 
-  if (closingAttachmentData) {
-    data.attachments = { create: [closingAttachmentData] }
-  }
   const updated = await prisma.$transaction(async (tx) => {
-    const row = await tx.complaintOperation.update({ where: { id: existing.id }, data })
+    const claimed = await tx.complaintOperation.updateMany({
+      where: {
+        id: existing.id,
+        updatedAt: existing.updatedAt,
+        status: existing.status,
+        additionalData: existing.additionalData,
+      },
+      data,
+    })
+    if (claimed.count !== 1) return null
+
+    if (closingAttachmentData) {
+      await tx.complaintOperationAttachment.create({
+        data: { ...closingAttachmentData, operationId: existing.id },
+      })
+    }
+
+    const row = await tx.complaintOperation.findUnique({ where: { id: existing.id } })
+    if (!row) throw new Error("Updated complaint operation could not be reloaded")
+
     await tx.auditLog.create({
       data: {
         operationId: row.id,
@@ -280,6 +296,12 @@ export async function PATCH(
     })
     return row
   })
+
+  if (!updated) {
+    return NextResponse.json({
+      error: "تغيرت بيانات العملية بواسطة مستخدم آخر. أعد تحميلها ثم حاول مجدداً.",
+    }, { status: 409 })
+  }
 
   return NextResponse.json({
     success: true,
