@@ -86,7 +86,7 @@ export async function PATCH(
     where: { OR: [{ id }, { operationNumber: id }], branch: user.branch, createdById: user.id },
     select: {
       id: true, operationNumber: true, branch: true, createdById: true,
-      additionalData: true, applicantName: true, phone: true, gender: true,
+      additionalData: true, updatedAt: true, applicantName: true, phone: true, gender: true,
       applicantRole: true, defendant: true, subject: true, description: true,
       governorate: true, directorate: true, subDistrict: true, villageOrNeighborhood: true,
     },
@@ -140,8 +140,8 @@ export async function PATCH(
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
-      const row = await tx.complaintOperation.update({
-        where: { id: existing.id },
+      const claim = await tx.complaintOperation.updateMany({
+        where: { id: existing.id, updatedAt: existing.updatedAt, additionalData: existing.additionalData },
         data: {
           applicantName,
           phone,
@@ -157,6 +157,10 @@ export async function PATCH(
           location: [governorate, directorate, subDistrict, villageOrNeighborhood].join(" - "),
           additionalData: JSON.stringify(nextDetails),
         },
+      })
+      if (claim.count !== 1) throw new Error("CONCURRENT_CHANGE")
+      const row = await tx.complaintOperation.findUniqueOrThrow({
+        where: { id: existing.id },
         select: { id: true, operationNumber: true, updatedAt: true },
       })
       await tx.auditLog.create({
@@ -179,6 +183,9 @@ export async function PATCH(
       },
     })
   } catch (error) {
+    if (error instanceof Error && error.message === "CONCURRENT_CHANGE") {
+      return NextResponse.json({ error: "تغيرت العملية أثناء التصحيح؛ حدّث الصفحة ثم أعد المحاولة." }, { status: 409 })
+    }
     console.error("Operation correction failed", error)
     return NextResponse.json({ error: "تعذر حفظ التصحيحات وإعادة العملية للمراجعة." }, { status: 500 })
   }
