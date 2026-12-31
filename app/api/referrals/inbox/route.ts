@@ -43,10 +43,12 @@ export async function POST(request: Request) {
       select: { id: true, operationId: true, branch: true, referralNumber: true },
     })
     if (!referral) return null
-    const saved = await tx.complaintReferral.update({
-      where: { id: referral.id },
+    const claim = await tx.complaintReferral.updateMany({
+      where: { id: referral.id, status: "PENDING" },
       data: { responseSummary, decision: decision || null, responseNotes: responseNotes || null, status: "RESPONDED", respondedAt: new Date() },
     })
+    if (claim.count !== 1) return null
+    const saved = await tx.complaintReferral.findUniqueOrThrow({ where: { id: referral.id } })
     await tx.auditLog.create({ data: {
       operationId: referral.operationId, action: "REFERRAL_RESPONSE_SUBMITTED",
       performedBy: user.name,
@@ -54,6 +56,6 @@ export async function POST(request: Request) {
     } })
     return saved
   })
-  if (!updated) return NextResponse.json({ error: "الإحالة غير مسندة إلى حسابك أو سبق الرد عليها أو خارج نطاق فرعك." }, { status: 404 })
+  if (!updated) return NextResponse.json({ error: "الإحالة غير مسندة إلى حسابك أو سبق الرد عليها أو تغيرت حالتها؛ حدّث الصفحة ثم أعد المحاولة." }, { status: 409 })
   return NextResponse.json({ success: true, respondedAt: updated.respondedAt?.toISOString() ?? null })
 }
