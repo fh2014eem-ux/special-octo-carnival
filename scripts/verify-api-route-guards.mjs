@@ -227,3 +227,20 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("External intake concurrency checks passed: review/edit transitions and all six transfer paths are atomic.")
+
+const operationWorkflowPath = join(apiRoot, "operations", "[id]", "workflow", "route.ts")
+const operationWorkflow = readFileSync(operationWorkflowPath, "utf8")
+if (
+  !operationWorkflow.includes("tx.complaintOperation.updateMany") ||
+  !operationWorkflow.includes("additionalData: operation.additionalData") ||
+  !operationWorkflow.includes("if (claim.count !== 1)") ||
+  !operationWorkflow.includes("تغيرت حالة العملية أثناء المراجعة")
+) {
+  failures.push("operations/[id]/workflow/route.ts (workflow transitions must use compare-and-swap)")
+}
+if (failures.length) {
+  console.error("Operation workflow concurrency regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Operation workflow concurrency check passed: review transitions use compare-and-swap.")
