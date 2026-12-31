@@ -112,15 +112,17 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       referralId: found.referral.id,
       ...(isSystemAdministrator(user) ? {} : { branch: user.branch }),
     },
-    select: { id: true, active: true },
+    select: { id: true, active: true, updatedAt: true },
   })
   if (!existing) return NextResponse.json({ error: "سجل المعني غير موجود." }, { status: 404 })
 
   const updated = await prisma.$transaction(async (tx) => {
-    const row = await tx.complaintReferralRespondent.update({
-      where: { id: existing.id },
+    const claim = await tx.complaintReferralRespondent.updateMany({
+      where: { id: existing.id, active: existing.active, updatedAt: existing.updatedAt },
       data: { active: body.active as boolean },
     })
+    if (claim.count !== 1) return null
+    const row = await tx.complaintReferralRespondent.findUniqueOrThrow({ where: { id: existing.id } })
     await tx.auditLog.create({
       data: {
         operationId: found.operation.id,
@@ -138,5 +140,6 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     return row
   })
 
+  if (!updated) return NextResponse.json({ error: "تغير تكليف المعني أثناء التحديث؛ حدّث الصفحة ثم أعد المحاولة." }, { status: 409 })
   return NextResponse.json({ success: true, respondent: updated })
 }
