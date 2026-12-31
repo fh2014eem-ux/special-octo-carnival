@@ -261,3 +261,29 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("Branch review concurrency check passed: review transitions use compare-and-swap.")
+
+const referralReviewPath = join(apiRoot, "operations", "[id]", "referrals", "[referralId]", "route.ts")
+const referralReview = readFileSync(referralReviewPath, "utf8")
+if (
+  !referralReview.includes("tx.complaintReferral.updateMany") ||
+  !referralReview.includes("updatedAt: existing.updatedAt") ||
+  !referralReview.includes("if (claim.count !== 1) return null") ||
+  !referralReview.includes("تغيرت بيانات الإحالة أثناء التحديث")
+) {
+  failures.push("operations/[id]/referrals/[referralId]/route.ts (referral review must use compare-and-swap)")
+}
+const referralInboxPath = join(apiRoot, "referrals", "inbox", "route.ts")
+const referralInbox = readFileSync(referralInboxPath, "utf8")
+if (
+  !referralInbox.includes('where: { id: referral.id, status: "PENDING" }') ||
+  !referralInbox.includes("tx.complaintReferral.updateMany") ||
+  !referralInbox.includes("if (claim.count !== 1) return null")
+) {
+  failures.push("referrals/inbox/route.ts (recipient response must atomically claim pending referral)")
+}
+if (failures.length) {
+  console.error("Referral concurrency regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Referral concurrency checks passed: updates use conditional claims.")
