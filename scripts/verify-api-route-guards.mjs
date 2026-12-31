@@ -314,3 +314,23 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("Workflow/referral concurrency checks passed: correction and respondent updates are conditional.")
+
+
+const processingUpdatePath = join(apiRoot, "operations", "[id]", "route.ts")
+const processingUpdateRoute = readFileSync(processingUpdatePath, "utf8")
+if (
+  !processingUpdateRoute.includes("Prisma.ComplaintOperationUpdateManyMutationInput") ||
+  !processingUpdateRoute.includes("tx.complaintOperation.updateMany") ||
+  !processingUpdateRoute.includes("updatedAt: existing.updatedAt") ||
+  !processingUpdateRoute.includes("additionalData: existing.additionalData") ||
+  !processingUpdateRoute.includes("if (claimed.count !== 1) return null") ||
+  !processingUpdateRoute.includes("تغيرت بيانات العملية بواسطة مستخدم آخر")
+) {
+  failures.push("operations/[id]/route.ts (processing updates and closing attachments must be protected against concurrent edits)")
+}
+if (failures.length) {
+  console.error("Processing update concurrency regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Processing update concurrency check passed: operation edits and closing attachment writes use compare-and-swap.")
