@@ -6,6 +6,13 @@ import { BRANCHES, COMPLAINTS_MANAGER_ROLE, GENERAL_ADMIN_ROLE, SYSTEM_ADMIN_ROL
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
+class TransferConflictError extends Error {
+  constructor() {
+    super("External submission is no longer approved for transfer")
+    this.name = "TransferConflictError"
+  }
+}
+
 function canReview(role?: string) {
   return [COMPLAINTS_MANAGER_ROLE, GENERAL_ADMIN_ROLE, SYSTEM_ADMIN_ROLE].includes(role as never)
 }
@@ -73,6 +80,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         return NextResponse.json({ error: "المشروع المحدد لا يتبع فرع المدخل." }, { status: 403 })
       }
       const row = await prisma.$transaction(async tx => {
+        // Atomically claim the approved submission before creating its target record.
+        // Concurrent transfer requests can no longer create duplicate operational rows.
+        const claim = await tx.externalSubmission.updateMany({
+          where: { id, status: "APPROVED_FOR_TRANSFER" },
+          data: { status: "TRANSFERRING" },
+        })
+        if (claim.count !== 1) throw new TransferConflictError()
         const created = await tx.complaintOperation.create({
           data: {
             operationNumber: `CMP-${new Date().getFullYear()}-${submission.submissionNumber.slice(-8)}`,
@@ -150,6 +164,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       const duplicate = await prisma.fieldAdministrationRecord.findUnique({ where: { recordNumber }, select: { id: true } })
       if (duplicate) return NextResponse.json({ error: "رقم سجل الإدارة الميدانية مستخدم مسبقاً." }, { status: 409 })
       const row = await prisma.$transaction(async tx => {
+        // Atomically claim the approved submission before creating its target record.
+        // Concurrent transfer requests can no longer create duplicate operational rows.
+        const claim = await tx.externalSubmission.updateMany({
+          where: { id, status: "APPROVED_FOR_TRANSFER" },
+          data: { status: "TRANSFERRING" },
+        })
+        if (claim.count !== 1) throw new TransferConflictError()
         const created = await tx.fieldAdministrationRecord.create({
           data: {
             recordNumber, branch: targetBranch, projectNumber, projectName: project.projectName,
@@ -200,6 +221,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       const projectData = payloadObject(project.data)
       const sector = text(payload.sector ?? projectData.sector ?? projectData["القطاع"], 200)
       const row = await prisma.$transaction(async tx => {
+        // Atomically claim the approved submission before creating its target record.
+        // Concurrent transfer requests can no longer create duplicate operational rows.
+        const claim = await tx.externalSubmission.updateMany({
+          where: { id, status: "APPROVED_FOR_TRANSFER" },
+          data: { status: "TRANSFERRING" },
+        })
+        if (claim.count !== 1) throw new TransferConflictError()
         const created = await tx.fieldAwareness.create({
           data: {
             projectNumber, projectName: project.projectName, sector, governorate, directorate,
@@ -237,6 +265,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       if (!box) return NextResponse.json({ error: "الصندوق غير موجود في سجل الفرع." }, { status: 422 })
       if (box.projectNumber !== projectNumber) return NextResponse.json({ error: "المشروع المحدد لا يطابق المشروع المرتبط بالصندوق." }, { status: 422 })
       const row = await prisma.$transaction(async tx => {
+        // Atomically claim the approved submission before creating its target record.
+        // Concurrent transfer requests can no longer create duplicate operational rows.
+        const claim = await tx.externalSubmission.updateMany({
+          where: { id, status: "APPROVED_FOR_TRANSFER" },
+          data: { status: "TRANSFERRING" },
+        })
+        if (claim.count !== 1) throw new TransferConflictError()
         const created = await tx.boxOpeningMinute.create({
           data: {
             minuteNumber, boxNumber, projectNumber, projectName: box.projectName,
@@ -280,6 +315,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       if (!project || !project.active) return NextResponse.json({ error: "المشروع غير موجود أو غير نشط." }, { status: 422 })
       if (project.branch && !branchNames(submission.branch).includes(project.branch) && !isSystemAdministrator(user)) return NextResponse.json({ error: "المشروع لا يتبع فرع المدخل." }, { status: 403 })
       const row = await prisma.$transaction(async tx => {
+        // Atomically claim the approved submission before creating its target record.
+        // Concurrent transfer requests can no longer create duplicate operational rows.
+        const claim = await tx.externalSubmission.updateMany({
+          where: { id, status: "APPROVED_FOR_TRANSFER" },
+          data: { status: "TRANSFERRING" },
+        })
+        if (claim.count !== 1) throw new TransferConflictError()
         const created = await tx.fieldMonitoringVisit.create({
           data: {
             projectNumber, projectName: project.projectName, visitStartDate: start, visitEndDate: end,
@@ -311,6 +353,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       if (!project || !project.active) return NextResponse.json({ error: "المشروع غير موجود أو غير نشط." }, { status: 422 })
       if (project.branch && !branchNames(submission.branch).includes(project.branch) && !isSystemAdministrator(user)) return NextResponse.json({ error: "المشروع لا يتبع فرع المدخل." }, { status: 403 })
       const row = await prisma.$transaction(async tx => {
+        // Atomically claim the approved submission before creating its target record.
+        // Concurrent transfer requests can no longer create duplicate operational rows.
+        const claim = await tx.externalSubmission.updateMany({
+          where: { id, status: "APPROVED_FOR_TRANSFER" },
+          data: { status: "TRANSFERRING" },
+        })
+        if (claim.count !== 1) throw new TransferConflictError()
         const created = await tx.inventoryRequest.create({
           data: {
             requestNumber: `IR-${new Date().getUTCFullYear()}-${submission.submissionNumber.slice(-8)}`,
@@ -330,6 +379,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 
     return NextResponse.json({ error: "تم قبول المدخل، لكن ترحيله لهذا المحور لم يُفعّل بعد؛ لم تُنشأ أي بيانات تشغيلية." }, { status: 409 })
   } catch (error) {
+    if (error instanceof TransferConflictError) {
+      return NextResponse.json({ error: "تم ترحيل المدخل مسبقاً أو أن حالته لم تعد معتمدة للترحيل." }, { status: 409 })
+    }
     console.error("External submission transfer failed", { id, targetRecordId, targetRecordType, error })
     return NextResponse.json({ error: "تعذر ترحيل المدخل. لم يتم تأكيد اكتمال الترحيل." }, { status: 500 })
   }
