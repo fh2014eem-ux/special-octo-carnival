@@ -53,11 +53,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (action === "UPDATE") {
     if (JSON.stringify(body.payload).length > 500000) return NextResponse.json({ error: "حجم بيانات التعديل أكبر من الحد المسموح." }, { status: 413 })
     const updated = await prisma.$transaction(async tx => {
-      const row = await tx.externalSubmission.update({
-        where: { id },
+      // Keep edits conditional on a reviewable state so an edit racing with
+      // approval or transfer cannot overwrite a later workflow decision.
+      const claim = await tx.externalSubmission.updateMany({
+        where: { id, status: { in: ["RECEIVED", "RETURNED_FOR_COMPLETION"] } },
         data: { payload: body.payload as never },
+      })
+      if (claim.count !== 1) return null
+      const row = await tx.externalSubmission.findUnique({
+        where: { id },
         select: { id: true, submissionNumber: true, status: true, updatedAt: true },
       })
+      if (!row) return null
       await tx.auditLog.create({
         data: {
           operationId: id,
@@ -68,20 +75,29 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       })
       return row
     })
+    if (!updated) return NextResponse.json({ error: "تغيرت حالة المدخل أثناء التعديل؛ حدّث الصفحة ثم أعد المحاولة." }, { status: 409 })
     return NextResponse.json({ item: updated })
   }
 
   const status = action === "APPROVE" ? "APPROVED_FOR_TRANSFER" : action === "RETURN" ? "RETURNED_FOR_COMPLETION" : "REJECTED"
   const updated = await prisma.$transaction(async tx => {
-    const row = await tx.externalSubmission.update({
-      where: { id },
+    // Only one decision may transition a submission from a reviewable state.
+    // The conditional write prevents concurrent approve/return/reject requests
+    // from overwriting each other's decision or creating misleading audit rows.
+    const claim = await tx.externalSubmission.updateMany({
+      where: { id, status: { in: ["RECEIVED", "RETURNED_FOR_COMPLETION"] } },
       data: {
         status, reviewedAt: new Date(), reviewedById: user.id, reviewedByName: user.name || user.id,
         reviewNote: action === "RETURN" ? note : action === "APPROVE" ? note || null : null,
         rejectionReason: action === "REJECT" ? rejectionReason : null,
       },
+    })
+    if (claim.count !== 1) return null
+    const row = await tx.externalSubmission.findUnique({
+      where: { id },
       select: { id: true, submissionNumber: true, module: true, branch: true, status: true, reviewedAt: true, reviewNote: true, rejectionReason: true },
     })
+    if (!row) return null
     await tx.auditLog.create({
       data: {
         operationId: id,
@@ -92,5 +108,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     })
     return row
   })
+  if (!updated) return NextResponse.json({ error: "تغيرت حالة المدخل أثناء المراجعة؛ حدّث الصفحة للتحقق من القرار الحالي." }, { status: 409 })
   return NextResponse.json({ item: updated })
 }
