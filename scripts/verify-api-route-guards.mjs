@@ -196,3 +196,34 @@ if (failures.length) {
 }
 console.log("Intake remediation regression checks passed: single awareness attachment write, normalized box count, and monitoring file signatures.")
 
+
+const externalReviewPath = join(apiRoot, "intake", "submissions", "[id]", "route.ts")
+const externalReview = readFileSync(externalReviewPath, "utf8")
+const reviewableStateGuard = 'status: { in: ["RECEIVED", "RETURNED_FOR_COMPLETION"] }'
+const conditionalReviewWrites = externalReview.split(reviewableStateGuard).length - 1
+if (
+  !externalReview.includes("tx.externalSubmission.updateMany") ||
+  conditionalReviewWrites !== 2 ||
+  !externalReview.includes("if (claim.count !== 1) return null") ||
+  !externalReview.includes("تغيرت حالة المدخل أثناء المراجعة") ||
+  !externalReview.includes("تغيرت حالة المدخل أثناء التعديل")
+) {
+  failures.push("intake/submissions/[id]/route.ts (review and edit transitions must be atomic)")
+}
+
+const transferRoutePath = join(apiRoot, "intake", "submissions", "[id]", "transfer", "route.ts")
+const transferRoute = readFileSync(transferRoutePath, "utf8")
+const transferClaims = transferRoute.split('where: { id, status: "APPROVED_FOR_TRANSFER" }').length - 1
+if (
+  transferClaims !== 6 ||
+  !transferRoute.includes("class TransferConflictError") ||
+  !transferRoute.includes("تم ترحيل المدخل مسبقاً")
+) {
+  failures.push("intake/submissions/[id]/transfer/route.ts (all six transfer paths must atomically claim approved submissions)")
+}
+if (failures.length) {
+  console.error("External intake concurrency regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("External intake concurrency checks passed: review/edit transitions and all six transfer paths are atomic.")
