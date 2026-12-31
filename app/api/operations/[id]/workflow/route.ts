@@ -93,10 +93,13 @@ export async function POST(
         reviewAction: action,
       }
 
-      await tx.complaintOperation.update({
-        where: { id: operation.id },
+      const claim = await tx.complaintOperation.updateMany({
+        where: { id: operation.id, additionalData: operation.additionalData },
         data: { additionalData: JSON.stringify(updatedDetails) },
       })
+      if (claim.count !== 1) {
+        return { error: "تغيرت حالة العملية أثناء المراجعة؛ حدّث الصفحة ثم أعد المحاولة.", status: 409 as const }
+      }
       await tx.auditLog.create({
         data: {
           operationId: operation.id,
