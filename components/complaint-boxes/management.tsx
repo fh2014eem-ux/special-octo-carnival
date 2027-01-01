@@ -371,7 +371,9 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
             {filteredMinutes.map(minute => <tr key={minute.id} className="border-b"><td className="p-2 font-bold">{minute.minuteNumber}</td><td className="p-2">{displayBoxNumber(minute.boxNumber)}</td><td className="p-2">{minute.projectNumber}</td><td className="p-2">{minute.openingDate}</td><td className="p-2">{minute.totalOperations}</td><td className="p-2">{minute.rejectedAttachments}</td><td className="p-2">{minute.complaintsCount} شكوى | {minute.reportsCount} بلاغ | {minute.requestsCount} طلب</td><td className="p-2">{minute.delayStatus}</td><td className="p-2">{minute.projectTeamSnapshot?.map(member => `${member.roleName}: ${member.fullName}`).join("، ") || "—"}</td><td className="p-2">{minute.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
             {!filteredMinutes.length && <tr><td colSpan={10} className="p-6 text-center text-slate-500">لا توجد محاضر مسجلة في قاعدة البيانات.</td></tr>}
           </tbody></table>}
-        </CardContent></Card>      )}
+        </CardContent></Card>
+        </>
+      )}
       </div>}
     </div>
   )
