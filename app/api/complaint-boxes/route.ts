@@ -62,7 +62,7 @@ export async function GET(request: Request) {
     if (kind === "minutes") {
       const items = await prisma.boxOpeningMinute.findMany({
         where, orderBy: { createdAt: "desc" }, take: 1000,
-        select: { id: true, minuteNumber: true, boxNumber: true, projectNumber: true, projectName: true, openingDate: true, minutesDate: true, deliveryDate: true, entryDate: true, expectedDate: true, totalOperations: true, complaintsCount: true, reportsCount: true, requestsCount: true, proposalsCount: true, inquiriesCount: true, praisesCount: true, acceptedAttachments: true, rejectedAttachments: true, rejectionReasons: true, delayStatus: true, branch: true, projectTeamSnapshot: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
+        select: { id: true, minuteNumber: true, boxNumber: true, projectNumber: true, projectName: true, openingDate: true, minutesDate: true, deliveryDate: true, entryDate: true, expectedDate: true, totalOperations: true, complaintsCount: true, reportsCount: true, requestsCount: true, proposalsCount: true, inquiriesCount: true, praisesCount: true, acceptedAttachments: true, rejectedAttachments: true, rejectionReasons: true, delayStatus: true, branch: true, projectTeamSnapshot: true, box: { select: { funder: true } }, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
       })
       return NextResponse.json({ items })
     }
