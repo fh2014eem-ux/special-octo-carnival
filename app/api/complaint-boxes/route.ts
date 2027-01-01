@@ -44,14 +44,14 @@ export async function GET(request: Request) {
     if (kind === "boxes") {
       const items = await prisma.fieldBox.findMany({
         where, orderBy: { createdAt: "desc" }, take: 1000,
-        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, sourceType: true, sourceAwarenessId: true, sourceBoxIndex: true, status: true, branch: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
+        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, sourceType: true, sourceAwarenessId: true, sourceBoxIndex: true, status: true, branch: true, funder: true, projectTeamSnapshot: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
       })
       return NextResponse.json({ items })
     }
     if (kind === "minutes") {
       const items = await prisma.boxOpeningMinute.findMany({
         where, orderBy: { createdAt: "desc" }, take: 1000,
-        select: { id: true, minuteNumber: true, boxNumber: true, projectNumber: true, projectName: true, openingDate: true, minutesDate: true, deliveryDate: true, entryDate: true, expectedDate: true, totalOperations: true, complaintsCount: true, reportsCount: true, requestsCount: true, proposalsCount: true, inquiriesCount: true, praisesCount: true, acceptedAttachments: true, rejectedAttachments: true, rejectionReasons: true, delayStatus: true, branch: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
+        select: { id: true, minuteNumber: true, boxNumber: true, projectNumber: true, projectName: true, openingDate: true, minutesDate: true, deliveryDate: true, entryDate: true, expectedDate: true, totalOperations: true, complaintsCount: true, reportsCount: true, requestsCount: true, proposalsCount: true, inquiriesCount: true, praisesCount: true, acceptedAttachments: true, rejectedAttachments: true, rejectionReasons: true, delayStatus: true, branch: true, projectTeamSnapshot: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
       })
       return NextResponse.json({ items })
     }
@@ -110,6 +110,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "المشروع لا يتبع نطاق فرعك." }, { status: 403 })
   }
 
+  async function projectTeamSnapshot(projectNumber: string, rawIds: unknown) {
+    const ids = Array.isArray(rawIds) ? Array.from(new Set(rawIds.filter((value): value is string => typeof value === "string" && value.trim()).map(value => value.trim()))) : []
+    if (!ids.length) return []
+    const assignments = await prisma.projectTeamAssignment.findMany({
+      where: { id: { in: ids }, projectNumber, active: true },
+      select: { id: true, staffCode: true, fullName: true, userId: true, role: { select: { roleCode: true, roleName: true } } },
+    })
+    if (assignments.length !== ids.length) throw new Error("INVALID_PROJECT_TEAM")
+    return assignments.map(member => ({
+      assignmentId: member.id, roleCode: member.role.roleCode, roleName: member.role.roleName,
+      staffCode: member.staffCode, fullName: member.fullName, userId: member.userId,
+    }))
+  }
+
   try {
     if (kind === "box") {
       const reportedBoxNumber = text(payload.boxNumber, 100)
@@ -119,12 +133,15 @@ export async function POST(request: Request) {
       const installLocation = text(payload.installLocation, 500)
       const reasonForPlace = text(payload.reasonForPlace, 1000)
       const chosenBy = text(payload.chosenBy, 300)
+      let teamSnapshot: Array<Record<string, unknown>> = []
+      try { teamSnapshot = await projectTeamSnapshot(projectNumber, payload.teamAssignmentIds) }
+      catch { return NextResponse.json({ error: "توجد عضوية فريق غير صالحة أو غير نشطة لهذا المشروع." }, { status: 422 }) }
       if (!validDate(installDate) || boxCount < 1 || !installLocation || !reasonForPlace || !chosenBy) {
         return NextResponse.json({ error: "أكمل التاريخ والعدد ومكان التعليق وسبب اختياره ومن اختار المكان. رقم الصندوق اختياري." }, { status: 422 })
       }
       const item = await prisma.$transaction(async tx => {
         const created = await tx.fieldBox.create({
-          data: { boxNumber, projectNumber, projectName: project.projectName, installLocation, installDate, reasonForPlace, chosenBy, boxCount, branch, status: "يحتاج فتح" },
+          data: { boxNumber, projectNumber, projectName: project.projectName, installLocation, installDate, reasonForPlace, chosenBy, boxCount, branch, status: "يحتاج فتح", projectTeamSnapshot: teamSnapshot as never },
         })
         const savedAttachments = []
         for (const file of attachments) {
@@ -161,6 +178,9 @@ export async function POST(request: Request) {
           attachments.length === 0 || (rejected > 0 && !text(payload.rejectionReason, 2000))) {
         return NextResponse.json({ error: "يلزم استكمال الصندوق والتواريخ واللجنة والأعداد، وإرفاق ملف واحد على الأقل، وذكر سبب الرفض عند وجود وثائق مرفوضة." }, { status: 422 })
       }
+      let teamSnapshot: Array<Record<string, unknown>> = []
+      try { teamSnapshot = await projectTeamSnapshot(projectNumber, payload.teamAssignmentIds) }
+      catch { return NextResponse.json({ error: "توجد عضوية فريق غير صالحة أو غير نشطة لهذا المشروع." }, { status: 422 }) }
       const box = await prisma.fieldBox.findFirst({
         where: { boxNumber, ...(isSystemAdministrator(user) ? {} : { branch: { in: branchNames(branch) } }) },
         select: { boxNumber: true, projectNumber: true, projectName: true, branch: true },
@@ -180,7 +200,7 @@ export async function POST(request: Request) {
             praisesCount: accepted.praises, acceptedAttachments: totalOperations,
             rejectedAttachments: rejected, totalDocuments: totalOperations + rejected,
             rejectionReasons: text(payload.rejectionReason, 2000) || null,
-            delayStatus: delayStatus(expectedDate, openingDate),
+            delayStatus: delayStatus(expectedDate, openingDate), projectTeamSnapshot: teamSnapshot as never,
           },
         })
         const savedAttachments = []
@@ -199,6 +219,9 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ error: "نوع العملية غير معروف." }, { status: 400 })
   } catch (error) {
+    if (error instanceof Error && error.message === "INVALID_PROJECT_TEAM") {
+      return NextResponse.json({ error: "توجد عضوية فريق غير صالحة أو غير نشطة لهذا المشروع." }, { status: 422 })
+    }
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
       return NextResponse.json({ error: "رقم الصندوق أو المحضر مسجل مسبقاً." }, { status: 409 })
     }
