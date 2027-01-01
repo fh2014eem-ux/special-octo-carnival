@@ -13,7 +13,7 @@ type Box = {
   boxNumber: string; projectNumber: string; projectName: string; installLocation: string
   installDate: string; reasonForPlace: string; chosenBy: string; boxCount: number
   sourceType?: string | null; sourceAwarenessId?: string | null; sourceBoxIndex?: number | null
-  status: string; funder?: string | null; governorate?: string | null
+  status: string; notInstalledReason?: string | null; funder?: string | null; governorate?: string | null
   projectTeamSnapshot?: Array<{ roleName: string; fullName: string }>
   createdAt: string; attachments: Attachment[]
 }
@@ -65,6 +65,8 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
   const [boxLocation, setBoxLocation] = useState("")
   const [boxReason, setBoxReason] = useState("")
   const [boxChosenBy, setBoxChosenBy] = useState("")
+  const [boxStatus, setBoxStatus] = useState("يعمل")
+  const [notInstalledReason, setNotInstalledReason] = useState("")
   const [boxFiles, setBoxFiles] = useState<File[]>([])
 
   const [selectedBoxId, setSelectedBoxId] = useState("")
@@ -187,6 +189,7 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
       form.append("payload", JSON.stringify({
         kind: "box", projectNumber: selectedProject.id, boxNumber, boxCount: boxesCount,
         installDate, installLocation: boxLocation, reasonForPlace: boxReason, chosenBy: boxChosenBy,
+        status: boxStatus, notInstalledReason,
         teamAssignmentIds: selectedTeamIds,
       }))
       boxFiles.forEach(file => form.append("attachments", file))
@@ -194,7 +197,7 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || "تعذر حفظ الصندوق.")
       toast.success("تم حفظ الصندوق ومرفقاته في قاعدة البيانات.")
-      setBoxNumber(""); setBoxesCount(1); setInstallDate(""); setBoxLocation(""); setBoxReason(""); setBoxChosenBy(""); setBoxFiles([])
+      setBoxNumber(""); setBoxesCount(1); setInstallDate(""); setBoxLocation(""); setBoxReason(""); setBoxChosenBy(""); setBoxStatus("يعمل"); setNotInstalledReason(""); setBoxFiles([])
       await loadRecords()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر حفظ الصندوق.")
@@ -277,11 +280,18 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div><label className="block font-semibold mb-1">رقم الصندوق (إن وجد)</label><Input value={boxNumber} onChange={event => setBoxNumber(event.target.value)} placeholder="اختياري — اتركه فارغاً إذا لم يوجد رقم مطبوع" /></div>
-              <div><label className="block font-semibold mb-1">عدد الصناديق *</label><Input type="number" min="1" value={boxesCount} onChange={event => setBoxesCount(Number(event.target.value))} /></div>
-              <div><label className="block font-semibold mb-1">تاريخ التعليق *</label><Input type="date" value={installDate} onChange={event => setInstallDate(event.target.value)} /></div>
-              <div><label className="block font-semibold mb-1">مكان التعليق *</label><Input value={boxLocation} onChange={event => setBoxLocation(event.target.value)} /></div>
-              <div><label className="block font-semibold mb-1">سبب اختيار المكان *</label><Input value={boxReason} onChange={event => setBoxReason(event.target.value)} /></div>
-              <div><label className="block font-semibold mb-1">من اختار المكان؟ *</label><Input value={boxChosenBy} onChange={event => setBoxChosenBy(event.target.value)} /></div>
+              <div><label className="block font-semibold mb-1">حالة الصندوق *</label><select value={boxStatus} onChange={event => setBoxStatus(event.target.value)} className="w-full rounded-md border bg-white px-3 py-2"><option value="يعمل">تعمل</option><option value="متوقف مؤقتاً">متوقفة مؤقتاً</option><option value="لم تُركّب">لم تُركّب</option></select></div>
+              {boxStatus === "لم تُركّب" ? (
+                <div className="md:col-span-2"><label className="block font-semibold mb-1">سبب عدم تركيب الصندوق *</label><Input value={notInstalledReason} onChange={event => setNotInstalledReason(event.target.value)} placeholder="اذكر سبب عدم التركيب" /></div>
+              ) : (
+                <>
+                  <div><label className="block font-semibold mb-1">عدد الصناديق *</label><Input type="number" min="1" value={boxesCount} onChange={event => setBoxesCount(Number(event.target.value))} /></div>
+                  <div><label className="block font-semibold mb-1">تاريخ التعليق *</label><Input type="date" value={installDate} onChange={event => setInstallDate(event.target.value)} /></div>
+                  <div><label className="block font-semibold mb-1">مكان التعليق *</label><Input value={boxLocation} onChange={event => setBoxLocation(event.target.value)} /></div>
+                  <div><label className="block font-semibold mb-1">سبب اختيار المكان *</label><Input value={boxReason} onChange={event => setBoxReason(event.target.value)} /></div>
+                  <div><label className="block font-semibold mb-1">من اختار المكان؟ *</label><Input value={boxChosenBy} onChange={event => setBoxChosenBy(event.target.value)} /></div>
+                </>
+              )}
             </div>
             <div className="rounded-lg border bg-blue-50/40 p-3 space-y-2">
               <p className="font-bold text-blue-900">فريق المشروع المرتبط بالصندوق (اختيار متعدد)</p>
@@ -302,7 +312,7 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
         </div>
         <Card><CardHeader><CardTitle className="text-sm">سجل صناديق الشكاوى الميدانية</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
           {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم الصندوق","رقم المشروع","اسم المشروع","الممول","المحافظة","مصدر التسجيل","عدد الصناديق","مكان التعليق","تاريخ التركيب","من اختار المكان","الحالة","فريق المشروع","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
-            {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{displayBoxNumber(box.boxNumber)}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.funder || "—"}</td><td className="p-2">{box.governorate || "—"}</td><td className="p-2">{box.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</td><td className="p-2">{box.boxCount}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}</td><td className="p-2">{box.projectTeamSnapshot?.map(member => `${member.roleName}: ${member.fullName}`).join("، ") || "—"}</td><td className="p-2">{box.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
+            {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{displayBoxNumber(box.boxNumber)}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.funder || "—"}</td><td className="p-2">{box.governorate || "—"}</td><td className="p-2">{box.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</td><td className="p-2">{box.boxCount}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}{box.notInstalledReason ? <p className="text-rose-700">{box.notInstalledReason}</p> : null}</td><td className="p-2">{box.projectTeamSnapshot?.map(member => `${member.roleName}: ${member.fullName}`).join("، ") || "—"}</td><td className="p-2">{box.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
             {!filteredBoxes.length && <tr><td colSpan={13} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
           </tbody></table>}
         </CardContent></Card>      )}
