@@ -67,14 +67,14 @@ export async function GET(request: Request) {
       select: {
         boxNumber: true, projectNumber: true, projectName: true, funder: true, governorate: true,
         installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true,
-        status: true, branch: true, projectTeamSnapshot: true, createdAt: true,
+        status: true, notInstalledReason: true, branch: true, projectTeamSnapshot: true, createdAt: true,
       },
     })
     rows = records.map(record => ({
       "رقم الصندوق": record.boxNumber, "رقم المشروع": record.projectNumber, "اسم المشروع": record.projectName,
       "الممول": record.funder || "", "المحافظة": record.governorate || "", "مكان التعليق": record.installLocation,
       "تاريخ التعليق": record.installDate, "سبب اختيار المكان": record.reasonForPlace, "من اختار المكان": record.chosenBy,
-      "عدد الصناديق": record.boxCount, "حالة الصندوق": record.status, "الفرع": record.branch,
+      "عدد الصناديق": record.boxCount, "حالة الصندوق": record.status, "سبب عدم التركيب": record.notInstalledReason || "", "الفرع": record.branch,
       "فريق المشروع": teamNames(record.projectTeamSnapshot), "تاريخ التسجيل": dateOnly(record.createdAt),
     }))
   } else {
