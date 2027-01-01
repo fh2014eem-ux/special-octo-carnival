@@ -10,6 +10,7 @@ type TeamMember = {
   phone: string | null
   role: { roleCode: string; roleName: string; recommendedMinimum: number; recommendedMaximum: number | null }
 }
+type TeamRole = { id: string; roleCode: string; roleName: string; recommendedMinimum: number; recommendedMaximum: number | null }
 type PermissionRequest = {
   id: string
   projectNumber: string
@@ -32,6 +33,7 @@ export default function ProjectTeamPermissionsPage() {
   const [projectNumber, setProjectNumber] = useState("")
   const [projectName, setProjectName] = useState("")
   const [members, setMembers] = useState<TeamMember[]>([])
+  const [roles, setRoles] = useState<TeamRole[]>([])
   const [loadingTeam, setLoadingTeam] = useState(false)
   const [teamError, setTeamError] = useState("")
   const [modules, setModules] = useState<string[]>(["AWARENESS_REPORT"])
@@ -93,6 +95,7 @@ export default function ProjectTeamPermissionsPage() {
     setLoadingTeam(true)
     setTeamError("")
     setMembers([])
+    setRoles([])
     setProjectName("")
     try {
       const response = await fetch(`/api/project-team?projectNumber=${encodeURIComponent(number)}`, { cache: "no-store" })
@@ -100,6 +103,7 @@ export default function ProjectTeamPermissionsPage() {
       if (!response.ok) throw new Error(data.error || "تعذر جلب فريق المشروع.")
       setProjectName(data.project?.projectName || "")
       setMembers(Array.isArray(data.members) ? data.members : [])
+      setRoles(Array.isArray(data.roles) ? data.roles : [])
     } catch (error) {
       setTeamError(error instanceof Error ? error.message : "تعذر جلب فريق المشروع.")
     } finally { setLoadingTeam(false) }
@@ -172,6 +176,15 @@ export default function ProjectTeamPermissionsPage() {
         </div>
         {teamError && <p className="text-sm text-rose-700">{teamError}</p>}
         {projectName && <div className="rounded-lg bg-blue-50 p-3 text-sm"><b>{projectNumber}</b> — {projectName}</div>}
+        {projectName && (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {roles.map(role => {
+              const count = members.filter(member => member.role.roleCode === role.roleCode).length
+              const guidance = role.recommendedMaximum ? `الموصى به ${role.recommendedMinimum}–${role.recommendedMaximum} ويمكن الزيادة حسب الحاجة` : role.recommendedMinimum ? `الحد الإرشادي الأدنى ${role.recommendedMinimum} دون حد أقصى` : "عدد مرن حسب حاجة المشروع"
+              return <div key={role.id} className="rounded-lg border bg-slate-50 p-3"><p className="text-xs font-bold">{role.roleName}</p><p className="mt-1 text-lg font-black">{count} <span className="text-xs font-normal text-slate-500">عضو نشط</span></p><p className="text-[10px] text-slate-500">{guidance}</p></div>
+            })}
+          </div>
+        )}
         {projectName && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
