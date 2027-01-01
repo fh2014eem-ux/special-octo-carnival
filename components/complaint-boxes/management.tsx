@@ -15,7 +15,6 @@ type Box = {
   sourceType?: string | null; sourceAwarenessId?: string | null; sourceBoxIndex?: number | null
   status: string; funder?: string | null; governorate?: string | null
   projectTeamSnapshot?: Array<{ roleName: string; fullName: string }>
-  funder?: string | null; branch?: string
   createdAt: string; attachments: Attachment[]
 }
 type Minute = {
@@ -25,6 +24,7 @@ type Minute = {
   proposalsCount: number; inquiriesCount: number; praisesCount: number; rejectedAttachments: number
   rejectionReasons?: string | null; delayStatus: string
   projectTeamSnapshot?: Array<{ roleName: string; fullName: string }>
+  funder?: string | null; branch?: string
   createdAt: string; attachments: Attachment[]
 }
 
