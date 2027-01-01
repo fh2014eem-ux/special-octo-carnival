@@ -44,10 +44,13 @@ export async function GET(request: Request) {
   const status = (params.get("status") || "").trim()
   const delayStatusValue = (params.get("delayStatus") || "").trim()
   const boxNumber = (params.get("boxNumber") || "").trim()
+  const requestedBranch = (params.get("branch") || "").trim()
   const from = (params.get("from") || "").trim()
   const to = (params.get("to") || "").trim()
   const hasOperations = params.get("hasOperations") || "all"
-  const branchScope = isSystemAdministrator(user) || user.role === GENERAL_ADMIN_ROLE ? {} : { branch: { in: branchNames(user.branch || "") } }
+  const branchScope = isSystemAdministrator(user) || user.role === GENERAL_ADMIN_ROLE
+    ? (requestedBranch ? { branch: { in: branchNames(requestedBranch) } } : {})
+    : { branch: { in: branchNames(user.branch || "") } }
 
   let rows: Array<Record<string, string | number | boolean>> = []
   let sheetName = "صناديق الشكاوى الميدانية"
@@ -55,7 +58,7 @@ export async function GET(request: Request) {
     const records = await prisma.fieldBox.findMany({
       where: {
         ...branchScope,
-        ...(projectNumber ? { projectNumber: { contains: projectNumber, mode: "insensitive" } } : {}),
+        ...(projectNumber ? { OR: [{ projectNumber: { contains: projectNumber, mode: "insensitive" as const } }, { projectName: { contains: projectNumber, mode: "insensitive" as const } }] } : {}),
         ...(funder ? { funder: { contains: funder, mode: "insensitive" } } : {}),
         ...(governorate ? { governorate: { contains: governorate, mode: "insensitive" } } : {}),
         ...(status ? { status } : {}),
@@ -79,12 +82,12 @@ export async function GET(request: Request) {
     const records = await prisma.boxOpeningMinute.findMany({
       where: {
         ...branchScope,
-        ...(projectNumber ? { projectNumber: { contains: projectNumber, mode: "insensitive" } } : {}),
+        ...(projectNumber ? { OR: [{ projectNumber: { contains: projectNumber, mode: "insensitive" as const } }, { projectName: { contains: projectNumber, mode: "insensitive" as const } }] } : {}),
         ...(funder || governorate ? { box: { is: {
           ...(funder ? { funder: { contains: funder, mode: "insensitive" as const } } : {}),
           ...(governorate ? { governorate: { contains: governorate, mode: "insensitive" as const } } : {}),
         } } } : {}),
-        ...(boxNumber ? { boxNumber: { contains: boxNumber, mode: "insensitive" } } : {}),
+        ...(boxNumber ? { boxNumber: { contains: boxNumber, mode: "insensitive" as const } } : {}),
         ...(delayStatusValue ? { delayStatus: delayStatusValue } : {}),
         ...(from || to ? { openingDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
         ...(hasOperations === "yes" ? { totalOperations: { gt: 0 } } : hasOperations === "no" ? { totalOperations: 0 } : {}),
