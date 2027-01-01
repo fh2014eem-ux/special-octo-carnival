@@ -334,3 +334,20 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("Processing update concurrency check passed: operation edits and closing attachment writes use compare-and-swap.")
+
+const repeatedAwarenessFormPath = join(process.cwd(), "app", "(main)", "field-activities", "components", "FieldFormContent.tsx")
+const repeatedAwarenessForm = readFileSync(repeatedAwarenessFormPath, "utf8")
+if (
+  !repeatedAwarenessForm.includes('type="number" min="0" step="1" inputMode="numeric" value={s.males}') ||
+  !repeatedAwarenessForm.includes('type="number" min="0" step="1" inputMode="numeric" value={s.females}') ||
+  !repeatedAwarenessForm.includes("setRepeatedSessions(current => current.map((session, index) => index === idx ? { ...session, males:") ||
+  !repeatedAwarenessForm.includes("setRepeatedSessions(current => current.map((session, index) => index === idx ? { ...session, females:")
+) {
+  failures.push("field-activities/components/FieldFormContent.tsx (repeated awareness male/female counts must be independently editable, non-negative, and updated immutably)")
+}
+if (failures.length) {
+  console.error("Repeated awareness beneficiary regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Repeated awareness beneficiary check passed: male and female counts remain separately editable and non-negative.")
