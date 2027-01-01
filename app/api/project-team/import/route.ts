@@ -47,6 +47,7 @@ export async function POST(request: Request) {
   if (file.size > MAX_FILE_SIZE) return NextResponse.json({ error: "حجم الملف يتجاوز 8 ميجابايت." }, { status: 413 })
 
   const sourceSystem = "manual_excel"
+  const fullSnapshot = form.get("mode") === "full_snapshot"
   let rows: Record<string, unknown>[]
   try {
     const workbook = XLSX.read(Buffer.from(await file.arrayBuffer()), { type: "buffer", cellDates: true })
@@ -121,8 +122,10 @@ export async function POST(request: Request) {
   })
 
   let imported = 0
+  let deactivated = 0
   try {
     await prisma.$transaction(async tx => {
+      const importedAssignmentIds: string[] = []
       for (const row of accepted) {
         const existing = await tx.projectTeamAssignment.findFirst({
           where: {
@@ -139,7 +142,9 @@ export async function POST(request: Request) {
               fullName: row.fullName, phone: row.phone || null, userId: row.username ? (userIds.get(row.username) || null) : null, active: true,
               activeFrom: row.activeFrom, activeTo: row.activeTo, notes: row.notes || null, sourceSystem, sourceBatchId: batch.id,
             },
+            select: { id: true },
           })
+          importedAssignmentIds.push(existing.id)
         } else {
           await tx.projectTeamAssignment.create({
             data: {
@@ -148,9 +153,24 @@ export async function POST(request: Request) {
               activeFrom: row.activeFrom, activeTo: row.activeTo, notes: row.notes || null, sourceSystem,
               sourceBatchId: batch.id, createdById: user.id,
             },
+            select: { id: true },
           })
+          importedAssignmentIds.push(created.id)
         }
         imported += 1
+      }
+      // Only an explicitly requested, fully valid snapshot can deactivate omitted
+      // memberships. Incremental uploads never deactivate anyone.
+      if (fullSnapshot && validationErrors.length === 0 && importedAssignmentIds.length > 0) {
+        const result = await tx.projectTeamAssignment.updateMany({
+          where: {
+            projectNumber: { in: projectNumbers },
+            active: true,
+            id: { notIn: importedAssignmentIds },
+          },
+          data: { active: false, activeTo: new Date(), sourceBatchId: batch.id },
+        })
+        deactivated = result.count
       }
       await tx.projectTeamImportBatch.update({
         where: { id: batch.id },
@@ -172,7 +192,9 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     success: true, batchId: batch.id, rowsRead: rows.length, rowsAccepted: imported,
-    rowsRejected: validationErrors.length, validationErrors,
-    message: "تم استيراد الأعضاء المقبولين دون حذف السجلات التاريخية. تُعرض أخطاء الصفوف للمراجعة.",
+    rowsRejected: validationErrors.length, deactivated, validationErrors,
+    message: fullSnapshot && validationErrors.length === 0
+      ? `تم استيراد الدفعة وتعطيل ${deactivated} عضوية مستبعدة دون حذف تاريخها.`
+      : "تم استيراد الأعضاء المقبولين دون حذف السجلات التاريخية أو تعطيل أي عضوية. تُعرض أخطاء الصفوف للمراجعة.",
   }, { status: validationErrors.length ? 207 : 201 })
 }
