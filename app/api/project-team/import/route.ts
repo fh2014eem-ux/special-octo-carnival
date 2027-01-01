@@ -70,6 +70,7 @@ export async function POST(request: Request) {
     const role = roleByCode.get(roleCode) || roleByName.get(rawRole)
     const fullName = cell(row, "اسم العضو", "الاسم", "full_name", "fullName")
     const staffCode = cell(row, "رمز الموظف", "staff_code", "staffCode")
+    const username = cell(row, "اسم المستخدم", "username")
     const phone = cell(row, "الهاتف", "phone")
     const activeFromRaw = cell(row, "تاريخ البداية", "active_from", "activeFrom")
     const activeToRaw = cell(row, "تاريخ النهاية", "active_to", "activeTo")
@@ -83,16 +84,26 @@ export async function POST(request: Request) {
     if (activeToRaw && !activeTo) errors.push("تاريخ النهاية غير صحيح")
     if (activeFrom && activeTo && activeTo < activeFrom) errors.push("تاريخ النهاية يسبق تاريخ البداية")
     if (errors.length) validationErrors.push({ row: index + 2, projectNumber, error: errors.join("؛ ") })
-    else valid.push({ row: index + 2, projectNumber, roleId: role!.id, staffCode, fullName, phone, activeFrom, activeTo })
+    else valid.push({ row: index + 2, projectNumber, roleId: role!.id, staffCode, username, fullName, phone, activeFrom, activeTo })
   })
 
-  const projectNumbers = Array.from(new Set(valid.map(row => row.projectNumber)))
+  const usernames = Array.from(new Set(valid.map(row => row.username).filter(Boolean)))
+  const linkedUsers = usernames.length ? await prisma.user.findMany({ where: { username: { in: usernames }, active: true }, select: { id: true, username: true } }) : []
+  const userIds = new Map(linkedUsers.map(account => [account.username, account.id]))
+  for (const row of valid) {
+    if (row.username && !userIds.has(row.username)) {
+      validationErrors.push({ row: row.row, projectNumber: row.projectNumber, error: "اسم المستخدم غير موجود أو الحساب غير نشط" })
+    }
+  }
+  const validRows = valid.filter(row => !row.username || userIds.has(row.username))
+
+  const projectNumbers = Array.from(new Set(validRows.map(row => row.projectNumber)))
   const projects = await prisma.chmReferenceProject.findMany({
     where: { projectNumber: { in: projectNumbers }, active: true },
     select: { projectNumber: true },
   })
   const knownProjects = new Set(projects.map(project => project.projectNumber))
-  const accepted = valid.filter(row => {
+  const accepted = validRows.filter(row => {
     if (knownProjects.has(row.projectNumber)) return true
     validationErrors.push({ row: row.row, projectNumber: row.projectNumber, error: "المشروع غير موجود أو غير نشط في المرجع المركزي" })
     return false
@@ -124,14 +135,14 @@ export async function POST(request: Request) {
           await tx.projectTeamAssignment.update({
             where: { id: existing.id },
             data: {
-              fullName: row.fullName, phone: row.phone || null, active: true,
+              fullName: row.fullName, phone: row.phone || null, userId: row.username ? userIds.get(row.username) : null, active: true,
               activeFrom: row.activeFrom, activeTo: row.activeTo, sourceSystem, sourceBatchId: batch.id,
             },
           })
         } else {
           await tx.projectTeamAssignment.create({
             data: {
-              projectNumber: row.projectNumber, roleId: row.roleId, staffCode: row.staffCode || null,
+              projectNumber: row.projectNumber, roleId: row.roleId, userId: row.username ? userIds.get(row.username) : null, staffCode: row.staffCode || null,
               fullName: row.fullName, phone: row.phone || null, active: true,
               activeFrom: row.activeFrom, activeTo: row.activeTo, sourceSystem,
               sourceBatchId: batch.id, createdById: user.id,
