@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 
 type Project = { id: string; name: string; branch?: string }
 type ProjectTeamMember = { id: string; fullName: string; staffCode: string | null; role: { roleCode: string; roleName: string } }
+const FORM_TEAM_ROLE_CODES = new Set(["CONSULTANT_ENGINEER", "COMMUNITY_CONSULTANT", "RESIDENT_TECHNICIAN", "AWARENESS_CONSULTANT", "SAVINGS_EMPOWERMENT_TRAINING_CONSULTANT"])
 type Attachment = { id: string; fileName: string; mimeType: string; fileSize: number; createdAt: string }
 type Box = {
   boxNumber: string; projectNumber: string; projectName: string; installLocation: string
@@ -295,7 +296,7 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
             </div>
             <div className="rounded-lg border bg-blue-50/40 p-3 space-y-2">
               <p className="font-bold text-blue-900">فريق المشروع المرتبط بالصندوق (اختيار متعدد)</p>
-              {teamMembers.length ? <div className="grid gap-2 sm:grid-cols-2">{teamMembers.map(member => <label key={member.id} className="flex items-center gap-2 rounded border bg-white p-2"><input type="checkbox" checked={selectedTeamIds.includes(member.id)} onChange={event => setSelectedTeamIds(current => event.target.checked ? [...current, member.id] : current.filter(id => id !== member.id))} /><span>{member.role.roleName}: {member.fullName}</span></label>)}</div> : <p className="text-slate-500">لا توجد عضويات فريق نشطة مرتبطة بالمشروع المحدد.</p>}
+              {teamMembers.some(member => FORM_TEAM_ROLE_CODES.has(member.role.roleCode)) ? <div className="grid gap-2 sm:grid-cols-2">{teamMembers.filter(member => FORM_TEAM_ROLE_CODES.has(member.role.roleCode)).map(member => <label key={member.id} className="flex items-center gap-2 rounded border bg-white p-2"><input type="checkbox" checked={selectedTeamIds.includes(member.id)} onChange={event => setSelectedTeamIds(current => event.target.checked ? [...current, member.id] : current.filter(id => id !== member.id))} /><span>{member.role.roleName}: {member.fullName}</span></label>)}</div> : <p className="text-slate-500">لا توجد عضويات فريق نشطة مرتبطة بالمشروع المحدد.</p>}
             </div>
             <div><label className="block font-semibold mb-1">صور الصندوق أو مستنداته (PDF / JPG / PNG، حتى 5 ملفات)</label><Input key={boxFiles.length ? "box-files-selected" : "box-files-empty"} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onChange={event => setBoxFiles(Array.from(event.target.files || []))} /><p className="mt-1 text-slate-500">{boxFiles.length ? boxFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p></div>
             <div className="flex justify-end"><Button onClick={() => void saveBox()} disabled={saving}>{saving ? "جارٍ الحفظ..." : "حفظ الصندوق"}</Button></div>
