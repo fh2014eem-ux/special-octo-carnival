@@ -387,7 +387,7 @@ if (
   !projectPermissionRoute.includes('status: "PENDING"') ||
   !projectPermissionRoute.includes("projectTeamAssignment.findFirst") ||
   !projectPermissionRoute.includes("tx.projectPermissionRequest.updateMany") ||
-  !projectPermissionRoute.includes('status: "APPROVED"') ||
+  !projectPermissionRoute.includes('decision === "APPROVE" ? "APPROVED" : "REJECTED"') ||
   !projectPermissionRoute.includes("activatedAt: decision === \"APPROVE\"") ||
   !projectPermissionRoute.includes("projectPermissionRequestEvent.create")
 ) {
