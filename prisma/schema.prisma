@@ -36,6 +36,7 @@ model User {
   requestedProjectPermissions ProjectPermissionRequest[] @relation("PermissionTargetUser")
   createdProjectPermissions ProjectPermissionRequest[] @relation("PermissionRequester")
   reviewedProjectPermissions ProjectPermissionRequest[] @relation("PermissionReviewer")
+  projectTeamImportBatches ProjectTeamImportBatch[]
 
   @@map("user")
 }
