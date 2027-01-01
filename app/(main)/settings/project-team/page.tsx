@@ -41,6 +41,9 @@ export default function ProjectTeamPermissionsPage() {
   const [reviewingId, setReviewingId] = useState("")
   const [reviewNote, setReviewNote] = useState("")
   const [notice, setNotice] = useState("")
+  const [teamFile, setTeamFile] = useState<File | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [importSummary, setImportSummary] = useState<{ rowsRead: number; rowsAccepted: number; rowsRejected: number; validationErrors: Array<{ row: number; projectNumber: string; error: string }> } | null>(null)
 
   const loadRequests = useCallback(async () => {
     try {
@@ -55,6 +58,31 @@ export default function ProjectTeamPermissionsPage() {
   }, [])
 
   useEffect(() => { void loadRequests() }, [loadRequests])
+
+
+  async function importTeamFile() {
+    if (!teamFile) { setNotice("اختر ملف Excel لفريق المشروع."); return }
+    setImporting(true)
+    setNotice("")
+    setImportSummary(null)
+    try {
+      const form = new FormData()
+      form.append("file", teamFile)
+      const response = await fetch("/api/project-team/import", { method: "POST", body: form })
+      const data = await response.json()
+      if (!response.ok && response.status !== 207) throw new Error(data.error || "تعذر استيراد فريق المشروع.")
+      setImportSummary({
+        rowsRead: Number(data.rowsRead || 0),
+        rowsAccepted: Number(data.rowsAccepted || 0),
+        rowsRejected: Number(data.rowsRejected || 0),
+        validationErrors: Array.isArray(data.validationErrors) ? data.validationErrors : [],
+      })
+      setNotice(data.message || "اكتملت عملية الاستيراد.")
+      setTeamFile(null)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "تعذر استيراد فريق المشروع.")
+    } finally { setImporting(false) }
+  }
 
   async function searchProject() {
     const number = projectNumber.trim()
@@ -119,6 +147,18 @@ export default function ProjectTeamPermissionsPage() {
         <h1 className="text-xl font-black text-slate-900">فريق المشروع وصلاحيات تطبيق الهاتف</h1>
         <p className="mt-2 text-sm text-slate-600">ابحث برقم المشروع لعرض فريقه، ثم أرسل طلب صلاحيات إلى الاستقبال المركزي. تظل الصلاحيات معلّقة حتى اعتمادها.</p>
       </header>
+
+
+      <section className="rounded-xl border bg-white p-5 space-y-3">
+        <h2 className="font-bold">تحديث فريق المشروع من ملف Excel</h2>
+        <p className="text-xs leading-6 text-slate-500">يتطلب الملف ورقة باسم «فريق_المشروع» أو أن تكون الورقة الأولى مخصصة للفريق، وبالأعمدة: رقم المشروع، الدور أو role_code، اسم العضو، ورمز الموظف (اختياري)، الهاتف (اختياري)، تاريخ البداية والنهاية (اختياري). يدعم تعدد الأعضاء بتكرار صف المشروع والدور. الاستيراد يحدّث السجلات المطابقة ولا يحذف التاريخ.</p>
+        <input type="file" accept=".xlsx,.xls,.csv" onChange={event => { setTeamFile(event.target.files?.[0] || null); setImportSummary(null) }} className="w-full rounded-lg border p-2 text-sm" />
+        <button onClick={() => void importTeamFile()} disabled={!teamFile || importing} className="rounded-lg bg-slate-800 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">{importing ? "جارٍ فحص واستيراد الملف..." : "فحص واستيراد فريق المشروع"}</button>
+        {importSummary && <div className="rounded-lg border bg-slate-50 p-3 text-sm">
+          <p>الصفوف المقروءة: {importSummary.rowsRead} — المقبولة: {importSummary.rowsAccepted} — المرفوضة: {importSummary.rowsRejected}</p>
+          {importSummary.validationErrors.length > 0 && <ul className="mt-2 list-disc space-y-1 pr-5 text-rose-700">{importSummary.validationErrors.map((error, index) => <li key={index}>صف {error.row} — {error.projectNumber || "دون رقم مشروع"}: {error.error}</li>)}</ul>}
+        </div>}
+      </section>
 
       <section className="rounded-xl border bg-white p-5 space-y-3">
         <h2 className="font-bold">البحث عن المشروع وفريقه</h2>
