@@ -136,7 +136,7 @@ export async function POST(request: Request) {
           await tx.projectTeamAssignment.update({
             where: { id: existing.id },
             data: {
-              fullName: row.fullName, phone: row.phone || null, userId: row.username ? userIds.get(row.username) : null, active: true,
+              fullName: row.fullName, phone: row.phone || null, userId: row.username ? (userIds.get(row.username) || null) : null, active: true,
               activeFrom: row.activeFrom, activeTo: row.activeTo, notes: row.notes || null, sourceSystem, sourceBatchId: batch.id,
             },
           })
