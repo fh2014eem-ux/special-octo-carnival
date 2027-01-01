@@ -16,6 +16,7 @@ export const NAV_ITEMS = [
   { name: "المخزون والطلبات", href: "/inventory", icon: "🏷️" },
   { name: "إدارة المستخدمين", href: "/users", icon: "👥" },
   { name: "الإعدادات", href: "/settings", icon: "⚙️" },
+  { name: "فريق المشروع وصلاحيات الهاتف", href: "/settings/project-team", icon: "📱" },
 ]
 
 export function Sidebar() {
