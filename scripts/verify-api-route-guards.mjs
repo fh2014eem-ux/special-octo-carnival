@@ -426,3 +426,24 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("Project team, central mobile permission, and complaint box export regression checks passed.")
+
+
+const boxStatusRoute = readFileSync(boxRoutePath, "utf8")
+const boxManagementPath = join(process.cwd(), "components", "complaint-boxes", "management.tsx")
+const boxManagement = readFileSync(boxManagementPath, "utf8")
+const boxExportRoute = readFileSync(boxExportPath, "utf8")
+if (
+  !boxStatusRoute.includes('new Set(["يعمل", "متوقف مؤقتاً", "لم تُركّب"])') ||
+  !boxStatusRoute.includes("notInstalledReason") ||
+  !boxManagement.includes('value="لم تُركّب"') ||
+  !boxManagement.includes("setBoxStatus") ||
+  !boxExportRoute.includes('"سبب عدم التركيب"')
+) {
+  failures.push("complaint-boxes status workflow (operating, paused, and not-installed states must validate, display, and export consistently)")
+}
+if (failures.length) {
+  console.error("Complaint box status regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Complaint box status workflow verified: operating, paused, and not-installed records are supported.")
