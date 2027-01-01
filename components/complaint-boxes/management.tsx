@@ -304,6 +304,7 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
         </Card>
       )}
       {recordTab === "view" && (
+        <>
                 <div className="grid gap-2 rounded-lg border bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
           <Input value={boxProjectFilter} onChange={event => setBoxProjectFilter(event.target.value)} placeholder="فلترة بالمشروع أو رقمه" />
           <Input value={boxFunderFilter} onChange={event => setBoxFunderFilter(event.target.value)} placeholder="الممول" />
@@ -316,7 +317,9 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
             {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{displayBoxNumber(box.boxNumber)}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.funder || "—"}</td><td className="p-2">{box.governorate || "—"}</td><td className="p-2">{box.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</td><td className="p-2">{box.boxCount}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}{box.notInstalledReason ? <p className="text-rose-700">{box.notInstalledReason}</p> : null}</td><td className="p-2">{box.projectTeamSnapshot?.map(member => `${member.roleName}: ${member.fullName}`).join("، ") || "—"}</td><td className="p-2">{box.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
             {!filteredBoxes.length && <tr><td colSpan={13} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
           </tbody></table>}
-        </CardContent></Card>      )}
+        </CardContent></Card>
+        </>
+      )}
       </div>}
 
       {activeTab === "minutes" && <div className="space-y-6">
