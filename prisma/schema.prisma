@@ -282,6 +282,7 @@ model FieldBox {
   projectSector            String?
   projectUnit              String?
   funder                   String?
+  projectTeamSnapshot      Json?     @db.JsonB
   notInstalledReason       String?
   statusUpdatedAt          DateTime? @db.Timestamp(3)
   statusUpdatedBy          String?
@@ -346,6 +347,7 @@ model BoxOpeningMinute {
   deliveryDelayReason String?
   openingDelayReason  String?
   submittedVia        String    @default("يدوياً")
+  projectTeamSnapshot Json?     @db.JsonB
 
   box         FieldBox                     @relation(fields: [boxNumber], references: [boxNumber], onDelete: Restrict, onUpdate: Cascade)
   attachments BoxOpeningMinuteAttachment[]
