@@ -11,7 +11,10 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
   try {
     const grants = await prisma.projectPermissionRequest.findMany({
-      where: { userId: user.id, status: "APPROVED", activatedAt: { not: null } },
+      where: {
+        userId: user.id, status: "APPROVED", activatedAt: { not: null },
+        project: { active: true, teamAssignments: { some: { userId: user.id, active: true } } },
+      },
       orderBy: { activatedAt: "desc" },
       select: {
         id: true, projectNumber: true, modules: true, activatedAt: true,
@@ -19,7 +22,7 @@ export async function GET() {
       },
     })
     return NextResponse.json({
-      permissions: grants.filter(grant => grant.project.active).map(grant => ({
+      permissions: grants.map(grant => ({
         requestId: grant.id, projectNumber: grant.projectNumber,
         projectName: grant.project.projectName, modules: grant.modules, activatedAt: grant.activatedAt,
       })),
