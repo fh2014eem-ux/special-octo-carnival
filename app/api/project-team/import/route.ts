@@ -23,6 +23,7 @@ function cell(row: Record<string, unknown>, ...keys: string[]) {
     const value = row[key]
     if (typeof value === "string" && value.trim()) return value.trim()
     if (typeof value === "number") return String(value)
+    if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0, 10)
   }
   return ""
 }
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
   if (!(file instanceof File) || file.size === 0) return NextResponse.json({ error: "اختر ملف Excel لفريق المشروع." }, { status: 422 })
   if (file.size > MAX_FILE_SIZE) return NextResponse.json({ error: "حجم الملف يتجاوز 8 ميجابايت." }, { status: 413 })
 
-  const sourceSystem = form.get("sourceSystem") === "mic_sync" ? "mic_sync" : "manual_excel"
+  const sourceSystem = "manual_excel"
   let rows: Record<string, unknown>[]
   try {
     const workbook = XLSX.read(Buffer.from(await file.arrayBuffer()), { type: "buffer", cellDates: true })
