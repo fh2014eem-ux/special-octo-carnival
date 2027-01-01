@@ -139,6 +139,16 @@ export async function PATCH(request: Request) {
       select: { id: true, status: true, projectNumber: true, userId: true, modules: true },
     })
     if (!existing) return NextResponse.json({ error: "طلب الصلاحيات غير موجود أو خارج نطاق فرعك." }, { status: 404 })
+    if (decision === "APPROVE") {
+      const membership = await prisma.projectTeamAssignment.findFirst({
+        where: { projectNumber: existing.projectNumber, userId: existing.userId, active: true },
+        select: { id: true },
+      })
+      const targetUser = await prisma.user.findFirst({ where: { id: existing.userId, active: true }, select: { id: true } })
+      if (!membership || !targetUser) {
+        return NextResponse.json({ error: "تعذر الاعتماد: عضوية المستفيد في فريق المشروع أو حسابه لم يعد نشطاً." }, { status: 409 })
+      }
+    }
     const status = decision === "APPROVE" ? "APPROVED" : "REJECTED"
     const reviewedAt = new Date()
     const updated = await prisma.$transaction(async tx => {
