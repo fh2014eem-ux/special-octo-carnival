@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   const roleByCode = new Map(roles.map(role => [role.roleCode, role]))
   const roleByName = new Map(roles.map(role => [role.roleName, role]))
   const validationErrors: Array<{ row: number; projectNumber: string; error: string }> = []
-  const valid: Array<{ row: number; projectNumber: string; roleId: string; staffCode: string; fullName: string; phone: string; activeFrom: Date | null; activeTo: Date | null }> = []
+  const valid: Array<{ row: number; projectNumber: string; roleId: string; staffCode: string; username: string; fullName: string; phone: string; notes: string; activeFrom: Date | null; activeTo: Date | null }> = []
 
   rows.forEach((row, index) => {
     const projectNumber = cell(row, "رقم المشروع", "project_number", "projectNumber")
@@ -146,9 +146,9 @@ export async function POST(request: Request) {
           })
           importedAssignmentIds.push(existing.id)
         } else {
-          await tx.projectTeamAssignment.create({
+          const created = await tx.projectTeamAssignment.create({
             data: {
-              projectNumber: row.projectNumber, roleId: row.roleId, userId: row.username ? userIds.get(row.username) : null, staffCode: row.staffCode || null,
+              projectNumber: row.projectNumber, roleId: row.roleId, userId: row.username ? (userIds.get(row.username) || null) : null, staffCode: row.staffCode || null,
               fullName: row.fullName, phone: row.phone || null, active: true,
               activeFrom: row.activeFrom, activeTo: row.activeTo, notes: row.notes || null, sourceSystem,
               sourceBatchId: batch.id, createdById: user.id,
