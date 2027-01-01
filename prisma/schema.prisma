@@ -712,6 +712,7 @@ model ProjectTeamAssignment {
   project ChmReferenceProject @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
   role    ProjectTeamRole     @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   user    User?               @relation("ProjectTeamUser", fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  batch   ProjectTeamImportBatch? @relation(fields: [sourceBatchId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@unique([projectNumber, roleId, staffCode])
   @@index([projectNumber, active, roleId])
@@ -760,4 +761,26 @@ model ProjectPermissionRequestEvent {
 
   @@index([requestId, createdAt])
   @@map("project_permission_request_events")
+}
+
+
+model ProjectTeamImportBatch {
+  id               String   @id @default(uuid())
+  fileName         String   @map("file_name")
+  sourceSystem     String   @map("source_system")
+  status           String   @default("VALIDATING")
+  rowsRead         Int      @default(0) @map("rows_read")
+  rowsAccepted     Int      @default(0) @map("rows_accepted")
+  rowsRejected     Int      @default(0) @map("rows_rejected")
+  validationErrors Json?    @map("validation_errors") @db.JsonB
+  importedById     String?  @map("imported_by_id")
+  startedAt        DateTime @default(now()) @map("started_at") @db.Timestamp(3)
+  completedAt      DateTime? @map("completed_at") @db.Timestamp(3)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamp(3)
+
+  importedBy User? @relation(fields: [importedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  assignments ProjectTeamAssignment[]
+
+  @@index([status, startedAt])
+  @@map("project_team_import_batches")
 }
