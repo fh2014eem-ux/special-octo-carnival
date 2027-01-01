@@ -43,6 +43,7 @@ export default function ComplaintBoxesOverviewPage() {
   const summary = useMemo(() => {
     const projectsWithBoxes = new Set(boxes.map(box => box.projectNumber))
     const projectsWithMinutes = new Set(minutes.map(minute => minute.projectNumber))
+    const boxesWithMinutes = new Set(minutes.map(minute => minute.boxNumber))
     const completed = projects.filter(project => {
       const status = String(project.details?.["حالة المشروع"] || project.details?.["status"] || "")
       return /منجز|مكتمل|مغلق/i.test(status)
@@ -55,6 +56,7 @@ export default function ComplaintBoxesOverviewPage() {
       boxes: boxes.length, minutes: minutes.length, projects: projects.length,
       projectsWithBoxes: projectsWithBoxes.size, projectsWithoutBoxes: Math.max(0, projects.length - projectsWithBoxes.size),
       projectsWithMinutes: projectsWithMinutes.size, projectsWithoutMinutes: Math.max(0, projects.length - projectsWithMinutes.size),
+      boxesWithoutMinutes: boxes.filter(box => !boxesWithMinutes.has((box as Box & { boxNumber?: string }).boxNumber || "")).length,
       completed, paused, inProgress, notStarted: Math.max(0, projects.length - completed - paused - inProgress),
       late, withOperations,
     }
@@ -67,6 +69,7 @@ export default function ComplaintBoxesOverviewPage() {
     ["المشاريع بلا صناديق", summary.projectsWithoutBoxes],
     ["المشاريع التي لديها محاضر", summary.projectsWithMinutes],
     ["المشاريع بلا محاضر مدخلة", summary.projectsWithoutMinutes],
+    ["صناديق بلا محاضر فتح", summary.boxesWithoutMinutes],
     ["المحاضر المتأخرة", summary.late],
     ["محاضر تتضمن عمليات", summary.withOperations],
   ] as const
@@ -96,7 +99,7 @@ export default function ComplaintBoxesOverviewPage() {
           <section className="rounded-xl border bg-white p-5 space-y-3">
             <h2 className="font-bold">حالة المشاريع في المرجع المركزي</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[["منجزة", summary.completed],["تحت التنفيذ",summary.inProgress],["متوقفة مؤقتاً",summary.paused],["لم تبدأ / حالة غير مصنفة",summary.notStarted]].map(([label,value]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-bold">{value}</p></div>)}
+              {[["منجزة", summary.completed],["تحت التنفيذ",summary.inProgress],["متوقفة مؤقتاً",summary.paused],["لم تبدأ / حالة غير مصنفة",summary.notStarted]].map(([label,value]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-bold">{value}</p><p className="text-[11px] text-slate-500">{summary.projects ? ((Number(value) / summary.projects) * 100).toFixed(1) : "0.0"}% من المشاريع المعروضة</p></div>)}
             </div>
             <p className="text-xs text-slate-500">تُحسب هذه الأرقام من المشاريع التي أعادها المرجع المركزي في هذه الاستجابة (حتى 1,000 مشروع)، ولا تُعد نسبة إنجاز تعاقدية إذا كانت حالة المشروع غير متاحة أو غير موحدة.</p>
           </section>
