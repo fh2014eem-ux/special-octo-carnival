@@ -122,7 +122,7 @@ export async function POST(request: Request) {
   }
 
   async function projectTeamSnapshot(projectNumber: string, rawIds: unknown) {
-    const ids = Array.isArray(rawIds) ? Array.from(new Set(rawIds.filter((value): value is string => typeof value === "string" && value.trim()).map(value => value.trim()))) : []
+    const ids = Array.isArray(rawIds) ? Array.from(new Set(rawIds.filter((value): value is string => typeof value === "string" && value.trim().length > 0).map(value => value.trim()))) : []
     if (!ids.length) return []
     const assignments = await prisma.projectTeamAssignment.findMany({
       where: { id: { in: ids }, projectNumber, active: true },
