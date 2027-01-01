@@ -199,6 +199,18 @@ export async function POST(request: Request) {
   }
 
   const sessions = Array.isArray(payload.repeatedSessions) ? payload.repeatedSessions : []
+  const invalidSessionCount = sessions.some(session => {
+    const item = session && typeof session === "object" ? session as Record<string, unknown> : {}
+    return ["males", "females"].some(key => {
+      const raw = item[key]
+      if (raw === "" || raw === null || raw === undefined) return false
+      const value = Number(raw)
+      return !Number.isInteger(value) || value < 0 || value > 1000000
+    })
+  })
+  if (invalidSessionCount) {
+    return NextResponse.json({ error: "يجب أن يكون عدد الذكور وعدد الإناث أعداداً صحيحة غير سالبة، وألا يتجاوز كل حقل مليوناً." }, { status: 422 })
+  }
   const sessionTotals = sessions.reduce((totals, session) => {
     const item = session && typeof session === "object" ? session as Record<string, unknown> : {}
     totals.men += countValue(item.males)
