@@ -27,6 +27,9 @@ const EMPTY: InventoryData = { balances: [], requests: [], movements: [] }
 export default function InventoryPage() {
   const [data, setData] = useState<InventoryData>(EMPTY)
   const [loading, setLoading] = useState(true)
+  const [activeTab, setActiveTab] = useState<"requests" | "inventory" | "projects">("requests")
+  const [movementSearch, setMovementSearch] = useState("")
+  const [balanceSearch, setBalanceSearch] = useState("")
   const [saving, setSaving] = useState(false)
   const [stockSaving, setStockSaving] = useState(false)
   const [itemName, setItemName] = useState("")
@@ -169,6 +172,13 @@ export default function InventoryPage() {
         <p className="mt-2 text-sm text-gray-600">بيانات مباشرة من قاعدة البيانات، مع فصل طلب المواد عن حركة التوريد أو الصرف الفعلية.</p>
       </header>
 
+      <nav aria-label="نوافذ إدارة المخزون" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Button type="button" variant={activeTab === "requests" ? "default" : "outline"} onClick={() => setActiveTab("requests")} className="min-h-12">طلب مواد</Button>
+        <Button type="button" variant={activeTab === "inventory" ? "default" : "outline"} onClick={() => setActiveTab("inventory")} className="min-h-12">إدارة المخزون</Button>
+        <Button type="button" variant={activeTab === "projects" ? "default" : "outline"} onClick={() => setActiveTab("projects")} className="min-h-12">المواد المصروفة في المشاريع</Button>
+      </nav>
+
+      {activeTab === "requests" && <>
       {data.canCreateRequests && <Card>
         <CardHeader><CardTitle>تسجيل طلب مواد جديد</CardTitle></CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -191,6 +201,9 @@ export default function InventoryPage() {
         </CardContent>
       </Card>}
 
+      </>}
+
+      {activeTab === "inventory" && <>
       {data.canIssueStock && <Card>
         <CardHeader><CardTitle>صرف مواد من رصيد الفرع</CardTitle></CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -236,7 +249,9 @@ export default function InventoryPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      </>}
+
+      {activeTab === "requests" && <Card>
         <CardHeader><CardTitle>سجل طلبات المخزون</CardTitle></CardHeader>
         <CardContent className="space-y-3 overflow-x-auto">
           {data.canReceiveRequests && <label className="block max-w-md space-y-1 text-sm"><span>اسم المستلم عند إثبات الاستلام</span><Input value={recipientName} onChange={e => setRecipientName(e.target.value)} placeholder="اسم الشخص الذي استلم المواد" /></label>}
@@ -247,15 +262,18 @@ export default function InventoryPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader><CardTitle>دفتر حركات المخزون</CardTitle></CardHeader>
-        <CardContent className="overflow-x-auto">
-          {data.movements.length === 0 ? <p className="p-4 text-sm text-gray-500">لا توجد حركات مرحلة. سيظهر التوريد والصرف والإرجاع والتسويات هنا بعد تنفيذها واعتمادها.</p> : (
+      </>}
+
+      {activeTab === "projects" && <Card>
+        <CardHeader><CardTitle>المواد المصروفة في المشاريع</CardTitle></CardHeader>
+        <CardContent className="space-y-3 overflow-x-auto">
+          <label className="block max-w-md space-y-1 text-sm"><span>تصفية حسب المشروع أو الصنف أو رقم الحركة</span><Input value={movementSearch} onChange={e => setMovementSearch(e.target.value)} placeholder="ابحث في حركات الصرف..." /></label>
+          {data.movements.filter(row => [row.projectNumber, row.projectName, row.itemName, row.movementNumber].some(value => String(value || "").toLocaleLowerCase().includes(movementSearch.trim().toLocaleLowerCase()))).filter(row => /ISSUE|صرف|إصدار/i.test(row.movementType)).length === 0 ? <p className="p-4 text-sm text-gray-500">لا توجد حركات مرحلة. سيظهر التوريد والصرف والإرجاع والتسويات هنا بعد تنفيذها واعتمادها.</p> : (
             <table className="w-full text-sm"><thead><tr className="border-b bg-gray-50"><th className="p-3">رقم الحركة</th><th className="p-3">التاريخ</th><th className="p-3">النوع</th><th className="p-3">الصنف</th><th className="p-3">الكمية</th><th className="p-3">قبل</th><th className="p-3">بعد</th><th className="p-3">الفرع</th></tr></thead>
-              <tbody>{data.movements.map(row => <tr key={row.id} className="border-b"><td className="p-3 font-mono">{row.movementNumber}</td><td className="p-3">{new Date(row.movementDate).toLocaleDateString("ar-YE")}</td><td className="p-3">{row.movementType}</td><td className="p-3">{row.itemName} ({row.unit})</td><td className="p-3">{row.quantity}</td><td className="p-3">{row.balanceBefore}</td><td className="p-3">{row.balanceAfter}</td><td className="p-3">{row.branch}</td></tr>)}</tbody></table>
+              <tbody>{data.movements.filter(row => [row.projectNumber, row.projectName, row.itemName, row.movementNumber].some(value => String(value || "").toLocaleLowerCase().includes(movementSearch.trim().toLocaleLowerCase()))).filter(row => /ISSUE|صرف|إصدار/i.test(row.movementType)).map(row => <tr key={row.id} className="border-b"><td className="p-3 font-mono">{row.movementNumber}</td><td className="p-3">{new Date(row.movementDate).toLocaleDateString("ar-YE")}</td><td className="p-3">{row.movementType}</td><td className="p-3">{row.itemName} ({row.unit})</td><td className="p-3">{row.quantity}</td><td className="p-3">{row.balanceBefore}</td><td className="p-3">{row.balanceAfter}</td><td className="p-3">{row.branch}</td></tr>)}</tbody></table>
           )}
         </CardContent>
-      </Card>
+      </Card>}
     </div>
   )
 }
