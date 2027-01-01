@@ -282,6 +282,7 @@ model FieldBox {
   projectSector            String?
   projectUnit              String?
   funder                   String?
+  governorate              String?
   projectTeamSnapshot      Json?     @db.JsonB
   notInstalledReason       String?
   statusUpdatedAt          DateTime? @db.Timestamp(3)
