@@ -1,0 +1,1 @@
+ALTER TABLE "FieldBox" ADD COLUMN "governorate" TEXT;
