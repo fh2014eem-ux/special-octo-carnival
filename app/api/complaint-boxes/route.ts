@@ -30,7 +30,7 @@ function projectDataText(data: unknown, keys: string[]) {
     ? record.sourceColumns as Record<string, unknown> : record
   for (const key of keys) {
     const value = source[key] ?? record[key]
-    if (typeof value === "string" && value.trim()) return value.trim()
+    if (typeof value === "string" && value.trim().length > 0) return value.trim()
   }
   return ""
 }
