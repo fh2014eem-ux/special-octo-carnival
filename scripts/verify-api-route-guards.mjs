@@ -389,7 +389,8 @@ if (
   !projectPermissionRoute.includes("tx.projectPermissionRequest.updateMany") ||
   !projectPermissionRoute.includes('decision === "APPROVE" ? "APPROVED" : "REJECTED"') ||
   !projectPermissionRoute.includes("activatedAt: decision === \"APPROVE\"") ||
-  !projectPermissionRoute.includes("projectPermissionRequestEvent.create")
+  !projectPermissionRoute.includes("projectPermissionRequestEvent.create") ||
+  !projectPermissionRoute.includes("تعذر الاعتماد: عضوية المستفيد")
 ) {
   failures.push("intake/project-permissions/route.ts (mobile permission grants must pass central approval and be audited)")
 }
@@ -397,7 +398,8 @@ const mobilePermissionsPath = join(apiRoot, "mobile", "permissions", "route.ts")
 const mobilePermissions = readFileSync(mobilePermissionsPath, "utf8")
 if (
   !mobilePermissions.includes('status: "APPROVED"') ||
-  !mobilePermissions.includes("activatedAt: { not: null }")
+  !mobilePermissions.includes("activatedAt: { not: null }") ||
+  !mobilePermissions.includes("teamAssignments: { some: { userId: user.id, active: true } }")
 ) {
   failures.push("mobile/permissions/route.ts (mobile access must read approved and activated grants only)")
 }
