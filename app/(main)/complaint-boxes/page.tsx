@@ -1,307 +1,107 @@
 "use client"
 
-import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { toast } from "sonner"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
+import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 
-type Project = { id: string; name: string; branch?: string }
-type ProjectTeamMember = { id: string; fullName: string; staffCode: string | null; role: { roleCode: string; roleName: string } }
-type Attachment = { id: string; fileName: string; mimeType: string; fileSize: number; createdAt: string }
-type Box = {
-  boxNumber: string; projectNumber: string; projectName: string; installLocation: string
-  installDate: string; reasonForPlace: string; chosenBy: string; boxCount: number
-  sourceType?: string | null; sourceAwarenessId?: string | null; sourceBoxIndex?: number | null
-  status: string; createdAt: string; attachments: Attachment[]
-}
-type Minute = {
-  id: string; minuteNumber: string; boxNumber: string; projectNumber: string; projectName: string
-  openingDate: string; expectedDate: string; minutesDate: string; deliveryDate: string; entryDate: string
-  totalOperations: number; complaintsCount: number; reportsCount: number; requestsCount: number
-  proposalsCount: number; inquiriesCount: number; praisesCount: number; rejectedAttachments: number
-  rejectionReasons?: string | null; delayStatus: string; createdAt: string; attachments: Attachment[]
-}
+type Box = { projectNumber: string; status: string; funder?: string | null }
+type Minute = { projectNumber: string; totalOperations: number; delayStatus: string }
+type Project = { id: string; name: string; funder?: string; details?: Record<string, unknown> }
 
-function displayBoxNumber(value: string) {
-  if (value.startsWith("AWR-") || value.startsWith("SYS-MAN-") || /^BOX-.+-.+$/.test(value)) return "غير مرقم"
-  return value || "غير مرقم"
-}
-
-export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | "minutes" } = {}) {
-  const [activeTab, setActiveTab] = useState<"boxes" | "minutes">(fixedTab || "boxes")
-  const [recordTab, setRecordTab] = useState<"view" | "create">("view")
-  const [projects, setProjects] = useState<Project[]>([])
-  const [searchProjectNo, setSearchProjectNo] = useState("")
-  const [searchProjectName, setSearchProjectName] = useState("")
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null)
+export default function ComplaintBoxesOverviewPage() {
   const [boxes, setBoxes] = useState<Box[]>([])
   const [minutes, setMinutes] = useState<Minute[]>([])
-  const [teamMembers, setTeamMembers] = useState<ProjectTeamMember[]>([])
-  const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-
-  const [boxNumber, setBoxNumber] = useState("")
-  const [boxesCount, setBoxesCount] = useState(1)
-  const [installDate, setInstallDate] = useState("")
-  const [boxLocation, setBoxLocation] = useState("")
-  const [boxReason, setBoxReason] = useState("")
-  const [boxChosenBy, setBoxChosenBy] = useState("")
-  const [boxFiles, setBoxFiles] = useState<File[]>([])
-
-  const [selectedBoxId, setSelectedBoxId] = useState("")
-  const selectedBox = boxes.find(box => box.boxNumber === selectedBoxId) || null
-  const [minutesOpeningDate, setMinutesOpeningDate] = useState("")
-  const [minutesDate, setMinutesDate] = useState("")
-  const [deliveryDate, setDeliveryDate] = useState("")
-  const [expectedDate, setExpectedDate] = useState("")
-  const [openingCommittee, setOpeningCommittee] = useState("")
-  const [minuteFiles, setMinuteFiles] = useState<File[]>([])
-  const [totalAccepted, setTotalAccepted] = useState(0)
-  const [totalRejected, setTotalRejected] = useState(0)
-  const [rejectionReason, setRejectionReason] = useState("")
-  const [complaints, setComplaints] = useState(0)
-  const [reports, setReports] = useState(0)
-  const [requests, setRequests] = useState(0)
-  const [suggestions, setSuggestions] = useState(0)
-  const [inquiries, setInquiries] = useState(0)
-  const [compliments, setCompliments] = useState(0)
-
-  const loadRecords = useCallback(async () => {
-    setLoading(true)
-    try {
-      const [boxResponse, minuteResponse] = await Promise.all([
-        fetch("/api/complaint-boxes?kind=boxes", { cache: "no-store" }),
-        fetch("/api/complaint-boxes?kind=minutes", { cache: "no-store" }),
-      ])
-      const [boxData, minuteData] = await Promise.all([boxResponse.json(), minuteResponse.json()])
-      if (!boxResponse.ok) throw new Error(boxData.error || "تعذر جلب الصناديق.")
-      if (!minuteResponse.ok) throw new Error(minuteData.error || "تعذر جلب المحاضر.")
-      setBoxes(Array.isArray(boxData.items) ? boxData.items : [])
-      setMinutes(Array.isArray(minuteData.items) ? minuteData.items : [])
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر تحميل السجلات.")
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => { void loadRecords() }, [loadRecords])
+  const [error, setError] = useState("")
 
   useEffect(() => {
-    const number = searchProjectNo.trim()
-    const name = searchProjectName.trim()
-    if (!number && !name) { setProjects([]); return }
-    const params = new URLSearchParams({ kind: "projects" })
-    if (number) params.set("number", number)
-    if (name) params.set("name", name)
     let active = true
-    const load = async () => {
+    async function load() {
+      setLoading(true)
+      setError("")
       try {
-        const response = await fetch(`/api/reference-data?${params.toString()}`, { cache: "no-store" })
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.error || "تعذر البحث عن المشاريع.")
-        if (active) setProjects(Array.isArray(data.items) ? data.items : [])
-      } catch (error) {
-        if (active) toast.error(error instanceof Error ? error.message : "تعذر البحث عن المشاريع.")
-      }
+        const responses = await Promise.all([
+          fetch("/api/complaint-boxes?kind=boxes", { cache: "no-store" }),
+          fetch("/api/complaint-boxes?kind=minutes", { cache: "no-store" }),
+          fetch("/api/reference-data?kind=projects", { cache: "no-store" }),
+        ])
+        const payloads = await Promise.all(responses.map(response => response.json()))
+        const failed = responses.findIndex(response => !response.ok)
+        if (failed >= 0) throw new Error(payloads[failed]?.error || "تعذر تحميل المؤشرات.")
+        if (!active) return
+        setBoxes(Array.isArray(payloads[0].items) ? payloads[0].items : [])
+        setMinutes(Array.isArray(payloads[1].items) ? payloads[1].items : [])
+        setProjects(Array.isArray(payloads[2].items) ? payloads[2].items : [])
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "تعذر تحميل المؤشرات.")
+      } finally { if (active) setLoading(false) }
     }
     void load()
     return () => { active = false }
-  }, [searchProjectNo, searchProjectName])
+  }, [])
 
-
-  useEffect(() => {
-    const projectNumber = selectedProject?.id || selectedBox?.projectNumber
-    setSelectedTeamIds([])
-    if (!projectNumber) { setTeamMembers([]); return }
-    let active = true
-    fetch(`/api/project-team?projectNumber=${encodeURIComponent(projectNumber)}`, { cache: "no-store" })
-      .then(async response => {
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.error || "تعذر جلب فريق المشروع.")
-        if (active) setTeamMembers(Array.isArray(data.members) ? data.members : [])
-      })
-      .catch(error => { if (active) toast.error(error instanceof Error ? error.message : "تعذر جلب فريق المشروع.") })
-    return () => { active = false }
-  }, [selectedProject?.id, selectedBox?.projectNumber])
-
-  const calculatedSum = useMemo(
-    () => complaints + reports + requests + suggestions + inquiries + compliments,
-    [complaints, reports, requests, suggestions, inquiries, compliments],
-  )
-  const isValidSum = calculatedSum === totalAccepted
-  const filteredBoxes = boxes
-  const filteredMinutes = minutes
-  const delay = useMemo(() => {
-    if (!expectedDate || !minutesOpeningDate) return "—"
-    const days = Math.ceil((Date.parse(minutesOpeningDate) - Date.parse(expectedDate)) / 86400000)
-    return days <= 0 ? "ضمن المدة" : days <= 3 ? "تأخير بسيط" : "متأخر"
-  }, [expectedDate, minutesOpeningDate])
-
-  async function saveBox() {
-    if (!selectedProject) { toast.error("يرجى اختيار المشروع من المرجع المركزي."); return }
-    setSaving(true)
-    try {
-      const form = new FormData()
-      form.append("payload", JSON.stringify({
-        kind: "box", projectNumber: selectedProject.id, boxNumber, boxCount: boxesCount,
-        installDate, installLocation: boxLocation, reasonForPlace: boxReason, chosenBy: boxChosenBy,
-        teamAssignmentIds: selectedTeamIds,
-      }))
-      boxFiles.forEach(file => form.append("attachments", file))
-      const response = await fetch("/api/complaint-boxes", { method: "POST", body: form })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || "تعذر حفظ الصندوق.")
-      toast.success("تم حفظ الصندوق ومرفقاته في قاعدة البيانات.")
-      setBoxNumber(""); setBoxesCount(1); setInstallDate(""); setBoxLocation(""); setBoxReason(""); setBoxChosenBy(""); setBoxFiles([])
-      await loadRecords()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر حفظ الصندوق.")
-    } finally { setSaving(false) }
-  }
-
-  async function saveMinute() {
-    if (!selectedBox) { toast.error("يرجى اختيار صندوق مسجل."); return }
-    if (!minutesOpeningDate || !expectedDate || !minutesDate || !deliveryDate || !openingCommittee.trim()) {
-      toast.error("يرجى استكمال تواريخ الفتح والتسليم وتاريخ المحضر واسم لجنة الفتح.")
-      return
+  const summary = useMemo(() => {
+    const projectsWithBoxes = new Set(boxes.map(box => box.projectNumber))
+    const projectsWithMinutes = new Set(minutes.map(minute => minute.projectNumber))
+    const completed = projects.filter(project => {
+      const status = String(project.details?.["حالة المشروع"] || project.details?.["status"] || "")
+      return /منجز|مكتمل|مغلق/i.test(status)
+    }).length
+    const paused = projects.filter(project => /متوقف|معلق/i.test(String(project.details?.["حالة المشروع"] || project.details?.["status"] || ""))).length
+    const inProgress = projects.filter(project => /تحت التنفيذ|جاري|قيد التنفيذ/i.test(String(project.details?.["حالة المشروع"] || project.details?.["status"] || ""))).length
+    const late = minutes.filter(minute => /متأخر|تأخير/i.test(minute.delayStatus)).length
+    const withOperations = minutes.filter(minute => minute.totalOperations > 0).length
+    return {
+      boxes: boxes.length, minutes: minutes.length, projects: projects.length,
+      projectsWithBoxes: projectsWithBoxes.size, projectsWithoutBoxes: Math.max(0, projects.length - projectsWithBoxes.size),
+      projectsWithMinutes: projectsWithMinutes.size, projectsWithoutMinutes: Math.max(0, projects.length - projectsWithMinutes.size),
+      completed, paused, inProgress, notStarted: Math.max(0, projects.length - completed - paused - inProgress),
+      late, withOperations,
     }
-    if (minuteFiles.length === 0) { toast.error("لا يمكن حفظ محضر الفتح دون إرفاق مستند واحد على الأقل."); return }
-    if (totalRejected > 0 && !rejectionReason.trim()) { toast.error("يرجى إدخال سبب رفض الوثائق."); return }
-    if (!isValidSum) { toast.error("مجموع أنواع العمليات يجب أن يساوي إجمالي الوثائق المقبولة."); return }
-    setSaving(true)
-    try {
-      const form = new FormData()
-      form.append("payload", JSON.stringify({
-        kind: "minute", projectNumber: selectedBox.projectNumber, boxNumber: selectedBox.boxNumber,
-        openingDate: minutesOpeningDate, expectedDate, minutesDate, deliveryDate,
-        entryDate: new Date().toISOString().slice(0, 10), openingCommittee,
-        totalAccepted, totalRejected, rejectionReason, complaints, reports, requests,
-        teamAssignmentIds: selectedTeamIds,
-        proposals: suggestions, inquiries, praises: compliments,
-      }))
-      minuteFiles.forEach(file => form.append("attachments", file))
-      const response = await fetch("/api/complaint-boxes", { method: "POST", body: form })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || "تعذر حفظ المحضر.")
-      toast.success(`تم حفظ المحضر رقم ${data.item.minuteNumber}.`)
-      setSelectedBoxId(""); setOpeningCommittee(""); setTotalAccepted(0); setTotalRejected(0)
-      setComplaints(0); setReports(0); setRequests(0); setSuggestions(0); setInquiries(0); setCompliments(0)
-      setRejectionReason(""); setMinuteFiles([])
-      await loadRecords()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر حفظ المحضر.")
-    } finally { setSaving(false) }
-  }
+  }, [boxes, minutes, projects])
+
+  const cards = [
+    ["إجمالي الصناديق", summary.boxes],
+    ["إجمالي محاضر الفتح", summary.minutes],
+    ["المشاريع التي لديها صناديق", summary.projectsWithBoxes],
+    ["المشاريع بلا صناديق", summary.projectsWithoutBoxes],
+    ["المشاريع التي لديها محاضر", summary.projectsWithMinutes],
+    ["المشاريع بلا محاضر مدخلة", summary.projectsWithoutMinutes],
+    ["المحاضر المتأخرة", summary.late],
+    ["محاضر تتضمن عمليات", summary.withOperations],
+  ] as const
 
   return (
-    <div className="max-w-7xl mx-auto p-6 space-y-6 dir-rtl text-right font-sans">
-      <div className="bg-white p-6 rounded-2xl shadow-sm border flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-l-4 border-l-blue-900">
-        <div>
-          <h1 className="text-xl font-black text-slate-900">{fixedTab === "boxes" ? "صناديق الشكاوى الميدانية" : fixedTab === "minutes" ? "محاضر فتح صناديق الشكاوى" : "إدارة صناديق الشكاوى ومحاضر الفتح"}</h1>
-          <p className="text-xs text-slate-500 mt-1">السجلات المعروضة والمحفوظة من قاعدة البيانات المركزية</p>
-        </div>
-        {!fixedTab && <div className="flex flex-wrap gap-2 text-xs font-bold">
-          <Button variant={activeTab === "boxes" ? "default" : "outline"} onClick={() => setActiveTab("boxes")}>صناديق الشكاوى الميدانية</Button>
-          <Button variant={activeTab === "minutes" ? "default" : "outline"} onClick={() => setActiveTab("minutes")}>محاضر فتح صناديق الشكاوى</Button>
-        </div>}
-      </div>
-
-      {fixedTab && <div className="flex flex-wrap gap-2 text-xs font-bold">
-        <Button variant={recordTab === "view" ? "default" : "outline"} onClick={() => setRecordTab("view")}>عرض البيانات والإحصائيات</Button>
-        <Button variant={recordTab === "create" ? "default" : "outline"} onClick={() => setRecordTab("create")}>{fixedTab === "boxes" ? "إضافة صندوق جديد" : "إدراج محضر"}</Button>
-      </div>}
-
-      <div className="flex justify-end">
-        <Button variant="outline" onClick={() => void loadRecords()} disabled={loading}>تحديث السجلات</Button>
-      </div>
-
-      {activeTab === "boxes" && <div className="space-y-6">
-{recordTab === "create" && (
-                <Card className="border bg-white shadow-sm">
-          <CardHeader className="bg-slate-50 border-b py-3"><CardTitle className="text-sm font-bold">تسجيل صندوق شكاوى ميداني جديد</CardTitle></CardHeader>
-          <CardContent className="p-6 space-y-4 text-xs">
-            <div className="bg-slate-50 p-4 rounded-xl border space-y-3">
-              <span className="font-bold text-blue-900">اختيار المشروع من المرجع المركزي</span>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div><label className="block font-semibold mb-1">رقم المشروع</label><Input value={searchProjectNo} onChange={event => { setSearchProjectNo(event.target.value); setSelectedProject(null) }} placeholder="ابحث برقم المشروع" /></div>
-                <div><label className="block font-semibold mb-1">اسم المشروع</label><Input value={searchProjectName} onChange={event => { setSearchProjectName(event.target.value); setSelectedProject(null) }} placeholder="ابحث باسم المشروع" /></div>
-              </div>
-              {!selectedProject && projects.length > 0 && <div className="max-h-40 overflow-y-auto border bg-white rounded-lg p-2 space-y-1">
-                {projects.map(project => <button type="button" key={project.id} onClick={() => { setSelectedProject(project); setSearchProjectNo(project.id); setSearchProjectName(project.name); setBoxNumber(""); setProjects([]) }} className="w-full p-2 hover:bg-blue-50 rounded flex justify-between gap-3 text-right">
-                  <span className="font-bold font-mono text-blue-900">{project.id}</span><span>{project.name}</span>
-                </button>)}
-              </div>}
-              {selectedProject && <div className="p-3 bg-blue-50 border rounded-lg text-blue-900">المشروع المحدد: <b>{selectedProject.id} — {selectedProject.name}</b> <Button variant="ghost" size="sm" onClick={() => setSelectedProject(null)}>تغيير</Button></div>}
+    <main dir="rtl" className="mx-auto max-w-7xl space-y-5 p-6 text-right">
+      <header className="rounded-xl border bg-white p-5">
+        <h1 className="text-xl font-black text-slate-900">إدارة صناديق الشكاوى ومحاضر فتح صناديق الشكاوى</h1>
+        <p className="mt-2 text-sm text-slate-600">لوحة مؤشرات مجمعة من سجلات الصناديق ومحاضر الفتح والمرجع المركزي للمشاريع.</p>
+      </header>
+      <nav className="grid gap-3 sm:grid-cols-2">
+        <Link href="/complaint-boxes/field" className="rounded-xl border bg-white p-5 hover:border-blue-400">
+          <h2 className="font-bold text-blue-900">صناديق الشكاوى الميدانية</h2>
+          <p className="mt-1 text-xs text-slate-500">عرض البيانات والإحصائيات أو إضافة صندوق جديد.</p>
+        </Link>
+        <Link href="/complaint-boxes/minutes" className="rounded-xl border bg-white p-5 hover:border-blue-400">
+          <h2 className="font-bold text-blue-900">محاضر فتح صناديق الشكاوى</h2>
+          <p className="mt-1 text-xs text-slate-500">عرض المحاضر ومؤشرات التأخير أو إدراج محضر جديد.</p>
+        </Link>
+      </nav>
+      {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      {loading ? <p className="rounded-lg border bg-white p-6 text-sm">جارٍ تحميل المؤشرات من قاعدة البيانات...</p> : (
+        <>
+          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {cards.map(([label, value]) => <div key={label} className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-black tabular-nums text-slate-900">{value.toLocaleString("en-US")}</p></div>)}
+          </section>
+          <section className="rounded-xl border bg-white p-5 space-y-3">
+            <h2 className="font-bold">حالة المشاريع في المرجع المركزي</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[["منجزة", summary.completed],["تحت التنفيذ",summary.inProgress],["متوقفة مؤقتاً",summary.paused],["لم تبدأ / حالة غير مصنفة",summary.notStarted]].map(([label,value]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-bold">{value}</p></div>)}
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div><label className="block font-semibold mb-1">رقم الصندوق (إن وجد)</label><Input value={boxNumber} onChange={event => setBoxNumber(event.target.value)} placeholder="اختياري — اتركه فارغاً إذا لم يوجد رقم مطبوع" /></div>
-              <div><label className="block font-semibold mb-1">عدد الصناديق *</label><Input type="number" min="1" value={boxesCount} onChange={event => setBoxesCount(Number(event.target.value))} /></div>
-              <div><label className="block font-semibold mb-1">تاريخ التعليق *</label><Input type="date" value={installDate} onChange={event => setInstallDate(event.target.value)} /></div>
-              <div><label className="block font-semibold mb-1">مكان التعليق *</label><Input value={boxLocation} onChange={event => setBoxLocation(event.target.value)} /></div>
-              <div><label className="block font-semibold mb-1">سبب اختيار المكان *</label><Input value={boxReason} onChange={event => setBoxReason(event.target.value)} /></div>
-              <div><label className="block font-semibold mb-1">من اختار المكان؟ *</label><Input value={boxChosenBy} onChange={event => setBoxChosenBy(event.target.value)} /></div>
-            </div>
-            <div className="rounded-lg border bg-blue-50/40 p-3 space-y-2">
-              <p className="font-bold text-blue-900">فريق المشروع المرتبط بالصندوق (اختيار متعدد)</p>
-              {teamMembers.length ? <div className="grid gap-2 sm:grid-cols-2">{teamMembers.map(member => <label key={member.id} className="flex items-center gap-2 rounded border bg-white p-2"><input type="checkbox" checked={selectedTeamIds.includes(member.id)} onChange={event => setSelectedTeamIds(current => event.target.checked ? [...current, member.id] : current.filter(id => id !== member.id))} /><span>{member.role.roleName}: {member.fullName}</span></label>)}</div> : <p className="text-slate-500">لا توجد عضويات فريق نشطة مرتبطة بالمشروع المحدد.</p>}
-            </div>
-            <div><label className="block font-semibold mb-1">صور الصندوق أو مستنداته (PDF / JPG / PNG، حتى 5 ملفات)</label><Input key={boxFiles.length ? "box-files-selected" : "box-files-empty"} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onChange={event => setBoxFiles(Array.from(event.target.files || []))} /><p className="mt-1 text-slate-500">{boxFiles.length ? boxFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p></div>
-            <div className="flex justify-end"><Button onClick={() => void saveBox()} disabled={saving}>{saving ? "جارٍ الحفظ..." : "حفظ الصندوق"}</Button></div>
-          </CardContent>
-        </Card>
+            <p className="text-xs text-slate-500">تُحسب هذه الأرقام من المشاريع التي أعادها المرجع المركزي في هذه الاستجابة (حتى 1,000 مشروع)، ولا تُعد نسبة إنجاز تعاقدية إذا كانت حالة المشروع غير متاحة أو غير موحدة.</p>
+          </section>
+        </>
       )}
-      {recordTab === "view" && (
-                <Card><CardHeader><CardTitle className="text-sm">سجل صناديق الشكاوى الميدانية</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
-          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم الصندوق","رقم المشروع","اسم المشروع","مصدر التسجيل","عدد الصناديق","مكان التعليق","تاريخ التركيب","من اختار المكان","الحالة","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
-            {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{displayBoxNumber(box.boxNumber)}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</td><td className="p-2">{box.boxCount}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}</td><td className="p-2">{box.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
-            {!filteredBoxes.length && <tr><td colSpan={10} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
-          </tbody></table>}
-        </CardContent></Card>      )}
-      </div>}
-
-      {activeTab === "minutes" && <div className="space-y-6">
-{recordTab === "create" && (
-                <Card className="border bg-white shadow-sm"><CardHeader className="bg-slate-50 border-b py-3"><CardTitle className="text-sm font-bold">تسجيل محضر فتح صندوق شكاوى</CardTitle></CardHeader>
-          <CardContent className="p-6 space-y-5 text-xs">
-            <div><label className="block font-semibold mb-1">اختيار الصندوق *</label><select value={selectedBoxId} onChange={event => setSelectedBoxId(event.target.value)} className="w-full p-2 border rounded-lg bg-white"><option value="">-- اختر صندوقاً مسجلاً --</option>{boxes.map(box => <option key={box.boxNumber} value={box.boxNumber}>{displayBoxNumber(box.boxNumber)} | {box.projectNumber} — {box.projectName} | {box.installLocation} | {box.installDate} | {box.sourceType === "AWARENESS" ? "من التوعية" : "مباشر"} | العدد: {box.boxCount}</option>)}</select></div>
-            {selectedBox && <p className="p-3 bg-blue-50 rounded-lg">الصندوق: <b>{displayBoxNumber(selectedBox.boxNumber)}</b> — المشروع: <b>{selectedBox.projectNumber} / {selectedBox.projectName}</b> — المصدر: <b>{selectedBox.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</b> — عدد الصناديق المرتبط: <b>{selectedBox.boxCount}</b></p>}
-            <div className="rounded-lg border bg-blue-50/40 p-3 space-y-2">
-              <p className="font-bold text-blue-900">فريق المشروع المرتبط بالمحضر (اختيار متعدد)</p>
-              {teamMembers.length ? <div className="grid gap-2 sm:grid-cols-2">{teamMembers.map(member => <label key={member.id} className="flex items-center gap-2 rounded border bg-white p-2"><input type="checkbox" checked={selectedTeamIds.includes(member.id)} onChange={event => setSelectedTeamIds(current => event.target.checked ? [...current, member.id] : current.filter(id => id !== member.id))} /><span>{member.role.roleName}: {member.fullName}</span></label>)}</div> : <p className="text-slate-500">لا توجد عضويات فريق نشطة مرتبطة بالمشروع المحدد.</p>}
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-              <div><label className="block mb-1">تاريخ الفتح المتوقع *</label><Input type="date" value={expectedDate} onChange={event => setExpectedDate(event.target.value)} /></div>
-              <div><label className="block mb-1">تاريخ الفتح *</label><Input type="date" value={minutesOpeningDate} onChange={event => setMinutesOpeningDate(event.target.value)} /></div>
-              <div><label className="block mb-1">تاريخ المحضر *</label><Input type="date" value={minutesDate} onChange={event => setMinutesDate(event.target.value)} /></div>
-              <div><label className="block mb-1">تاريخ التسليم *</label><Input type="date" value={deliveryDate} onChange={event => setDeliveryDate(event.target.value)} /></div>
-              <div><label className="block mb-1">لجنة الفتح *</label><Input value={openingCommittee} onChange={event => setOpeningCommittee(event.target.value)} placeholder="أسماء/تشكيل اللجنة" /></div>
-            </div>
-            <div className="p-3 bg-slate-900 text-white rounded-lg font-bold">حالة الالتزام بموعد الفتح: {delay}</div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div><label className="block mb-1">إجمالي المقبول *</label><Input type="number" min="0" value={totalAccepted} onChange={event => setTotalAccepted(Number(event.target.value))} /></div>
-              <div><label className="block mb-1">المرفوض</label><Input type="number" min="0" value={totalRejected} onChange={event => setTotalRejected(Number(event.target.value))} /></div>
-              <div><label className="block mb-1">سبب الرفض</label><Input value={rejectionReason} onChange={event => setRejectionReason(event.target.value)} /></div>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-              {([{label:"الشكاوى",value:complaints,set:setComplaints},{label:"البلاغات",value:reports,set:setReports},{label:"الطلبات",value:requests,set:setRequests},{label:"المقترحات",value:suggestions,set:setSuggestions},{label:"الاستعلامات",value:inquiries,set:setInquiries},{label:"الإطراءات",value:compliments,set:setCompliments}] as const).map(item => <div key={item.label}><label className="block mb-1">{item.label}</label><Input type="number" min="0" value={item.value} onChange={event => item.set(Number(event.target.value))} /></div>)}
-            </div>
-            <p className={isValidSum ? "text-emerald-700 font-bold" : "text-rose-700 font-bold"}>مجموع الأنواع: {calculatedSum} / {totalAccepted} {isValidSum ? "— مطابق" : "— غير مطابق"}</p>
-            <div><label className="block font-semibold mb-1">مرفقات محضر الفتح (PDF / JPG / PNG، حتى 5 ملفات)</label><Input key={minuteFiles.length ? "minute-files-selected" : "minute-files-empty"} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onChange={event => setMinuteFiles(Array.from(event.target.files || []))} /><p className="mt-1 text-slate-500">{minuteFiles.length ? minuteFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p></div>
-            <div className="flex justify-end"><Button onClick={() => void saveMinute()} disabled={saving || !isValidSum}>{saving ? "جارٍ الحفظ..." : "حفظ محضر الفتح"}</Button></div>
-          </CardContent>
-        </Card>
-      )}
-      {recordTab === "view" && (
-                <Card><CardHeader><CardTitle className="text-sm">سجل محاضر فتح الصناديق</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
-          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم المحضر","رقم الصندوق","رقم المشروع","تاريخ الفتح","المقبول","المرفوض","التوزيع","التأخير","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
-            {filteredMinutes.map(minute => <tr key={minute.id} className="border-b"><td className="p-2 font-bold">{minute.minuteNumber}</td><td className="p-2">{displayBoxNumber(minute.boxNumber)}</td><td className="p-2">{minute.projectNumber}</td><td className="p-2">{minute.openingDate}</td><td className="p-2">{minute.totalOperations}</td><td className="p-2">{minute.rejectedAttachments}</td><td className="p-2">{minute.complaintsCount} شكوى | {minute.reportsCount} بلاغ | {minute.requestsCount} طلب</td><td className="p-2">{minute.delayStatus}</td><td className="p-2">{minute.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
-            {!filteredMinutes.length && <tr><td colSpan={9} className="p-6 text-center text-slate-500">لا توجد محاضر مسجلة في قاعدة البيانات.</td></tr>}
-          </tbody></table>}
-        </CardContent></Card>      )}
-      </div>}
-    </div>
+    </main>
   )
 }
