@@ -127,7 +127,7 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
 
 
   useEffect(() => {
-    const projectNumber = selectedProject?.id || selectedBox?.projectNumber
+    const projectNumber = activeTab === "boxes" ? selectedProject?.id : selectedBox?.projectNumber
     setSelectedTeamIds([])
     if (!projectNumber) { setTeamMembers([]); return }
     let active = true
@@ -139,7 +139,7 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
       })
       .catch(error => { if (active) toast.error(error instanceof Error ? error.message : "تعذر جلب فريق المشروع.") })
     return () => { active = false }
-  }, [selectedProject?.id, selectedBox?.projectNumber])
+  }, [activeTab, selectedProject?.id, selectedBox?.projectNumber])
 
   const calculatedSum = useMemo(
     () => complaints + reports + requests + suggestions + inquiries + compliments,
