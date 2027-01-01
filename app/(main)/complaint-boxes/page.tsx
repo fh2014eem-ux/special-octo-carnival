@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 
 type Project = { id: string; name: string; branch?: string }
+type ProjectTeamMember = { id: string; fullName: string; staffCode: string | null; role: { roleCode: string; roleName: string } }
 type Attachment = { id: string; fileName: string; mimeType: string; fileSize: number; createdAt: string }
 type Box = {
   boxNumber: string; projectNumber: string; projectName: string; installLocation: string
@@ -35,6 +36,8 @@ export default function ComplaintBoxesPage() {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
   const [boxes, setBoxes] = useState<Box[]>([])
   const [minutes, setMinutes] = useState<Minute[]>([])
+  const [teamMembers, setTeamMembers] = useState<ProjectTeamMember[]>([])
+  const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -107,6 +110,21 @@ export default function ComplaintBoxesPage() {
     return () => { active = false }
   }, [searchProjectNo, searchProjectName])
 
+
+  useEffect(() => {
+    const projectNumber = selectedProject?.id || selectedBox?.projectNumber
+    if (!projectNumber) { setTeamMembers([]); setSelectedTeamIds([]); return }
+    let active = true
+    fetch(`/api/project-team?projectNumber=${encodeURIComponent(projectNumber)}`, { cache: "no-store" })
+      .then(async response => {
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || "تعذر جلب فريق المشروع.")
+        if (active) setTeamMembers(Array.isArray(data.members) ? data.members : [])
+      })
+      .catch(error => { if (active) toast.error(error instanceof Error ? error.message : "تعذر جلب فريق المشروع.") })
+    return () => { active = false }
+  }, [selectedProject?.id, selectedBox?.projectNumber])
+
   const calculatedSum = useMemo(
     () => complaints + reports + requests + suggestions + inquiries + compliments,
     [complaints, reports, requests, suggestions, inquiries, compliments],
@@ -128,6 +146,7 @@ export default function ComplaintBoxesPage() {
       form.append("payload", JSON.stringify({
         kind: "box", projectNumber: selectedProject.id, boxNumber, boxCount: boxesCount,
         installDate, installLocation: boxLocation, reasonForPlace: boxReason, chosenBy: boxChosenBy,
+        teamAssignmentIds: selectedTeamIds,
       }))
       boxFiles.forEach(file => form.append("attachments", file))
       const response = await fetch("/api/complaint-boxes", { method: "POST", body: form })
@@ -158,6 +177,7 @@ export default function ComplaintBoxesPage() {
         openingDate: minutesOpeningDate, expectedDate, minutesDate, deliveryDate,
         entryDate: new Date().toISOString().slice(0, 10), openingCommittee,
         totalAccepted, totalRejected, rejectionReason, complaints, reports, requests,
+        teamAssignmentIds: selectedTeamIds,
         proposals: suggestions, inquiries, praises: compliments,
       }))
       minuteFiles.forEach(file => form.append("attachments", file))
@@ -216,6 +236,10 @@ export default function ComplaintBoxesPage() {
               <div><label className="block font-semibold mb-1">سبب اختيار المكان *</label><Input value={boxReason} onChange={event => setBoxReason(event.target.value)} /></div>
               <div><label className="block font-semibold mb-1">من اختار المكان؟ *</label><Input value={boxChosenBy} onChange={event => setBoxChosenBy(event.target.value)} /></div>
             </div>
+            <div className="rounded-lg border bg-blue-50/40 p-3 space-y-2">
+              <p className="font-bold text-blue-900">فريق المشروع المرتبط بالصندوق (اختيار متعدد)</p>
+              {teamMembers.length ? <div className="grid gap-2 sm:grid-cols-2">{teamMembers.map(member => <label key={member.id} className="flex items-center gap-2 rounded border bg-white p-2"><input type="checkbox" checked={selectedTeamIds.includes(member.id)} onChange={event => setSelectedTeamIds(current => event.target.checked ? [...current, member.id] : current.filter(id => id !== member.id))} /><span>{member.role.roleName}: {member.fullName}</span></label>)}</div> : <p className="text-slate-500">لا توجد عضويات فريق نشطة مرتبطة بالمشروع المحدد.</p>}
+            </div>
             <div><label className="block font-semibold mb-1">صور الصندوق أو مستنداته (PDF / JPG / PNG، حتى 5 ملفات)</label><Input key={boxFiles.length ? "box-files-selected" : "box-files-empty"} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple onChange={event => setBoxFiles(Array.from(event.target.files || []))} /><p className="mt-1 text-slate-500">{boxFiles.length ? boxFiles.map(file => file.name).join("، ") : "يمكن إرفاق حتى 5 ملفات، 8 ميجابايت لكل ملف."}</p></div>
             <div className="flex justify-end"><Button onClick={() => void saveBox()} disabled={saving}>{saving ? "جارٍ الحفظ..." : "حفظ الصندوق"}</Button></div>
           </CardContent>
@@ -233,6 +257,10 @@ export default function ComplaintBoxesPage() {
           <CardContent className="p-6 space-y-5 text-xs">
             <div><label className="block font-semibold mb-1">اختيار الصندوق *</label><select value={selectedBoxId} onChange={event => setSelectedBoxId(event.target.value)} className="w-full p-2 border rounded-lg bg-white"><option value="">-- اختر صندوقاً مسجلاً --</option>{boxes.map(box => <option key={box.boxNumber} value={box.boxNumber}>{displayBoxNumber(box.boxNumber)} | {box.projectNumber} — {box.projectName} | {box.installLocation} | {box.installDate} | {box.sourceType === "AWARENESS" ? "من التوعية" : "مباشر"} | العدد: {box.boxCount}</option>)}</select></div>
             {selectedBox && <p className="p-3 bg-blue-50 rounded-lg">الصندوق: <b>{displayBoxNumber(selectedBox.boxNumber)}</b> — المشروع: <b>{selectedBox.projectNumber} / {selectedBox.projectName}</b> — المصدر: <b>{selectedBox.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</b> — عدد الصناديق المرتبط: <b>{selectedBox.boxCount}</b></p>}
+            <div className="rounded-lg border bg-blue-50/40 p-3 space-y-2">
+              <p className="font-bold text-blue-900">فريق المشروع المرتبط بالمحضر (اختيار متعدد)</p>
+              {teamMembers.length ? <div className="grid gap-2 sm:grid-cols-2">{teamMembers.map(member => <label key={member.id} className="flex items-center gap-2 rounded border bg-white p-2"><input type="checkbox" checked={selectedTeamIds.includes(member.id)} onChange={event => setSelectedTeamIds(current => event.target.checked ? [...current, member.id] : current.filter(id => id !== member.id))} /><span>{member.role.roleName}: {member.fullName}</span></label>)}</div> : <p className="text-slate-500">لا توجد عضويات فريق نشطة مرتبطة بالمشروع المحدد.</p>}
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
               <div><label className="block mb-1">تاريخ الفتح المتوقع *</label><Input type="date" value={expectedDate} onChange={event => setExpectedDate(event.target.value)} /></div>
               <div><label className="block mb-1">تاريخ الفتح *</label><Input type="date" value={minutesOpeningDate} onChange={event => setMinutesOpeningDate(event.target.value)} /></div>
