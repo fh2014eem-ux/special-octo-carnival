@@ -355,6 +355,7 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
         </Card>
       )}
       {recordTab === "view" && (
+        <>
                 <div className="grid gap-2 rounded-lg border bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
           <Input value={minuteProjectFilter} onChange={event => setMinuteProjectFilter(event.target.value)} placeholder="المشروع أو رقمه" />
           <Input value={minuteBoxFilter} onChange={event => setMinuteBoxFilter(event.target.value)} placeholder="رقم الصندوق" />
