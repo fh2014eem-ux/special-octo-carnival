@@ -351,3 +351,69 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("Repeated awareness beneficiary check passed: male and female counts remain separately editable and non-negative.")
+
+const projectTeamPath = join(apiRoot, "project-team", "route.ts")
+const projectTeamRoute = readFileSync(projectTeamPath, "utf8")
+if (
+  !projectTeamRoute.includes("projectTeamAssignment.findMany") ||
+  !projectTeamRoute.includes("projectNumber, active: true") ||
+  !projectTeamRoute.includes("branchNames(user.branch")
+) {
+  failures.push("project-team/route.ts (project team lookup must be active-member and branch scoped)")
+}
+const projectTeamImportPath = join(apiRoot, "project-team", "import", "route.ts")
+const projectTeamImport = readFileSync(projectTeamImportPath, "utf8")
+if (
+  !projectTeamImport.includes("projectTeamImportBatch.create") ||
+  !projectTeamImport.includes("validationErrors") ||
+  !projectTeamImport.includes("projectTeamAssignment.update") ||
+  !projectTeamImport.includes('sourceSystem = "manual_excel"') ||
+  projectTeamImport.includes("projectTeamAssignment.deleteMany")
+) {
+  failures.push("project-team/import/route.ts (manual team import must be validated, batch logged, and non-destructive)")
+}
+const projectPermissionPath = join(apiRoot, "intake", "project-permissions", "route.ts")
+const projectPermissionRoute = readFileSync(projectPermissionPath, "utf8")
+if (
+  !projectPermissionRoute.includes('status: "PENDING"') ||
+  !projectPermissionRoute.includes("projectTeamAssignment.findFirst") ||
+  !projectPermissionRoute.includes("tx.projectPermissionRequest.updateMany") ||
+  !projectPermissionRoute.includes('status: "APPROVED"') ||
+  !projectPermissionRoute.includes("activatedAt: decision === \"APPROVE\"") ||
+  !projectPermissionRoute.includes("projectPermissionRequestEvent.create")
+) {
+  failures.push("intake/project-permissions/route.ts (mobile permission grants must pass central approval and be audited)")
+}
+const mobilePermissionsPath = join(apiRoot, "mobile", "permissions", "route.ts")
+const mobilePermissions = readFileSync(mobilePermissionsPath, "utf8")
+if (
+  !mobilePermissions.includes('status: "APPROVED"') ||
+  !mobilePermissions.includes("activatedAt: { not: null }")
+) {
+  failures.push("mobile/permissions/route.ts (mobile access must read approved and activated grants only)")
+}
+const boxRoutePath = join(apiRoot, "complaint-boxes", "route.ts")
+const boxRoute = readFileSync(boxRoutePath, "utf8")
+if (
+  !boxRoute.includes("projectTeamSnapshot") ||
+  !boxRoute.includes("INVALID_PROJECT_TEAM") ||
+  !boxRoute.includes("governorate: projectDataText")
+) {
+  failures.push("complaint-boxes/route.ts (box and minute records must validate and snapshot project team membership)")
+}
+const boxExportPath = join(apiRoot, "complaint-boxes", "export", "route.ts")
+const boxExport = readFileSync(boxExportPath, "utf8")
+if (
+  !boxExport.includes("XLSX.write") ||
+  !boxExport.includes("projectTeamSnapshot") ||
+  !boxExport.includes("branchScope") ||
+  !boxExport.includes("delayStatusValue")
+) {
+  failures.push("complaint-boxes/export/route.ts (filtered Excel export must include team snapshots and branch scope)")
+}
+if (failures.length) {
+  console.error("Project team and complaint box regression checks failed:")
+  for (const failure of failures) console.error(` - ${failure}`)
+  process.exit(1)
+}
+console.log("Project team, central mobile permission, and complaint box export regression checks passed.")
