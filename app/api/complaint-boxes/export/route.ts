@@ -80,8 +80,10 @@ export async function GET(request: Request) {
       where: {
         ...branchScope,
         ...(projectNumber ? { projectNumber: { contains: projectNumber, mode: "insensitive" } } : {}),
-        ...(funder ? { box: { is: { funder: { contains: funder, mode: "insensitive" } } } } : {}),
-        ...(governorate ? { box: { is: { governorate: { contains: governorate, mode: "insensitive" } } } } : {}),
+        ...(funder || governorate ? { box: { is: {
+          ...(funder ? { funder: { contains: funder, mode: "insensitive" as const } } : {}),
+          ...(governorate ? { governorate: { contains: governorate, mode: "insensitive" as const } } : {}),
+        } } } : {}),
         ...(boxNumber ? { boxNumber: { contains: boxNumber, mode: "insensitive" } } : {}),
         ...(delayStatusValue ? { delayStatus: delayStatusValue } : {}),
         ...(from || to ? { openingDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
