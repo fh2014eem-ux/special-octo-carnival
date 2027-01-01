@@ -72,6 +72,7 @@ export async function POST(request: Request) {
     const staffCode = cell(row, "رمز الموظف", "staff_code", "staffCode")
     const username = cell(row, "اسم المستخدم", "username")
     const phone = cell(row, "الهاتف", "phone")
+    const notes = cell(row, "ملاحظات", "notes")
     const activeFromRaw = cell(row, "تاريخ البداية", "active_from", "activeFrom")
     const activeToRaw = cell(row, "تاريخ النهاية", "active_to", "activeTo")
     const activeFrom = dateValue(activeFromRaw)
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
     if (activeToRaw && !activeTo) errors.push("تاريخ النهاية غير صحيح")
     if (activeFrom && activeTo && activeTo < activeFrom) errors.push("تاريخ النهاية يسبق تاريخ البداية")
     if (errors.length) validationErrors.push({ row: index + 2, projectNumber, error: errors.join("؛ ") })
-    else valid.push({ row: index + 2, projectNumber, roleId: role!.id, staffCode, username, fullName, phone, activeFrom, activeTo })
+    else valid.push({ row: index + 2, projectNumber, roleId: role!.id, staffCode, username, fullName, phone, notes, activeFrom, activeTo })
   })
 
   const usernames = Array.from(new Set(valid.map(row => row.username).filter(Boolean)))
@@ -136,7 +137,7 @@ export async function POST(request: Request) {
             where: { id: existing.id },
             data: {
               fullName: row.fullName, phone: row.phone || null, userId: row.username ? userIds.get(row.username) : null, active: true,
-              activeFrom: row.activeFrom, activeTo: row.activeTo, sourceSystem, sourceBatchId: batch.id,
+              activeFrom: row.activeFrom, activeTo: row.activeTo, notes: row.notes || null, sourceSystem, sourceBatchId: batch.id,
             },
           })
         } else {
@@ -144,7 +145,7 @@ export async function POST(request: Request) {
             data: {
               projectNumber: row.projectNumber, roleId: row.roleId, userId: row.username ? userIds.get(row.username) : null, staffCode: row.staffCode || null,
               fullName: row.fullName, phone: row.phone || null, active: true,
-              activeFrom: row.activeFrom, activeTo: row.activeTo, sourceSystem,
+              activeFrom: row.activeFrom, activeTo: row.activeTo, notes: row.notes || null, sourceSystem,
               sourceBatchId: batch.id, createdById: user.id,
             },
           })
