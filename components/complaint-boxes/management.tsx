@@ -15,6 +15,7 @@ type Box = {
   sourceType?: string | null; sourceAwarenessId?: string | null; sourceBoxIndex?: number | null
   status: string; funder?: string | null; governorate?: string | null
   projectTeamSnapshot?: Array<{ roleName: string; fullName: string }>
+  funder?: string | null; branch?: string
   createdAt: string; attachments: Attachment[]
 }
 type Minute = {
@@ -49,6 +50,8 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
   const [boxStatusFilter, setBoxStatusFilter] = useState("")
   const [minuteProjectFilter, setMinuteProjectFilter] = useState("")
   const [minuteBoxFilter, setMinuteBoxFilter] = useState("")
+  const [minuteFunderFilter, setMinuteFunderFilter] = useState("")
+  const [minuteBranchFilter, setMinuteBranchFilter] = useState("")
   const [minuteDelayFilter, setMinuteDelayFilter] = useState("")
   const [minuteOperationsFilter, setMinuteOperationsFilter] = useState("all")
   const [minuteFrom, setMinuteFrom] = useState("")
@@ -155,6 +158,8 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
   const filteredMinutes = minutes.filter(minute =>
     (!minuteProjectFilter || minute.projectNumber.includes(minuteProjectFilter) || minute.projectName.includes(minuteProjectFilter)) &&
     (!minuteBoxFilter || minute.boxNumber.includes(minuteBoxFilter)) &&
+    (!minuteFunderFilter || (minute.funder || "").includes(minuteFunderFilter)) &&
+    (!minuteBranchFilter || (minute.branch || "").includes(minuteBranchFilter)) &&
     (!minuteDelayFilter || minute.delayStatus === minuteDelayFilter) &&
     (minuteOperationsFilter === "all" || (minuteOperationsFilter === "yes" ? minute.totalOperations > 0 : minute.totalOperations === 0)) &&
     (!minuteFrom || minute.openingDate >= minuteFrom) &&
@@ -164,7 +169,7 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
     const params = new URLSearchParams({ kind })
     const values = kind === "boxes"
       ? { projectNumber: boxProjectFilter, funder: boxFunderFilter, governorate: boxGovernorateFilter, status: boxStatusFilter }
-      : { projectNumber: minuteProjectFilter, boxNumber: minuteBoxFilter, delayStatus: minuteDelayFilter, hasOperations: minuteOperationsFilter, from: minuteFrom, to: minuteTo }
+      : { projectNumber: minuteProjectFilter, boxNumber: minuteBoxFilter, funder: minuteFunderFilter, branch: minuteBranchFilter, delayStatus: minuteDelayFilter, hasOperations: minuteOperationsFilter, from: minuteFrom, to: minuteTo }
     for (const [key, value] of Object.entries(values)) if (value) params.set(key, value)
     return `/api/complaint-boxes/export?${params.toString()}`
   }
@@ -339,6 +344,8 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
                 <div className="grid gap-2 rounded-lg border bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
           <Input value={minuteProjectFilter} onChange={event => setMinuteProjectFilter(event.target.value)} placeholder="المشروع أو رقمه" />
           <Input value={minuteBoxFilter} onChange={event => setMinuteBoxFilter(event.target.value)} placeholder="رقم الصندوق" />
+          <Input value={minuteFunderFilter} onChange={event => setMinuteFunderFilter(event.target.value)} placeholder="الممول" />
+          <Input value={minuteBranchFilter} onChange={event => setMinuteBranchFilter(event.target.value)} placeholder="الفرع (للمخولين)" />
           <select value={minuteDelayFilter} onChange={event => setMinuteDelayFilter(event.target.value)} className="rounded-md border bg-white px-2"><option value="">كل حالات التأخير</option><option value="ضمن المدة">ضمن المدة</option><option value="تأخير بسيط">تأخير بسيط</option><option value="متأخر">متأخر</option></select>
           <select value={minuteOperationsFilter} onChange={event => setMinuteOperationsFilter(event.target.value)} className="rounded-md border bg-white px-2"><option value="all">كل المحاضر</option><option value="yes">تتوفر فيها عمليات</option><option value="no">لا توجد عمليات</option></select>
           <Input type="date" value={minuteFrom} onChange={event => setMinuteFrom(event.target.value)} />
