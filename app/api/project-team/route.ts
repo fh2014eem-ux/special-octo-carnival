@@ -18,7 +18,7 @@ function canReview(role?: string) {
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 })
-  if (!isSystemAdministrator(user) && !user.branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
+  if (!isSystemAdministrator(user) && user.role !== GENERAL_ADMIN_ROLE && !user.branch) return NextResponse.json({ error: "لا يوجد فرع مرتبط بالحساب." }, { status: 403 })
 
   const projectNumber = (new URL(request.url).searchParams.get("projectNumber") || "").trim()
   if (!projectNumber) return NextResponse.json({ error: "رقم المشروع مطلوب." }, { status: 422 })
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       select: { projectNumber: true, projectName: true, branch: true, active: true },
     })
     if (!project || !project.active) return NextResponse.json({ error: "المشروع غير موجود أو غير نشط." }, { status: 404 })
-    if (!isSystemAdministrator(user) && project.branch && !branchNames(user.branch || "").includes(project.branch)) {
+    if (!isSystemAdministrator(user) && user.role !== GENERAL_ADMIN_ROLE && project.branch && !branchNames(user.branch || "").includes(project.branch)) {
       return NextResponse.json({ error: "المشروع خارج نطاق فرعك." }, { status: 403 })
     }
 
