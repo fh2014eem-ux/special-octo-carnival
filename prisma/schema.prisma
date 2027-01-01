@@ -32,6 +32,10 @@ model User {
   assignedOperations   ComplaintOperation[] @relation("AssignedOperations")
   createdOperations    ComplaintOperation[] @relation("CreatedOperations")
   assignedReferrals    ComplaintReferral[] @relation("ReferralRecipient")
+  projectTeamAssignments ProjectTeamAssignment[] @relation("ProjectTeamUser")
+  requestedProjectPermissions ProjectPermissionRequest[] @relation("PermissionTargetUser")
+  createdProjectPermissions ProjectPermissionRequest[] @relation("PermissionRequester")
+  reviewedProjectPermissions ProjectPermissionRequest[] @relation("PermissionReviewer")
 
   @@map("user")
 }
@@ -509,6 +513,9 @@ model ChmReferenceProject {
   active        Boolean  @default(true)
   updatedAt     DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
 
+  teamAssignments ProjectTeamAssignment[]
+  permissionRequests ProjectPermissionRequest[]
+
   @@index([projectName], map: "chm_reference_projects_name_idx")
   @@map("chm_reference_projects")
 }
@@ -662,4 +669,95 @@ model FieldAdministrationAttachment {
   record FieldAdministrationRecord @relation(fields: [recordId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([recordId])
+}
+
+
+/// Canonical role catalogue for project teams. Recommended limits are advisory,
+/// never hard caps; projects may assign more people when operationally required.
+model ProjectTeamRole {
+  id                    String   @id @default(uuid())
+  roleCode              String   @unique
+  roleName              String
+  recommendedMinimum    Int      @default(0)
+  recommendedMaximum    Int?
+  active                Boolean  @default(true)
+  createdAt             DateTime @default(now()) @db.Timestamp(3)
+  updatedAt             DateTime @updatedAt @db.Timestamp(3)
+
+  assignments ProjectTeamAssignment[]
+
+  @@map("project_team_roles")
+}
+
+/// Historical project-to-staff membership. Removing a person deactivates the
+/// assignment; it does not delete historical references.
+model ProjectTeamAssignment {
+  id             String    @id @default(uuid())
+  projectNumber  String
+  roleId         String
+  userId         String?
+  staffCode      String?
+  fullName       String
+  phone          String?
+  sourceSystem   String    @default("manual_excel")
+  sourceBatchId  String?
+  active         Boolean   @default(true)
+  activeFrom     DateTime? @db.Date
+  activeTo       DateTime? @db.Date
+  notes          String?
+  createdById    String?
+  createdAt      DateTime  @default(now()) @db.Timestamp(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamp(3)
+
+  project ChmReferenceProject @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  role    ProjectTeamRole     @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user    User?               @relation("ProjectTeamUser", fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([projectNumber, roleId, staffCode])
+  @@index([projectNumber, active, roleId])
+  @@index([userId, active])
+  @@index([sourceBatchId])
+  @@map("project_team_assignments")
+}
+
+/// Permission requests are staged centrally and cannot activate mobile access
+/// until an authorized central reviewer approves them.
+model ProjectPermissionRequest {
+  id             String    @id @default(uuid())
+  projectNumber  String
+  userId         String
+  requestedById  String
+  modules        Json      @db.JsonB
+  status         String    @default("PENDING")
+  reviewedById   String?
+  reviewedAt     DateTime? @db.Timestamp(3)
+  reviewNotes    String?
+  activatedAt    DateTime? @db.Timestamp(3)
+  createdAt      DateTime  @default(now()) @db.Timestamp(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamp(3)
+
+  project    ChmReferenceProject @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  user       User                @relation("PermissionTargetUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  requestedBy User               @relation("PermissionRequester", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reviewedBy User?               @relation("PermissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  events ProjectPermissionRequestEvent[]
+
+  @@index([projectNumber, status, createdAt])
+  @@index([userId, status])
+  @@map("project_permission_requests")
+}
+
+model ProjectPermissionRequestEvent {
+  id          String   @id @default(uuid())
+  requestId   String
+  action      String
+  performedBy String
+  details     Json?    @db.JsonB
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
+
+  request ProjectPermissionRequest @relation(fields: [requestId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([requestId, createdAt])
+  @@map("project_permission_request_events")
 }
