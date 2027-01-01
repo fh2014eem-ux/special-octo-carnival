@@ -64,7 +64,7 @@ export async function GET(request: Request) {
         where, orderBy: { createdAt: "desc" }, take: 1000,
         select: { id: true, minuteNumber: true, boxNumber: true, projectNumber: true, projectName: true, openingDate: true, minutesDate: true, deliveryDate: true, entryDate: true, expectedDate: true, totalOperations: true, complaintsCount: true, reportsCount: true, requestsCount: true, proposalsCount: true, inquiriesCount: true, praisesCount: true, acceptedAttachments: true, rejectedAttachments: true, rejectionReasons: true, delayStatus: true, branch: true, projectTeamSnapshot: true, box: { select: { funder: true } }, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
       })
-      return NextResponse.json({ items })
+      return NextResponse.json({ items: items.map(item => ({ ...item, funder: item.box?.funder || null })) })
     }
     return NextResponse.json({ error: "حدد نوع السجل: boxes أو minutes." }, { status: 400 })
   } catch (error) {
