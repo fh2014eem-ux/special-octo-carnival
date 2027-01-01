@@ -675,14 +675,14 @@ model FieldAdministrationAttachment {
 /// Canonical role catalogue for project teams. Recommended limits are advisory,
 /// never hard caps; projects may assign more people when operationally required.
 model ProjectTeamRole {
-  id                    String   @id @default(uuid())
-  roleCode              String   @unique
-  roleName              String
-  recommendedMinimum    Int      @default(0)
-  recommendedMaximum    Int?
-  active                Boolean  @default(true)
-  createdAt             DateTime @default(now()) @db.Timestamp(3)
-  updatedAt             DateTime @updatedAt @db.Timestamp(3)
+  id                 String   @id @default(uuid())
+  roleCode           String   @unique @map("role_code")
+  roleName           String   @map("role_name")
+  recommendedMinimum Int      @default(0) @map("recommended_minimum")
+  recommendedMaximum Int?     @map("recommended_maximum")
+  active             Boolean  @default(true)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamp(3)
 
   assignments ProjectTeamAssignment[]
 
@@ -692,22 +692,22 @@ model ProjectTeamRole {
 /// Historical project-to-staff membership. Removing a person deactivates the
 /// assignment; it does not delete historical references.
 model ProjectTeamAssignment {
-  id             String    @id @default(uuid())
-  projectNumber  String
-  roleId         String
-  userId         String?
-  staffCode      String?
-  fullName       String
-  phone          String?
-  sourceSystem   String    @default("manual_excel")
-  sourceBatchId  String?
-  active         Boolean   @default(true)
-  activeFrom     DateTime? @db.Date
-  activeTo       DateTime? @db.Date
-  notes          String?
-  createdById    String?
-  createdAt      DateTime  @default(now()) @db.Timestamp(3)
-  updatedAt      DateTime  @updatedAt @db.Timestamp(3)
+  id            String    @id @default(uuid())
+  projectNumber String    @map("project_number")
+  roleId        String    @map("role_id")
+  userId        String?   @map("user_id")
+  staffCode     String?   @map("staff_code")
+  fullName      String    @map("full_name")
+  phone         String?
+  sourceSystem  String    @default("manual_excel") @map("source_system")
+  sourceBatchId String?   @map("source_batch_id")
+  active        Boolean   @default(true)
+  activeFrom    DateTime? @map("active_from") @db.Date
+  activeTo      DateTime? @map("active_to") @db.Date
+  notes         String?
+  createdById   String?   @map("created_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamp(3)
 
   project ChmReferenceProject @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
   role    ProjectTeamRole     @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -723,23 +723,23 @@ model ProjectTeamAssignment {
 /// Permission requests are staged centrally and cannot activate mobile access
 /// until an authorized central reviewer approves them.
 model ProjectPermissionRequest {
-  id             String    @id @default(uuid())
-  projectNumber  String
-  userId         String
-  requestedById  String
-  modules        Json      @db.JsonB
-  status         String    @default("PENDING")
-  reviewedById   String?
-  reviewedAt     DateTime? @db.Timestamp(3)
-  reviewNotes    String?
-  activatedAt    DateTime? @db.Timestamp(3)
-  createdAt      DateTime  @default(now()) @db.Timestamp(3)
-  updatedAt      DateTime  @updatedAt @db.Timestamp(3)
+  id            String    @id @default(uuid())
+  projectNumber String    @map("project_number")
+  userId        String    @map("user_id")
+  requestedById String    @map("requested_by_id")
+  modules       Json      @db.JsonB
+  status        String    @default("PENDING")
+  reviewedById  String?   @map("reviewed_by_id")
+  reviewedAt    DateTime? @map("reviewed_at") @db.Timestamp(3)
+  reviewNotes   String?   @map("review_notes")
+  activatedAt   DateTime? @map("activated_at") @db.Timestamp(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamp(3)
 
-  project    ChmReferenceProject @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
-  user       User                @relation("PermissionTargetUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  requestedBy User               @relation("PermissionRequester", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  reviewedBy User?               @relation("PermissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  project     ChmReferenceProject @relation(fields: [projectNumber], references: [projectNumber], onDelete: Restrict, onUpdate: Cascade)
+  user        User                @relation("PermissionTargetUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  requestedBy User                @relation("PermissionRequester", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reviewedBy  User?               @relation("PermissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   events ProjectPermissionRequestEvent[]
 
@@ -750,11 +750,11 @@ model ProjectPermissionRequest {
 
 model ProjectPermissionRequestEvent {
   id          String   @id @default(uuid())
-  requestId   String
+  requestId   String   @map("request_id")
   action      String
-  performedBy String
+  performedBy String   @map("performed_by")
   details     Json?    @db.JsonB
-  createdAt   DateTime @default(now()) @db.Timestamp(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(3)
 
   request ProjectPermissionRequest @relation(fields: [requestId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
