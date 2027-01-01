@@ -335,6 +335,15 @@ if (failures.length) {
 }
 console.log("Processing update concurrency check passed: operation edits and closing attachment writes use compare-and-swap.")
 
+const repeatedAwarenessApiPath = join(apiRoot, "field-awareness", "route.ts")
+const repeatedAwarenessApi = readFileSync(repeatedAwarenessApiPath, "utf8")
+if (
+  !repeatedAwarenessApi.includes("invalidSessionCount") ||
+  !repeatedAwarenessApi.includes("value < 0") ||
+  !repeatedAwarenessApi.includes("يجب أن يكون عدد الذكور وعدد الإناث")
+) {
+  failures.push("field-awareness/route.ts (negative or invalid repeated male/female counts must be rejected)")
+}
 const repeatedAwarenessFormPath = join(process.cwd(), "app", "(main)", "field-activities", "components", "FieldFormContent.tsx")
 const repeatedAwarenessForm = readFileSync(repeatedAwarenessFormPath, "utf8")
 if (
