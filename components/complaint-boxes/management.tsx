@@ -13,14 +13,18 @@ type Box = {
   boxNumber: string; projectNumber: string; projectName: string; installLocation: string
   installDate: string; reasonForPlace: string; chosenBy: string; boxCount: number
   sourceType?: string | null; sourceAwarenessId?: string | null; sourceBoxIndex?: number | null
-  status: string; createdAt: string; attachments: Attachment[]
+  status: string; funder?: string | null; governorate?: string | null
+  projectTeamSnapshot?: Array<{ roleName: string; fullName: string }>
+  createdAt: string; attachments: Attachment[]
 }
 type Minute = {
   id: string; minuteNumber: string; boxNumber: string; projectNumber: string; projectName: string
   openingDate: string; expectedDate: string; minutesDate: string; deliveryDate: string; entryDate: string
   totalOperations: number; complaintsCount: number; reportsCount: number; requestsCount: number
   proposalsCount: number; inquiriesCount: number; praisesCount: number; rejectedAttachments: number
-  rejectionReasons?: string | null; delayStatus: string; createdAt: string; attachments: Attachment[]
+  rejectionReasons?: string | null; delayStatus: string
+  projectTeamSnapshot?: Array<{ roleName: string; fullName: string }>
+  createdAt: string; attachments: Attachment[]
 }
 
 function displayBoxNumber(value: string) {
@@ -39,6 +43,16 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
   const [minutes, setMinutes] = useState<Minute[]>([])
   const [teamMembers, setTeamMembers] = useState<ProjectTeamMember[]>([])
   const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([])
+  const [boxProjectFilter, setBoxProjectFilter] = useState("")
+  const [boxFunderFilter, setBoxFunderFilter] = useState("")
+  const [boxGovernorateFilter, setBoxGovernorateFilter] = useState("")
+  const [boxStatusFilter, setBoxStatusFilter] = useState("")
+  const [minuteProjectFilter, setMinuteProjectFilter] = useState("")
+  const [minuteBoxFilter, setMinuteBoxFilter] = useState("")
+  const [minuteDelayFilter, setMinuteDelayFilter] = useState("")
+  const [minuteOperationsFilter, setMinuteOperationsFilter] = useState("all")
+  const [minuteFrom, setMinuteFrom] = useState("")
+  const [minuteTo, setMinuteTo] = useState("")
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -132,8 +146,28 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
     [complaints, reports, requests, suggestions, inquiries, compliments],
   )
   const isValidSum = calculatedSum === totalAccepted
-  const filteredBoxes = boxes
-  const filteredMinutes = minutes
+  const filteredBoxes = boxes.filter(box =>
+    (!boxProjectFilter || box.projectNumber.includes(boxProjectFilter) || box.projectName.includes(boxProjectFilter)) &&
+    (!boxFunderFilter || (box.funder || "").includes(boxFunderFilter)) &&
+    (!boxGovernorateFilter || (box.governorate || "").includes(boxGovernorateFilter)) &&
+    (!boxStatusFilter || box.status === boxStatusFilter)
+  )
+  const filteredMinutes = minutes.filter(minute =>
+    (!minuteProjectFilter || minute.projectNumber.includes(minuteProjectFilter) || minute.projectName.includes(minuteProjectFilter)) &&
+    (!minuteBoxFilter || minute.boxNumber.includes(minuteBoxFilter)) &&
+    (!minuteDelayFilter || minute.delayStatus === minuteDelayFilter) &&
+    (minuteOperationsFilter === "all" || (minuteOperationsFilter === "yes" ? minute.totalOperations > 0 : minute.totalOperations === 0)) &&
+    (!minuteFrom || minute.openingDate >= minuteFrom) &&
+    (!minuteTo || minute.openingDate <= minuteTo)
+  )
+  function exportHref(kind: "boxes" | "minutes") {
+    const params = new URLSearchParams({ kind })
+    const values = kind === "boxes"
+      ? { projectNumber: boxProjectFilter, funder: boxFunderFilter, governorate: boxGovernorateFilter, status: boxStatusFilter }
+      : { projectNumber: minuteProjectFilter, boxNumber: minuteBoxFilter, delayStatus: minuteDelayFilter, hasOperations: minuteOperationsFilter, from: minuteFrom, to: minuteTo }
+    for (const [key, value] of Object.entries(values)) if (value) params.set(key, value)
+    return `/api/complaint-boxes/export?${params.toString()}`
+  }
   const delay = useMemo(() => {
     if (!expectedDate || !minutesOpeningDate) return "—"
     const days = Math.ceil((Date.parse(minutesOpeningDate) - Date.parse(expectedDate)) / 86400000)
@@ -254,10 +288,17 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
         </Card>
       )}
       {recordTab === "view" && (
-                <Card><CardHeader><CardTitle className="text-sm">سجل صناديق الشكاوى الميدانية</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
-          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم الصندوق","رقم المشروع","اسم المشروع","مصدر التسجيل","عدد الصناديق","مكان التعليق","تاريخ التركيب","من اختار المكان","الحالة","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
-            {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{displayBoxNumber(box.boxNumber)}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</td><td className="p-2">{box.boxCount}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}</td><td className="p-2">{box.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
-            {!filteredBoxes.length && <tr><td colSpan={10} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
+                <div className="grid gap-2 rounded-lg border bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+          <Input value={boxProjectFilter} onChange={event => setBoxProjectFilter(event.target.value)} placeholder="فلترة بالمشروع أو رقمه" />
+          <Input value={boxFunderFilter} onChange={event => setBoxFunderFilter(event.target.value)} placeholder="الممول" />
+          <Input value={boxGovernorateFilter} onChange={event => setBoxGovernorateFilter(event.target.value)} placeholder="المحافظة" />
+          <select value={boxStatusFilter} onChange={event => setBoxStatusFilter(event.target.value)} className="rounded-md border bg-white px-2"><option value="">كل حالات الصندوق</option><option value="يعمل">تعمل</option><option value="متوقف مؤقتاً">متوقفة مؤقتاً</option><option value="لم تُركّب">لم تُركّب</option></select>
+          <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-2"><span>السجلات المطابقة: {filteredBoxes.length}</span><a href={exportHref("boxes")} className="rounded bg-blue-900 px-4 py-2 font-bold text-white">تصدير Excel حسب الفلاتر</a></div>
+        </div>
+        <Card><CardHeader><CardTitle className="text-sm">سجل صناديق الشكاوى الميدانية</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
+          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم الصندوق","رقم المشروع","اسم المشروع","الممول","المحافظة","مصدر التسجيل","عدد الصناديق","مكان التعليق","تاريخ التركيب","من اختار المكان","الحالة","فريق المشروع","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
+            {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{displayBoxNumber(box.boxNumber)}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.funder || "—"}</td><td className="p-2">{box.governorate || "—"}</td><td className="p-2">{box.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</td><td className="p-2">{box.boxCount}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}</td><td className="p-2">{box.projectTeamSnapshot?.map(member => `${member.roleName}: ${member.fullName}`).join("، ") || "—"}</td><td className="p-2">{box.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
+            {!filteredBoxes.length && <tr><td colSpan={13} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
           </tbody></table>}
         </CardContent></Card>      )}
       </div>}
@@ -295,10 +336,19 @@ export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | 
         </Card>
       )}
       {recordTab === "view" && (
-                <Card><CardHeader><CardTitle className="text-sm">سجل محاضر فتح الصناديق</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
-          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم المحضر","رقم الصندوق","رقم المشروع","تاريخ الفتح","المقبول","المرفوض","التوزيع","التأخير","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
-            {filteredMinutes.map(minute => <tr key={minute.id} className="border-b"><td className="p-2 font-bold">{minute.minuteNumber}</td><td className="p-2">{displayBoxNumber(minute.boxNumber)}</td><td className="p-2">{minute.projectNumber}</td><td className="p-2">{minute.openingDate}</td><td className="p-2">{minute.totalOperations}</td><td className="p-2">{minute.rejectedAttachments}</td><td className="p-2">{minute.complaintsCount} شكوى | {minute.reportsCount} بلاغ | {minute.requestsCount} طلب</td><td className="p-2">{minute.delayStatus}</td><td className="p-2">{minute.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
-            {!filteredMinutes.length && <tr><td colSpan={9} className="p-6 text-center text-slate-500">لا توجد محاضر مسجلة في قاعدة البيانات.</td></tr>}
+                <div className="grid gap-2 rounded-lg border bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+          <Input value={minuteProjectFilter} onChange={event => setMinuteProjectFilter(event.target.value)} placeholder="المشروع أو رقمه" />
+          <Input value={minuteBoxFilter} onChange={event => setMinuteBoxFilter(event.target.value)} placeholder="رقم الصندوق" />
+          <select value={minuteDelayFilter} onChange={event => setMinuteDelayFilter(event.target.value)} className="rounded-md border bg-white px-2"><option value="">كل حالات التأخير</option><option value="ضمن المدة">ضمن المدة</option><option value="تأخير بسيط">تأخير بسيط</option><option value="متأخر">متأخر</option></select>
+          <select value={minuteOperationsFilter} onChange={event => setMinuteOperationsFilter(event.target.value)} className="rounded-md border bg-white px-2"><option value="all">كل المحاضر</option><option value="yes">تتوفر فيها عمليات</option><option value="no">لا توجد عمليات</option></select>
+          <Input type="date" value={minuteFrom} onChange={event => setMinuteFrom(event.target.value)} />
+          <Input type="date" value={minuteTo} onChange={event => setMinuteTo(event.target.value)} />
+          <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-2"><span>السجلات المطابقة: {filteredMinutes.length}</span><a href={exportHref("minutes")} className="rounded bg-blue-900 px-4 py-2 font-bold text-white">تصدير Excel حسب الفلاتر</a></div>
+        </div>
+        <Card><CardHeader><CardTitle className="text-sm">سجل محاضر فتح الصناديق</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
+          {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم المحضر","رقم الصندوق","رقم المشروع","تاريخ الفتح","المقبول","المرفوض","التوزيع","التأخير","فريق المشروع","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
+            {filteredMinutes.map(minute => <tr key={minute.id} className="border-b"><td className="p-2 font-bold">{minute.minuteNumber}</td><td className="p-2">{displayBoxNumber(minute.boxNumber)}</td><td className="p-2">{minute.projectNumber}</td><td className="p-2">{minute.openingDate}</td><td className="p-2">{minute.totalOperations}</td><td className="p-2">{minute.rejectedAttachments}</td><td className="p-2">{minute.complaintsCount} شكوى | {minute.reportsCount} بلاغ | {minute.requestsCount} طلب</td><td className="p-2">{minute.delayStatus}</td><td className="p-2">{minute.projectTeamSnapshot?.map(member => `${member.roleName}: ${member.fullName}`).join("، ") || "—"}</td><td className="p-2">{minute.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
+            {!filteredMinutes.length && <tr><td colSpan={10} className="p-6 text-center text-slate-500">لا توجد محاضر مسجلة في قاعدة البيانات.</td></tr>}
           </tbody></table>}
         </CardContent></Card>      )}
       </div>}
