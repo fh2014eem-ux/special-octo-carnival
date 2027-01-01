@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 
-type Box = { projectNumber: string; status: string; funder?: string | null }
-type Minute = { projectNumber: string; totalOperations: number; delayStatus: string }
+type Box = { boxNumber: string; projectNumber: string; status: string; funder?: string | null }
+type Minute = { boxNumber: string; projectNumber: string; totalOperations: number; delayStatus: string }
 type Project = { id: string; name: string; funder?: string; details?: Record<string, unknown> }
 
 export default function ComplaintBoxesOverviewPage() {
@@ -56,7 +56,7 @@ export default function ComplaintBoxesOverviewPage() {
       boxes: boxes.length, minutes: minutes.length, projects: projects.length,
       projectsWithBoxes: projectsWithBoxes.size, projectsWithoutBoxes: Math.max(0, projects.length - projectsWithBoxes.size),
       projectsWithMinutes: projectsWithMinutes.size, projectsWithoutMinutes: Math.max(0, projects.length - projectsWithMinutes.size),
-      boxesWithoutMinutes: boxes.filter(box => !boxesWithMinutes.has((box as Box & { boxNumber?: string }).boxNumber || "")).length,
+      boxesWithoutMinutes: boxes.filter(box => !boxesWithMinutes.has(box.boxNumber)).length,
       completed, paused, inProgress, notStarted: Math.max(0, projects.length - completed - paused - inProgress),
       late, withOperations,
     }
