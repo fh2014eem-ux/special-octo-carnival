@@ -23,6 +23,17 @@ function count(input: unknown) {
   const value = Number(input)
   return Number.isInteger(value) && value >= 0 && value <= 1000000 ? value : -1
 }
+function projectDataText(data: unknown, keys: string[]) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return ""
+  const record = data as Record<string, unknown>
+  const source = record.sourceColumns && typeof record.sourceColumns === "object" && !Array.isArray(record.sourceColumns)
+    ? record.sourceColumns as Record<string, unknown> : record
+  for (const key of keys) {
+    const value = source[key] ?? record[key]
+    if (typeof value === "string" && value.trim()) return value.trim()
+  }
+  return ""
+}
 function validDate(input: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(input) && !Number.isNaN(Date.parse(input))
 }
@@ -44,7 +55,7 @@ export async function GET(request: Request) {
     if (kind === "boxes") {
       const items = await prisma.fieldBox.findMany({
         where, orderBy: { createdAt: "desc" }, take: 1000,
-        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, sourceType: true, sourceAwarenessId: true, sourceBoxIndex: true, status: true, branch: true, funder: true, projectTeamSnapshot: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
+        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, sourceType: true, sourceAwarenessId: true, sourceBoxIndex: true, status: true, branch: true, funder: true, governorate: true, projectTeamSnapshot: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
       })
       return NextResponse.json({ items })
     }
@@ -103,7 +114,7 @@ export async function POST(request: Request) {
   const projectNumber = text(payload.projectNumber, 100)
   if (!projectNumber) return NextResponse.json({ error: "رقم المشروع مطلوب." }, { status: 422 })
   const project = await prisma.chmReferenceProject.findUnique({
-    where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true },
+    where: { projectNumber }, select: { projectNumber: true, projectName: true, branch: true, active: true, data: true },
   })
   if (!project || !project.active) return NextResponse.json({ error: "المشروع غير موجود أو غير نشط في المرجع المركزي." }, { status: 422 })
   if (!isSystemAdministrator(user) && project.branch && !branchNames(branch).includes(project.branch)) {
@@ -141,7 +152,12 @@ export async function POST(request: Request) {
       }
       const item = await prisma.$transaction(async tx => {
         const created = await tx.fieldBox.create({
-          data: { boxNumber, projectNumber, projectName: project.projectName, installLocation, installDate, reasonForPlace, chosenBy, boxCount, branch, status: "يحتاج فتح", projectTeamSnapshot: teamSnapshot as never },
+          data: {
+            boxNumber, projectNumber, projectName: project.projectName, installLocation, installDate, reasonForPlace,
+            chosenBy, boxCount, branch, status: "يحتاج فتح", projectTeamSnapshot: teamSnapshot as never,
+            funder: projectDataText(project.data, ["الممول", "funder", "donor"]),
+            governorate: projectDataText(project.data, ["المحافظة", "governorate"]),
+          },
         })
         const savedAttachments = []
         for (const file of attachments) {
