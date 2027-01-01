@@ -28,8 +28,9 @@ function displayBoxNumber(value: string) {
   return value || "غير مرقم"
 }
 
-export default function ComplaintBoxesPage() {
-  const [activeTab, setActiveTab] = useState<"boxes" | "minutes">("boxes")
+export default function ComplaintBoxesPage({ fixedTab }: { fixedTab?: "boxes" | "minutes" } = {}) {
+  const [activeTab, setActiveTab] = useState<"boxes" | "minutes">(fixedTab || "boxes")
+  const [recordTab, setRecordTab] = useState<"view" | "create">("view")
   const [projects, setProjects] = useState<Project[]>([])
   const [searchProjectNo, setSearchProjectNo] = useState("")
   const [searchProjectName, setSearchProjectName] = useState("")
@@ -113,7 +114,8 @@ export default function ComplaintBoxesPage() {
 
   useEffect(() => {
     const projectNumber = selectedProject?.id || selectedBox?.projectNumber
-    if (!projectNumber) { setTeamMembers([]); setSelectedTeamIds([]); return }
+    setSelectedTeamIds([])
+    if (!projectNumber) { setTeamMembers([]); return }
     let active = true
     fetch(`/api/project-team?projectNumber=${encodeURIComponent(projectNumber)}`, { cache: "no-store" })
       .then(async response => {
@@ -198,21 +200,27 @@ export default function ComplaintBoxesPage() {
     <div className="max-w-7xl mx-auto p-6 space-y-6 dir-rtl text-right font-sans">
       <div className="bg-white p-6 rounded-2xl shadow-sm border flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-l-4 border-l-blue-900">
         <div>
-          <h1 className="text-xl font-black text-slate-900">صناديق الشكاوى ومحاضر الفتح</h1>
+          <h1 className="text-xl font-black text-slate-900">{fixedTab === "boxes" ? "صناديق الشكاوى الميدانية" : fixedTab === "minutes" ? "محاضر فتح صناديق الشكاوى" : "إدارة صناديق الشكاوى ومحاضر الفتح"}</h1>
           <p className="text-xs text-slate-500 mt-1">السجلات المعروضة والمحفوظة من قاعدة البيانات المركزية</p>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs font-bold">
-          <Button variant={activeTab === "boxes" ? "default" : "outline"} onClick={() => setActiveTab("boxes")}>صناديق الشكاوى</Button>
-          <Button variant={activeTab === "minutes" ? "default" : "outline"} onClick={() => setActiveTab("minutes")}>محاضر الفتح</Button>
-        </div>
+        {!fixedTab && <div className="flex flex-wrap gap-2 text-xs font-bold">
+          <Button variant={activeTab === "boxes" ? "default" : "outline"} onClick={() => setActiveTab("boxes")}>صناديق الشكاوى الميدانية</Button>
+          <Button variant={activeTab === "minutes" ? "default" : "outline"} onClick={() => setActiveTab("minutes")}>محاضر فتح صناديق الشكاوى</Button>
+        </div>}
       </div>
+
+      {fixedTab && <div className="flex flex-wrap gap-2 text-xs font-bold">
+        <Button variant={recordTab === "view" ? "default" : "outline"} onClick={() => setRecordTab("view")}>عرض البيانات والإحصائيات</Button>
+        <Button variant={recordTab === "create" ? "default" : "outline"} onClick={() => setRecordTab("create")}>{fixedTab === "boxes" ? "إضافة صندوق جديد" : "إدراج محضر"}</Button>
+      </div>}
 
       <div className="flex justify-end">
         <Button variant="outline" onClick={() => void loadRecords()} disabled={loading}>تحديث السجلات</Button>
       </div>
 
       {activeTab === "boxes" && <div className="space-y-6">
-        <Card className="border bg-white shadow-sm">
+{recordTab === "create" && (
+                <Card className="border bg-white shadow-sm">
           <CardHeader className="bg-slate-50 border-b py-3"><CardTitle className="text-sm font-bold">تسجيل صندوق شكاوى ميداني جديد</CardTitle></CardHeader>
           <CardContent className="p-6 space-y-4 text-xs">
             <div className="bg-slate-50 p-4 rounded-xl border space-y-3">
@@ -244,16 +252,19 @@ export default function ComplaintBoxesPage() {
             <div className="flex justify-end"><Button onClick={() => void saveBox()} disabled={saving}>{saving ? "جارٍ الحفظ..." : "حفظ الصندوق"}</Button></div>
           </CardContent>
         </Card>
-        <Card><CardHeader><CardTitle className="text-sm">سجل صناديق الشكاوى الميدانية</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
+      )}
+      {recordTab === "view" && (
+                <Card><CardHeader><CardTitle className="text-sm">سجل صناديق الشكاوى الميدانية</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
           {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم الصندوق","رقم المشروع","اسم المشروع","مصدر التسجيل","عدد الصناديق","مكان التعليق","تاريخ التركيب","من اختار المكان","الحالة","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
             {filteredBoxes.map(box => <tr key={box.boxNumber} className="border-b"><td className="p-2 font-bold">{displayBoxNumber(box.boxNumber)}</td><td className="p-2">{box.projectNumber}</td><td className="p-2">{box.projectName}</td><td className="p-2">{box.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</td><td className="p-2">{box.boxCount}</td><td className="p-2">{box.installLocation}</td><td className="p-2">{box.installDate}</td><td className="p-2">{box.chosenBy}</td><td className="p-2">{box.status}</td><td className="p-2">{box.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
             {!filteredBoxes.length && <tr><td colSpan={10} className="p-6 text-center text-slate-500">لا توجد صناديق مسجلة في قاعدة البيانات.</td></tr>}
           </tbody></table>}
-        </CardContent></Card>
+        </CardContent></Card>      )}
       </div>}
 
       {activeTab === "minutes" && <div className="space-y-6">
-        <Card className="border bg-white shadow-sm"><CardHeader className="bg-slate-50 border-b py-3"><CardTitle className="text-sm font-bold">تسجيل محضر فتح صندوق شكاوى</CardTitle></CardHeader>
+{recordTab === "create" && (
+                <Card className="border bg-white shadow-sm"><CardHeader className="bg-slate-50 border-b py-3"><CardTitle className="text-sm font-bold">تسجيل محضر فتح صندوق شكاوى</CardTitle></CardHeader>
           <CardContent className="p-6 space-y-5 text-xs">
             <div><label className="block font-semibold mb-1">اختيار الصندوق *</label><select value={selectedBoxId} onChange={event => setSelectedBoxId(event.target.value)} className="w-full p-2 border rounded-lg bg-white"><option value="">-- اختر صندوقاً مسجلاً --</option>{boxes.map(box => <option key={box.boxNumber} value={box.boxNumber}>{displayBoxNumber(box.boxNumber)} | {box.projectNumber} — {box.projectName} | {box.installLocation} | {box.installDate} | {box.sourceType === "AWARENESS" ? "من التوعية" : "مباشر"} | العدد: {box.boxCount}</option>)}</select></div>
             {selectedBox && <p className="p-3 bg-blue-50 rounded-lg">الصندوق: <b>{displayBoxNumber(selectedBox.boxNumber)}</b> — المشروع: <b>{selectedBox.projectNumber} / {selectedBox.projectName}</b> — المصدر: <b>{selectedBox.sourceType === "AWARENESS" ? "تقرير توعية ميدانية" : "تسجيل مباشر"}</b> — عدد الصناديق المرتبط: <b>{selectedBox.boxCount}</b></p>}
@@ -282,12 +293,14 @@ export default function ComplaintBoxesPage() {
             <div className="flex justify-end"><Button onClick={() => void saveMinute()} disabled={saving || !isValidSum}>{saving ? "جارٍ الحفظ..." : "حفظ محضر الفتح"}</Button></div>
           </CardContent>
         </Card>
-        <Card><CardHeader><CardTitle className="text-sm">سجل محاضر فتح الصناديق</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
+      )}
+      {recordTab === "view" && (
+                <Card><CardHeader><CardTitle className="text-sm">سجل محاضر فتح الصناديق</CardTitle></CardHeader><CardContent className="overflow-x-auto text-xs">
           {loading ? <p className="p-4">جارٍ تحميل السجلات...</p> : <table className="w-full text-right"><thead className="bg-slate-100"><tr>{["رقم المحضر","رقم الصندوق","رقم المشروع","تاريخ الفتح","المقبول","المرفوض","التوزيع","التأخير","المرفقات"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody>
             {filteredMinutes.map(minute => <tr key={minute.id} className="border-b"><td className="p-2 font-bold">{minute.minuteNumber}</td><td className="p-2">{displayBoxNumber(minute.boxNumber)}</td><td className="p-2">{minute.projectNumber}</td><td className="p-2">{minute.openingDate}</td><td className="p-2">{minute.totalOperations}</td><td className="p-2">{minute.rejectedAttachments}</td><td className="p-2">{minute.complaintsCount} شكوى | {minute.reportsCount} بلاغ | {minute.requestsCount} طلب</td><td className="p-2">{minute.delayStatus}</td><td className="p-2">{minute.attachments?.map(file => <a key={file.id} className="block text-blue-700 underline" href={`/api/complaint-boxes/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>)}</td></tr>)}
             {!filteredMinutes.length && <tr><td colSpan={9} className="p-6 text-center text-slate-500">لا توجد محاضر مسجلة في قاعدة البيانات.</td></tr>}
           </tbody></table>}
-        </CardContent></Card>
+        </CardContent></Card>      )}
       </div>}
     </div>
   )
