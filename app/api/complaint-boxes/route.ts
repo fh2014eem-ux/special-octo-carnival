@@ -55,7 +55,7 @@ export async function GET(request: Request) {
     if (kind === "boxes") {
       const items = await prisma.fieldBox.findMany({
         where, orderBy: { createdAt: "desc" }, take: 1000,
-        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, sourceType: true, sourceAwarenessId: true, sourceBoxIndex: true, status: true, branch: true, funder: true, governorate: true, projectTeamSnapshot: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
+        select: { boxNumber: true, projectNumber: true, projectName: true, installLocation: true, installDate: true, reasonForPlace: true, chosenBy: true, boxCount: true, sourceType: true, sourceAwarenessId: true, sourceBoxIndex: true, status: true, notInstalledReason: true, branch: true, funder: true, governorate: true, projectTeamSnapshot: true, createdAt: true, attachments: { select: { id: true, fileName: true, mimeType: true, fileSize: true, createdAt: true } } },
       })
       return NextResponse.json({ items })
     }
@@ -144,17 +144,30 @@ export async function POST(request: Request) {
       const installLocation = text(payload.installLocation, 500)
       const reasonForPlace = text(payload.reasonForPlace, 1000)
       const chosenBy = text(payload.chosenBy, 300)
+      const status = text(payload.status, 50) || "يعمل"
+      const notInstalledReason = text(payload.notInstalledReason, 1000)
+      const allowedStatuses = new Set(["يعمل", "متوقف مؤقتاً", "لم تُركّب"])
+      const notInstalled = status === "لم تُركّب"
       let teamSnapshot: Array<Record<string, unknown>> = []
       try { teamSnapshot = await projectTeamSnapshot(projectNumber, payload.teamAssignmentIds) }
       catch { return NextResponse.json({ error: "توجد عضوية فريق غير صالحة أو غير نشطة لهذا المشروع." }, { status: 422 }) }
-      if (!validDate(installDate) || boxCount < 1 || !installLocation || !reasonForPlace || !chosenBy) {
-        return NextResponse.json({ error: "أكمل التاريخ والعدد ومكان التعليق وسبب اختياره ومن اختار المكان. رقم الصندوق اختياري." }, { status: 422 })
+      if (!allowedStatuses.has(status)) {
+        return NextResponse.json({ error: "حالة الصندوق غير معتمدة." }, { status: 422 })
+      }
+      if (notInstalled) {
+        if (!notInstalledReason) return NextResponse.json({ error: "اذكر سبب عدم تركيب الصندوق." }, { status: 422 })
+      } else if (!validDate(installDate) || boxCount < 1 || !installLocation || !reasonForPlace || !chosenBy) {
+        return NextResponse.json({ error: "أكمل تاريخ التركيب والعدد ومكان التعليق وسبب اختياره ومن اختار المكان." }, { status: 422 })
       }
       const item = await prisma.$transaction(async tx => {
         const created = await tx.fieldBox.create({
           data: {
-            boxNumber, projectNumber, projectName: project.projectName, installLocation, installDate, reasonForPlace,
-            chosenBy, boxCount, branch, status: "يحتاج فتح", projectTeamSnapshot: teamSnapshot as never,
+            boxNumber, projectNumber, projectName: project.projectName,
+            installLocation: notInstalled ? "" : installLocation, installDate: notInstalled ? "" : installDate,
+            reasonForPlace: notInstalled ? "" : reasonForPlace, chosenBy: notInstalled ? "" : chosenBy,
+            boxCount: notInstalled ? 0 : boxCount, branch, status,
+            notInstalledReason: notInstalled ? notInstalledReason : null,
+            projectTeamSnapshot: teamSnapshot as never,
             funder: projectDataText(project.data, ["الممول", "funder", "donor"]),
             governorate: projectDataText(project.data, ["المحافظة", "governorate"]),
           },
